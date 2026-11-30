@@ -1,3 +1,4 @@
+import CoreVideo
 import Foundation
 import os
 import XCTest
@@ -29,9 +30,10 @@ final class PlaybackBenchmarkTests: XCTestCase {
             #if targetEnvironment(simulator)
             if width == 1920 && fps == 30 {
                 let comparison = try await measure(width: width, height: height, fps: fps,
-                                                   source: .video(url), preferSoftwareRenderer: true)
-                print("AVC_SOFTWARE_RENDERER: \(comparison)")
-                attach(comparison, name: "AVC 1080p/30 with software rendering requested")
+                                                   source: .video(url),
+                                                   videoPixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+                print("AVC_YUV_DECODE: \(comparison)")
+                attach(comparison, name: "AVC 1080p/30 with bi-planar YUV decode")
             }
             #endif
         }
@@ -46,7 +48,7 @@ final class PlaybackBenchmarkTests: XCTestCase {
 
     private func measure(width: Int, height: Int, fps: Int,
                          source: PlaybackConfig.Source = .synthetic,
-                         preferSoftwareRenderer: Bool = false) async throws -> String {
+                         videoPixelFormat: OSType = kCVPixelFormatType_32BGRA) async throws -> String {
         let config = PlaybackConfig(source: source, width: width, height: height, fps: fps,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
         let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
@@ -54,7 +56,7 @@ final class PlaybackBenchmarkTests: XCTestCase {
         let start = DispatchTime.now().uptimeNanoseconds
         do {
             try await Playback.deliver(config: config, control: PlaybackControl(),
-                                       preferSoftwareRenderer: preferSoftwareRenderer, onFrameTiming: { source, render in
+                                       videoPixelFormat: videoPixelFormat, onFrameTiming: { source, render in
                 stages.withLock { $0.append((source, render)) }
             }) { frame in
                 let arrival = DispatchTime.now().uptimeNanoseconds

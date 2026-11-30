@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import CoreMedia
+import CoreVideo
 import Foundation
 import ImageIO
 
@@ -123,12 +124,13 @@ final class VideoSource: FrameSource {
     private let output: AVAssetReaderTrackOutput
     private let duration: CMTime
     private let transform: CGAffineTransform
+    private let pixelFormat: OSType
     private var firstPTS = CMTime.invalid
     private var current: CMSampleBuffer?
     private var next: CMSampleBuffer?
     private var currentImage: CIImage?
 
-    init(url: URL) async throws {
+    init(url: URL, pixelFormat: OSType = kCVPixelFormatType_32BGRA) async throws {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else {
             throw PlaybackError.invalidSource
@@ -137,9 +139,10 @@ final class VideoSource: FrameSource {
         guard duration.isNumeric, CMTimeCompare(duration, .zero) > 0 else { throw PlaybackError.invalidSource }
         self.duration = duration
         self.transform = try await track.load(.preferredTransform)
+        self.pixelFormat = pixelFormat
         reader = try AVAssetReader(asset: asset)
         output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
         ])
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw PlaybackError.invalidSource }
@@ -173,7 +176,9 @@ final class VideoSource: FrameSource {
         }
         if reader.status == .failed { throw reader.error ?? PlaybackError.decode }
         if let currentImage { return currentImage }
-        guard let buffer = current?.imageBuffer else { throw PlaybackError.decode }
+        guard let buffer = current?.imageBuffer, CVPixelBufferGetPixelFormatType(buffer) == pixelFormat else {
+            throw PlaybackError.decode
+        }
         let image = CIImage(cvPixelBuffer: buffer).transformed(by: transform)
         currentImage = image
         return image

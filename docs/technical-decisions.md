@@ -581,3 +581,11 @@
 - **Lý do.** Dựng lại CGImage cho cùng bitmap sao chép đủ một khung RGBA mà không thay đổi nội dung hiển thị.
 - **Phương án khác.** Giữ nhiều ảnh đã dựng theo timeline sẽ tốn thêm RAM và không cần cho trường hợp hai khung liên tiếp dùng cùng mẫu.
 - **Bằng chứng.** [Playback](../ios/ACIT/Playback.swift), [XCTest kiểm tra cùng đối tượng ảnh và timestamp mới](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+
+## 2026-12-01 — Đo AVC iOS bằng định dạng đầu ra YUV hai mặt phẳng
+
+- **Phạm vi.** So sánh BGRA và YUV video-range ở 1080p/30 trên cùng iOS Simulator.
+- **Quyết định.** Yêu cầu định dạng YUV của AVAssetReader trong phép đo, kiểm tra pixel format thực tế, rồi dùng cùng pipeline Core Image để xuất sRGB RGBA. Thay phép so sánh renderer phần mềm trong CI định kỳ bằng phép đo này.
+- **Lý do.** Apple khuyến nghị dùng định dạng gốc của bộ giải mã AVC để tránh chuyển đổi không cần thiết. Cần kiểm tra lợi ích đầu cuối và màu đầu ra trước khi đổi mặc định.
+- **Phương án khác.** Tự chuyển YUV bằng một ma trận cố định có thể xử lý sai colorimetry hoặc dải giá trị của video.
+- **Bằng chứng.** [Hướng dẫn AVAssetReader](https://developer.apple.com/documentation/AVFoundation/AVAssetReaderTrackOutput), [benchmark](BENCHMARK.md#ios-avc-playback), [XCTest](../ios/ACITTests/PlaybackBenchmarkTests.swift). Runtime chờ CI.

@@ -2,6 +2,7 @@ import CoreFoundation
 import CoreGraphics
 import CoreImage
 import CoreMedia
+import CoreVideo
 import Foundation
 
 enum PlaybackBackend: String, CaseIterable, Identifiable {
@@ -44,11 +45,11 @@ struct PlaybackConfig: Sendable {
             }
         }
 
-        func open(width: Int, height: Int) async throws -> any FrameSource {
+        func open(width: Int, height: Int, videoPixelFormat: OSType) async throws -> any FrameSource {
             switch self {
             case .synthetic: ColorBars(width: width, height: height)
             case .image(let url): try StillSource(url: url, maxDimension: max(width, height))
-            case .video(let url): try await VideoSource(url: url)
+            case .video(let url): try await VideoSource(url: url, pixelFormat: videoPixelFormat)
             }
         }
     }
@@ -177,18 +178,18 @@ enum Playback {
 
     static func deliver(
         config: PlaybackConfig, control: PlaybackControl,
-        preferSoftwareRenderer: Bool = false,
+        videoPixelFormat: OSType = kCVPixelFormatType_32BGRA,
         onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil,
         sink: @escaping FrameSink
     ) async throws {
-        try await run(config, control, nil, sink, preferSoftwareRenderer, onFrameTiming)
+        try await run(config, control, nil, sink, videoPixelFormat, onFrameTiming)
     }
 
     private static func run(
         _ config: PlaybackConfig, _ control: PlaybackControl,
         _ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
         _ sink: FrameSink?,
-        _ preferSoftwareRenderer: Bool = false,
+        _ videoPixelFormat: OSType = kCVPixelFormatType_32BGRA,
         _ onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil
     ) async throws {
         guard (1...8192).contains(config.width), (1...8192).contains(config.height),
@@ -200,7 +201,8 @@ enum Playback {
 
         let scoped = config.source.url?.startAccessingSecurityScopedResource() ?? false
         defer { if scoped { config.source.url?.stopAccessingSecurityScopedResource() } }
-        var source = try await config.source.open(width: config.width, height: config.height)
+        var source = try await config.source.open(width: config.width, height: config.height,
+                                                  videoPixelFormat: videoPixelFormat)
         defer { source.close() }
 
         let clock = ContinuousClock()
@@ -209,9 +211,7 @@ enum Playback {
         var pixels = [UInt8](repeating: 0, count: stride * config.height)
         let bounds = CGRect(x: 0, y: 0, width: config.width, height: config.height)
         let directBars = config.quarterTurns == 0 && !config.mirror ? source as? ColorBars : nil
-        var renderOptions: [CIContextOption: Any] = [.cacheIntermediates: false]
-        if preferSoftwareRenderer { renderOptions[.useSoftwareRenderer] = true }
-        let pipeline = directBars == nil ? CIContext(options: renderOptions) : nil
+        let pipeline = directBars == nil ? CIContext(options: [.cacheIntermediates: false]) : nil
         guard let color = CGColorSpace(name: CGColorSpace.sRGB) else { throw PlaybackError.preview }
         let consumer = FrameDelivery(continuation, colorSpace: color, sink: sink)
         let consumerContext = Unmanaged.passRetained(consumer)
@@ -240,7 +240,8 @@ enum Playback {
                 if directBars == nil {
                     var frame = try source.frame(at: CMTime(value: Int64(position), timescale: Int32(config.fps)))
                     if frame == nil && config.loop {
-                        let replacement = try await config.source.open(width: config.width, height: config.height)
+                        let replacement = try await config.source.open(width: config.width, height: config.height,
+                                                                       videoPixelFormat: videoPixelFormat)
                         source.close()
                         source = replacement
                         position = 0
