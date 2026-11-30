@@ -39,6 +39,12 @@ final class PlaybackTests: XCTestCase {
             let edge = 90 * frame.image.bytesPerRow + 8 * 4
             XCTAssertEqual(Array(data[center..<(center + 4)]), green)
             XCTAssertEqual(Array(data[edge..<(edge + 4)]), fill ? green : black)
+            let next = try await iterator.next()
+            let repeated = try XCTUnwrap(next)
+            let repeatedData = try XCTUnwrap(repeated.image.dataProvider?.data) as Data
+            XCTAssertEqual(repeatedData, data)
+            XCTAssertGreaterThan(repeated.sequence, frame.sequence)
+            XCTAssertEqual(repeated.presentationNs, Int64(repeated.sequence) * 1_000_000_000 / 15)
             session.producer.cancel()
             await session.producer.value
         }

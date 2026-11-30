@@ -509,3 +509,11 @@
 - **Lý do.** Số FPS và thời gian khởi động riêng lẻ chưa xác định được khâu chiếm thời gian, đặc biệt với AVC trên Simulator.
 - **Phương án khác.** Chỉ đo riêng decoder sẽ bỏ qua chi phí chuyển pixel và dựng ảnh trong đường phát thực tế.
 - **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift) và [kết quả AVC trước khi tách số đo](BENCHMARK.md#first-hosted-avc-results).
+
+## 2026-12-01 — Tái sử dụng bitmap đã dựng cho ảnh tĩnh iOS
+
+- **Phạm vi.** Phiên phát ảnh tĩnh với cấu hình đầu ra cố định.
+- **Quyết định.** Dựng ảnh vào buffer RGBA ở khung đầu tiên rồi dùng lại chính buffer đó ở các khung sau. Native session vẫn cấp timestamp và số thứ tự mới cho từng lần gửi.
+- **Lý do.** Ảnh nguồn và phép biến đổi giữ nguyên trong một phiên. Dựng lại bằng Core Image cho mỗi khung tốn công việc mà không đổi dữ liệu.
+- **Phương án khác.** Giữ thêm một buffer cache riêng sẽ tăng bộ nhớ, trong khi vùng RGBA đã có thuộc riêng phiên hiện tại.
+- **Bằng chứng.** [Playback](../ios/ACIT/Playback.swift), [XCTest đối chiếu dữ liệu fit/fill qua hai khung](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.

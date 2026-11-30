@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android at `7065ede`](https://github.com/defu2005/ACIT/actions/runs/46530021324/job/142241174969) passed on API 29, API 35 and the API 35 16 KB guest, including native-size AVC, the scaled comparison and synthetic label progression through original and mirrored output. The standard API 35 run measured 29.82, 30.42 and 58.89 FPS for AVC at 720p/30, 1080p/30 and 1080p/60. The 65-second synthetic soak received 1951 callbacks and completed three restarts. [Benchmark table](BENCHMARK.md#android-after-direct-avc-bitmap-submission)
+
 [Android at `7b363a8`](https://github.com/defu2005/ACIT/actions/runs/46528479215/job/142235792947) and [iOS at `fd787d1`](https://github.com/defu2005/ACIT/actions/runs/46529012577/job/142237621370) verified 60 callbacks at each of three AVC profiles. The tests checked dimensions, timestamps, sequence and red-to-blue pixel progression. Delivered FPS remained below target in both guest environments. [Numbers and scope](BENCHMARK.md#first-hosted-avc-results)
 
 [Run 46526663162](https://github.com/defu2005/ACIT/actions/runs/46526663162) at `621d407` passed all four jobs. The API 35 NDK preview displayed 640×480 buffers on rear camera `10` and front camera `1`. PixelCopy returned center RGB `248,1,0` and `232,214,139` respectively. Rear NDK recording delivered a 933 ms sensor span, then decoded a 640×480, 1000 ms MP4 with center RGB `233,15,13`. The APK manifest verified the private debug consumer and its distinct process, plus the release variant's capture permission and debuggable boundaries. [Android job](https://github.com/defu2005/ACIT/actions/runs/46526663162/job/142229383435)

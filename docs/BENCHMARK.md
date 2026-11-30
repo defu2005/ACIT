@@ -68,11 +68,23 @@ Each sample passed the callback and fixture checks. Results are specific to the 
 
 Android at `7b363a8` used `c2.goldfish.h264.decoder` and still drew decoded bitmaps through Canvas. Its separate synthetic benchmark with direct submission reached 28.20, 29.00 and 49.53 FPS at the same targets. iOS at `fd787d1` decoded through AVAssetReader and rendered through Core Image. [Android job](https://github.com/defu2005/ACIT/actions/runs/46528479215/job/142235792947) · [iOS job](https://github.com/defu2005/ACIT/actions/runs/46529012577/job/142237621370)
 
+### Android after direct AVC bitmap submission
+
+The API 35 AVD on `7065ede` used the same decoder as the first AVC run. The earlier and later runs were on separate hosted runners, so the difference includes runner variability.
+
+| Target | AVC FPS | Startup (ms) | Callback jitter p95 (ms) | Synthetic FPS |
+| --- | ---: | ---: | ---: | ---: |
+| 720p/30 | 29.82 | 130.02 | 23.94 | 27.10 |
+| 1080p/30 | 30.42 | 125.27 | 20.74 | 30.34 |
+| 1080p/60 | 58.89 | 66.94 | 10.59 | 55.55 |
+
+The same job passed the native-size AVC pixel check on API 29, API 35 and the API 35 16 KB guest. Hosted FPS and jitter have separate acceptance from physical-device performance. [Android job](https://github.com/defu2005/ACIT/actions/runs/46530021324/job/142241174969)
+
 The benchmark now also reports `source_p95_ms` for per-frame source acquisition and `render_p95_ms` for preparing the output bitmap. Android source timing includes MediaCodec and libyuv. The iOS direct synthetic path generates pixels in the render interval. The intervals exclude stream opening, pacing waits and consumer work. The transfer microbenchmark remains the measurement for Android JNI callback delivery.
 
 ## Continuous playback and restart
 
-The hosted eight-second 720p/30 smoke test passed on both platforms. CI now requests 65 seconds and requires at least one minute-level checkpoint; results for that longer run are pending. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory and OS thermal status are sampled once per minute.
+The hosted 65-second 720p/30 soak passed on both platforms with a minute-level checkpoint and three restarts. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory and OS thermal status are sampled once per minute. [Test report](TEST_REPORT.md#hosted-verification)
 
 The soak report includes OS thermal status and battery readings at the boundaries of continuous playback. Android records charge percentage, charge counter in µAh when exposed, and charging status. iOS records charge percentage and battery state on devices and reports battery data as unavailable on Simulator. Battery samples describe the entire device. For a physical comparison, record whether power was connected and keep the display and workload comparable between runs. [Android battery API](https://developer.android.com/reference/android/os/BatteryManager) · [iOS battery API](https://developer.apple.com/documentation/uikit/uidevice/batterylevel)
 
