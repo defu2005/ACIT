@@ -38,6 +38,8 @@ internal object PlaybackFixture {
                 val fitEdge = capture(context, image, 8, 90)
                 val fillEdge = capture(context, image, 8, 90, fill = true)
                 val videoPixel = capture(context, video, 160, 90, requireSequential = true)
+                val exactVideoPixel = capture(context, video, 32, 24, requireSequential = true,
+                    outputWidth = 64, outputHeight = 48)
                 check(bars == Color.WHITE) { "Synthetic bars delivered 0x${bars.toUInt().toString(16)}" }
                 check(mirroredBars == Color.BLUE) { "Mirrored synthetic bars did not begin with blue" }
                 check(imagePixel == Color.GREEN) { "Still image was not green at center" }
@@ -46,6 +48,9 @@ internal object PlaybackFixture {
                 }
                 check(Color.red(videoPixel) > 190 && Color.green(videoPixel) < 55 &&
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
+                check(exactVideoPixel == videoPixel && Color.alpha(exactVideoPixel) == 255) {
+                    "Native-size AVC delivery did not preserve the decoded center pixel."
+                }
                 verifySequentialTimeline(context, assets)
                 verifyRotatedVideo(context, assets)
                 verifyInvalidMediaRecovery(context, image, video)
@@ -224,22 +229,22 @@ internal object PlaybackFixture {
 
     private fun capture(
         context: Context, uri: Uri?, x: Int, y: Int, requireSequential: Boolean = false, fill: Boolean = false,
-        mirror: Boolean = false,
+        mirror: Boolean = false, outputWidth: Int = 320, outputHeight: Int = 180,
     ): Int {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val received = CompletableFuture<Int>()
-        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
         val labelRows = bitmap.height / 5
         val label = if (uri == null) IntArray(bitmap.width * labelRows) else null
         var previousLabel: Int? = null
         var next = 0L
-        val config = PlaybackConfig(uri, 320, 180, 15, false, mirror = mirror, fill = fill,
+        val config = PlaybackConfig(uri, outputWidth, outputHeight, 15, false, mirror = mirror, fill = fill,
             requireSequentialVideo = requireSequential)
         val playback = Playback(context, config, worker,
             Handler(Looper.getMainLooper()), null, { message ->
                 received.completeExceptionally(IllegalStateException(message))
             }, PlaybackSink { pixels, width, height, stride, sequence, presentationNs ->
-                check(width == 320 && height == 180 && stride == bitmap.rowBytes)
+                check(width == outputWidth && height == outputHeight && stride == bitmap.rowBytes)
                 check(pixels.isReadOnly && pixels.remaining() == stride * height)
                 check(sequence == next && presentationNs == next * 1_000_000_000 / 15)
                 bitmap.copyPixelsFromBuffer(pixels)

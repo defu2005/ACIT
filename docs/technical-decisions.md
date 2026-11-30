@@ -493,3 +493,11 @@
 - **Lý do.** Các thanh phía trên giữ nguyên qua các khung. Giới hạn vùng ghi giảm lượng pixel cần vẽ và giữ số thứ tự thay đổi trong mỗi ảnh.
 - **Phương án khác.** Lưu bitmap nền riêng rồi chép trở lại mỗi khung sẽ dùng thêm một bitmap và truyền lại dữ liệu tĩnh.
 - **Bằng chứng.** [Nguồn mẫu](../android/app/src/main/java/org/acit/FrameSource.kt), [probe nhãn và lật ảnh](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [benchmark](BENCHMARK.md#mobile-playback-diagnostics). Số đo sau thay đổi chờ CI.
+
+## 2026-12-01 — Gửi trực tiếp bitmap AVC cùng kích thước đầu ra
+
+- **Phạm vi.** Đầu ra giải mã tuần tự Android đã chuyển thành RGBA với libyuv.
+- **Quyết định.** Nguồn tổng hợp và bộ giải mã tuần tự khai báo bitmap phần mềm sRGB đục. Chuyển bitmap đó trực tiếp vào callback đồng bộ nếu khớp kích thước và không xoay hoặc lật. Cấp vùng làm việc Canvas khi cần biến đổi, phối ảnh hoặc dùng decoder tương thích.
+- **Lý do.** Bitmap màu đã có đủ pixel cho đầu ra. Bỏ lượt đọc và ghi đầy đủ qua Canvas giảm công việc ở 720p và 1080p.
+- **Phương án khác.** Gửi YUV đầu ra codec thẳng vào consumer sẽ thay đổi hợp đồng RGBA hiện tại và yêu cầu thêm quy tắc sở hữu buffer codec.
+- **Bằng chứng.** [Playback](../android/app/src/main/java/org/acit/Playback.kt), [đối chiếu pixel AVC ở kích thước gốc](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [benchmark AVC](BENCHMARK.md#android-avc-playback). Runtime sau thay đổi chờ CI.

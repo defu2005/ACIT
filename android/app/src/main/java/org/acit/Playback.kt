@@ -45,7 +45,7 @@ internal class Playback(
     private val stopped = AtomicBoolean()
     private val pendingPreview = AtomicBoolean()
     private var source: FrameSource? = null
-    private var renderTarget: Bitmap? = null
+    private var renderTarget: Buffers? = null
     // NativeBitmap.submit invokes consumer synchronously on the playback worker.
     private var submittedStride = 0
     private var handle = 0L
@@ -67,13 +67,7 @@ internal class Playback(
             check(NativeSession.start(handle, config.width, config.height, config.fps) == 0) {
                 "Cannot start the frame session."
             }
-            val directSynthetic = config.uri == null && config.quarterTurns == 0 && !config.mirror
-            val buffers = if (directSynthetic) null else {
-                val bitmap = Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888)
-                renderTarget = bitmap
-                Buffers(bitmap)
-            }
-            tick(buffers)
+            tick()
         }
     }
 
@@ -91,22 +85,28 @@ internal class Playback(
         if (stopped.compareAndSet(false, true)) worker.execute(::release)
     }
 
-    private fun tick(buffers: Buffers?) {
+    private fun tick() {
         guarded {
             val startNs = SystemClock.elapsedRealtimeNanos()
             if (!paused) {
                 tickStartedNs = startNs
-                var frame = source?.frame(position * 1_000_000L / config.fps)
+                val currentSource = checkNotNull(source)
+                var frame = currentSource.frame(position * 1_000_000L / config.fps)
                 if (frame == null && config.loop && !stopped.get()) {
                     position = 0
-                    frame = source?.frame(0)
+                    frame = currentSource.frame(0)
                 }
                 if (stopped.get()) return@guarded
                 if (frame == null) {
                     finish("End of source")
                     return@guarded
                 }
-                val output = if (buffers == null) frame else {
+                val direct = config.quarterTurns == 0 && !config.mirror && currentSource.providesOpaqueSrgb &&
+                    frame.width == config.width && frame.height == config.height
+                val output = if (direct) frame else {
+                    val buffers = renderTarget ?: Buffers(
+                        Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888),
+                    ).also { renderTarget = it }
                     buffers.draw(frame, config)
                     buffers.bitmap
                 }
@@ -122,7 +122,7 @@ internal class Playback(
             val next = nominal.coerceAtLeast(now)
             tickDeadlineNs = next
             val delay = next - now
-            worker.schedule({ tick(buffers) }, delay, TimeUnit.NANOSECONDS)
+            worker.schedule({ tick() }, delay, TimeUnit.NANOSECONDS)
         }
     }
 
@@ -196,7 +196,7 @@ internal class Playback(
             android.util.Log.w("ACIT", "Failed to close the media source", failure)
             failure
         } finally {
-            renderTarget?.recycle()
+            renderTarget?.bitmap?.recycle()
             renderTarget = null
             NativeSession.destroy(handle)
             handle = 0

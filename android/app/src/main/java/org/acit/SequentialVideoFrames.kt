@@ -26,6 +26,8 @@ internal class SequentialVideoFrames private constructor(
     private val durationUs: Long,
     private val isCancelled: () -> Boolean,
 ) : FrameSource {
+    override val providesOpaqueSrgb = true
+
     private data class Decoded(val bitmap: Bitmap, val timestampUs: Long)
 
     private val bufferInfo = MediaCodec.BufferInfo()

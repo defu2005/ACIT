@@ -16,6 +16,8 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 internal interface FrameSource : AutoCloseable {
+    // An opaque software RGBA8888 bitmap in sRGB can be submitted without compositing.
+    val providesOpaqueSrgb: Boolean get() = false
     fun frame(positionUs: Long): Bitmap?
     override fun close() {}
 
@@ -50,6 +52,8 @@ private class CompatibleVideo(
     } catch (failure: Exception) {
         compatibilitySource(failure)
     }
+
+    override val providesOpaqueSrgb: Boolean get() = active?.providesOpaqueSrgb == true
 
     private fun compatibilitySource(failure: Exception): FrameSource {
         if (failure is CancellationException) throw failure
@@ -92,6 +96,7 @@ internal fun ensureVideoActive(isCancelled: () -> Boolean) {
 }
 
 private class ColorBars(width: Int, height: Int) : FrameSource {
+    override val providesOpaqueSrgb = true
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = height * 0.12f }

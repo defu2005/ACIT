@@ -50,7 +50,7 @@ adb shell am instrument -w -r -e benchmark_avc true \
   org.acit.test/org.acit.FrameDeliveryInstrumentation
 ```
 
-The three `AVC_BENCHMARK` lines identify the platform decoder and report delivered FPS, startup and p95 callback jitter for each advertised profile. Each measured case verifies 60 RGBA callbacks, sequence and media time, and checks the red and blue pixels. The measurement includes strict MediaCodec decoding, libyuv conversion, Canvas rendering and native delivery. CI requires 720p/30 and 1080p/30 to run. The 1080p/60 case reports unsupported if the selected decoder does not advertise it. Runtime evidence for this harness awaits CI.
+The three `AVC_BENCHMARK` lines identify the platform decoder and report delivered FPS, startup and p95 callback jitter for each advertised profile. Each measured case verifies 60 RGBA callbacks, sequence and media time, and checks the red and blue pixels. The measurement includes strict MediaCodec decoding, libyuv conversion and native delivery. The original benchmark also drew through Canvas. Playback now borrows the opaque software bitmap when the decoder output matches the output size and the transform is identity. CI requires 720p/30 and 1080p/30 to run. The 1080p/60 case reports unsupported if the selected decoder does not advertise it. Runtime evidence for this harness awaits CI.
 
 ### iOS AVC playback
 
