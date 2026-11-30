@@ -261,3 +261,11 @@
 - **Lý do.** API 29 dùng overload lấy bitmap khác API 30 trở lên. CI trên API 35 trước đây chưa thực thi được nhánh đó.
 - **Phương án khác.** Kiểm tra tĩnh hoặc mô phỏng giá trị phiên bản không chạy được decoder của API 29.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [kiểm thử tại consumer](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [fixture](CODE_PROVENANCE.md). Log API 29 nằm trong artifact Android dưới tên `instrumentation-api29.txt`.
+
+## 2026-12-01 — Xác minh provider trên bản dựng AOSP lab
+
+- **Phạm vi.** Image Cuttlefish userdebug dùng AIDL Virtual Camera upstream.
+- **Quyết định.** Dùng cấu hình Soong và init của AOSP. Thêm chế độ kiểm tra provider cho công cụ Camera2 hiện có để thu trạng thái Binder, dump dịch vụ, thông tin thiết bị và kết quả YUV/JPEG theo ID riêng.
+- **Lý do.** Pixel đúng tại consumer chỉ xác minh nguồn được mở. Kết quả HAL còn cần bằng chứng provider và ánh xạ ID từ bản dựng lab.
+- **Phương án khác.** Tự tạo HAL hoặc sửa service upstream sẽ tăng phạm vi tích hợp và kiểm thử.
+- **Bằng chứng.** [Quy trình lab](CAMERA_HAL_INJECTION.md), [công cụ thu log](../tools/check_camera_lab.py) và [init upstream](https://android.googlesource.com/platform/frameworks/av/+/e2f098935447ca4945946de5cb69db843fe3f003/services/camera/virtualcamera/virtual_camera.hal.rc). Chưa có artifact hoặc log runtime HAL.

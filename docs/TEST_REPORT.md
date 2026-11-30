@@ -1,5 +1,7 @@
 # Test report
 
+The host CTest case `camera_lab_evidence` exercises four cases with simulated ADB responses. It checks successful evidence collection and rejection of a missing Binder provider, an ID owned by a different provider and an Android user build. An AOSP/Cuttlefish runtime result requires an authorized lab image. [Lab procedure](CAMERA_HAL_INJECTION.md)
+
 ## Hosted verification
 
 [Run 46513826646](https://github.com/defu2005/ACIT/actions/runs/46513826646) at `201fd81` passed all four jobs. Both the [iOS Simulator](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183942835) and [Android API 35 AVD](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183943682) verified PNG fit/fill at a headless consumer and applied a new output resolution and frame rate. The Android activity changed from 640×360/30 to 320×180/15 before stopping preview.

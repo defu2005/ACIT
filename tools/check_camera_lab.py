@@ -23,17 +23,39 @@ def property_value(serial, name):
     return value
 
 
-def verify(serial, camera_id, evidence, require_userdebug):
+def verify(serial, camera_id, evidence, require_userdebug, require_aosp_provider=False):
     evidence.mkdir(parents=True, exist_ok=False)
-    fingerprint = property_value(serial, "ro.build.fingerprint")
-    build_type = property_value(serial, "ro.build.type")
-    abi = property_value(serial, "ro.product.cpu.abi")
+    properties = {
+        "fingerprint": "ro.build.fingerprint",
+        "build_type": "ro.build.type",
+        "abi": "ro.product.cpu.abi",
+        "model": "ro.product.model",
+        "sdk": "ro.build.version.sdk",
+    }
+    environment = {key: property_value(serial, name) for key, name in properties.items()}
+    environment["camera_id"] = camera_id
     (evidence / "environment.txt").write_text(
-        f"fingerprint={fingerprint}\nbuild_type={build_type}\nabi={abi}\ncamera_id={camera_id}\n",
+        "".join(f"{name}={value}\n" for name, value in environment.items()),
         encoding="utf-8",
     )
-    if require_userdebug and build_type != "userdebug":
-        raise RuntimeError(f"The configured lab target is {build_type}, expected userdebug.")
+    if (require_userdebug or require_aosp_provider) and environment["build_type"] != "userdebug":
+        raise RuntimeError(f"The configured lab target is {environment['build_type']}, expected userdebug.")
+
+    if require_aosp_provider:
+        provider = "android.hardware.camera.provider.ICameraProvider/virtual/0"
+        status = shell(serial, "service", "check", provider)
+        (evidence / "provider.txt").write_text(status.stdout, encoding="utf-8")
+        if status.returncode != 0 or f"Service {provider}: found" not in status.stdout.splitlines():
+            raise RuntimeError(f"The upstream virtual camera provider is unavailable. See {evidence}.")
+        camera_service = shell(serial, "dumpsys", "-t", "15", "media.camera")
+        (evidence / "camera-service.txt").write_text(camera_service.stdout, encoding="utf-8")
+        registered = re.search(
+            rf"^== Camera HAL device device@[0-9]+\.[0-9]+/virtual/{re.escape(camera_id)} "
+            r"\(v[0-9]+\.[0-9]+\) static information: ==$",
+            camera_service.stdout, re.MULTILINE,
+        )
+        if camera_service.returncode != 0 or not registered:
+            raise RuntimeError(f"Camera {camera_id} is absent from the virtual provider dump. See {evidence}.")
 
     result = shell(
         serial, "am", "instrument", "-w", "-r",
@@ -58,11 +80,15 @@ def main():
     parser.add_argument("--camera-id", required=True, help="Camera2 ID explicitly assigned for this test")
     parser.add_argument("--evidence", type=Path, required=True, help="New folder for the test result")
     parser.add_argument("--require-userdebug", action="store_true")
+    parser.add_argument(
+        "--require-aosp-provider", action="store_true",
+        help="Require a userdebug image running the upstream AIDL virtual provider and save the camera service dump",
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*", args.camera_id):
         parser.error("camera ID must use letters, digits, periods, underscores, colons, slashes or hyphens")
     try:
-        verify(args.serial, args.camera_id, args.evidence, args.require_userdebug)
+        verify(args.serial, args.camera_id, args.evidence, args.require_userdebug, args.require_aosp_provider)
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as failure:
         print(f"Camera check failed: {failure}", file=sys.stderr)
         return 1

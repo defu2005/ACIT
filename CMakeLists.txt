@@ -23,6 +23,10 @@ else()
     add_executable(acit_frame_consumer tools/frame_consumer.cpp)
     target_link_libraries(acit_frame_consumer PRIVATE acit_core)
     find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND)
+        add_test(NAME camera_lab_evidence
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/camera_lab_test.py")
+    endif()
     find_program(FFMPEG ffmpeg)
     if(Python3_FOUND AND FFMPEG)
         add_test(NAME media_delivery
