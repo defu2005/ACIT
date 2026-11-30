@@ -98,6 +98,8 @@ At `2efb2c2`, the same Simulator runner measured 1.40 FPS and 1061.69 ms render 
 
 The Simulator comparison now repeats the same 1080p/30 AVC clip with AVAssetReader requesting video-range bi-planar YUV instead of BGRA. The reader checks the actual CVPixelBuffer format. Core Image still produces sRGB RGBA for the consumer, and the same pixel, alpha and timestamp checks apply. The result appears as `AVC_YUV_DECODE`. App playback defaults to BGRA while this comparison is evaluated. [Apple's decoder format guidance](https://developer.apple.com/documentation/AVFoundation/AVAssetReaderTrackOutput)
 
+At `d4b0f3a`, 1080p/30 delivered 1.81 FPS with BGRA and 1.96 FPS with bi-planar YUV on the same runner. Render p95 was 836.55 ms with BGRA and 921.68 ms with YUV. Both cases passed the format, pixel, alpha and timestamp checks. The measured rendering tail still dominated, and production playback keeps the BGRA reader. [iOS job](https://github.com/defu2005/ACIT/actions/runs/46536644983/job/142264211065)
+
 On the standard Android API 35 AVD at the same commit, AVC source acquisition and conversion measured 55.41, 20.72 and 26.20 ms p95 at the same three targets. Render preparation measured 0.01 ms p95 in each case with direct bitmap submission. Delivered rates were 28.13, 30.35 and 57.11 FPS. These measurements completed before the separate 16 KB guest ran out of memory. [Android job](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799480)
 
 ## Continuous playback and restart

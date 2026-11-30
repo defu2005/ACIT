@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "org.acit"
+    sourceSets["debug"].java.srcDir("../test-support/src/debug/java")
     sourceSets["androidTest"].java.srcDir("../test-support/src/main/java")
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generated/benchmark-assets"))
     compileSdk = 35

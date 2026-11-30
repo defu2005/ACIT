@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142264211065](https://github.com/defu2005/ACIT/actions/runs/46536644983/job/142264211065) at `d4b0f3a` passed Simulator XCTest and the unsigned arm64 build. The 1080p/30 bi-planar YUV reader passed format, pixel, alpha and timestamp checks and delivered 1.96 FPS, compared with 1.81 FPS with BGRA. The still-image preview test also passed the same-image identity check on successive callbacks. [Benchmark details](BENCHMARK.md#ios-avc-playback)
+
 [iOS job 142260100505](https://github.com/defu2005/ACIT/actions/runs/46535462791/job/142260100505) at `db7a300` passed Simulator XCTest and the unsigned arm64 build. The rational-time video tests verified the sample boundary immediately before and at 400 ms, along with EOF and clock continuity when looping.
 
 [Android job 142255717583](https://github.com/defu2005/ACIT/actions/runs/46534204213/job/142255717583) at `9c0b32d` passed the API 29 and API 35 AVD runs, including the 16 KB image provisioned with 4096 MB RAM. The artifact records a 16384-byte page size and `MemTotal: 4014388 kB` on that guest. Its separate process verified three shared-memory H.264 frames. On the standard API 35 image, the 65-second soak delivered 1951 callbacks, with a 61.5 ms longest gap, 853 ms of process CPU time and one checkpoint. Restart startup was 1.9, 2.0 and 2.0 ms. All four jobs passed. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46534204213/artifacts/15433767528)

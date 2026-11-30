@@ -621,3 +621,11 @@
 - **Lý do.** Kiểm tra transform C++ riêng chưa xác minh phép đổi hệ tọa độ và byte sau khi Core Image dựng ảnh.
 - **Phương án khác.** Kiểm tra hình đồng màu chỉ phát hiện kích thước hoặc vùng đệm, không phát hiện đúng chiều xoay.
 - **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackTests.swift) và [contract phép xoay](API_REFERENCE.md). Runtime chờ CI.
+
+## 2026-12-01 — Truyền khung tới APK kiểm thử Android cài riêng
+
+- **Phạm vi.** IPC truyền khung của hai APK debug thuộc ACIT.
+- **Quyết định.** Tái sử dụng service đọc shared memory ở cả hai APK. Bảo vệ endpoint của camera-test bằng quyền chữ ký, xác minh UID gửi qua Messenger và kiểm tra UID, PID, pixel, timestamp ở lượt CI riêng.
+- **Lý do.** Hai tiến trình trong cùng APK dùng chung UID. Lượt kiểm thử cài riêng xác minh thêm ranh giới package và UID.
+- **Phương án khác.** Mở endpoint không có quyền sẽ làm mất kiểm soát nguồn gửi. Tạo service thứ hai trùng mã sẽ làm lệch contract kiểm tra.
+- **Bằng chứng.** [Service dùng chung](../android/test-support/src/debug/java/org/acit/FrameConsumerService.kt), [manifest camera-test](../android/camera-test/src/debug/AndroidManifest.xml), [workflow](../.github/workflows/verification.yml). Runtime chờ CI.

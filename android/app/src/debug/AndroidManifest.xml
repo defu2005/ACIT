@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="org.acit.cameratest.permission.CONSUME_FRAMES" />
+    <queries>
+        <package android:name="org.acit.cameratest" />
+    </queries>
     <application>
         <service
             android:name=".FrameConsumerService"

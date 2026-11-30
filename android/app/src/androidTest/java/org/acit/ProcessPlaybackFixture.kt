@@ -20,7 +20,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal object ProcessPlaybackFixture {
-    fun verify(context: Context, redVideo: Uri): Int {
+    fun verify(context: Context, redVideo: Uri, consumerPackage: String = context.packageName): Int {
+        val consumerUid = context.packageManager.getPackageUid(consumerPackage, 0)
+        check((consumerUid == Process.myUid()) == (consumerPackage == context.packageName)) {
+            "Unexpected UID for consumer package $consumerPackage."
+        }
         val bound = CompletableFuture<Messenger>()
         val received = CompletableFuture<Int>()
         val connection = object : ServiceConnection {
@@ -32,16 +36,17 @@ internal object ProcessPlaybackFixture {
                 received.completeExceptionally(IllegalStateException("The consumer process disconnected."))
             }
         }
-        val service = Intent(context, FrameConsumerService::class.java)
+        val service = Intent().setClassName(consumerPackage, FrameConsumerService::class.java.name)
         check(context.bindService(service, connection, Context.BIND_AUTO_CREATE))
         try {
-            return deliver(context, redVideo, bound.get(10, TimeUnit.SECONDS), received)
+            return deliver(context, redVideo, bound.get(10, TimeUnit.SECONDS), received, consumerUid)
         } finally {
             context.unbindService(connection)
         }
     }
 
-    private fun deliver(context: Context, video: Uri, remote: Messenger, received: CompletableFuture<Int>): Int {
+    private fun deliver(context: Context, video: Uri, remote: Messenger, received: CompletableFuture<Int>,
+        consumerUid: Int): Int {
         val config = PlaybackConfig(video, 320, 180, 15, false, requireSequentialVideo = true)
         return SharedMemory.create("acit-test-rgba", config.width * config.height * 4).use { shared ->
             val mapped = shared.mapReadWrite()
@@ -82,6 +87,7 @@ internal object ProcessPlaybackFixture {
                     check(reply.getLong("timestamp_ns", -1) == expected * 1_000_000_000L / config.fps)
                     val pid = reply.getInt("pid")
                     check(pid > 0 && pid != Process.myPid()) { "The consumer must run in a separate process." }
+                    check(reply.getInt("uid", -1) == consumerUid) { "Unexpected consumer UID." }
                     val rgba = checkNotNull(reply.getIntArray("rgba"))
                     check(rgba[0] > 190 && rgba[1] < 55 && rgba[2] < 55 && rgba[3] == 255) {
                         "The remote H.264 pixel was ${rgba.joinToString(",")}."

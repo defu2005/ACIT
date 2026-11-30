@@ -133,25 +133,35 @@ jobs:
           "$tools/apksigner" verify --verbose "$camera"
           apkanalyzer manifest print "$debug" > evidence/playback-debug-manifest.xml
           apkanalyzer manifest print "$release" > evidence/playback-release-manifest.xml
+          apkanalyzer manifest print "$camera" > evidence/camera-test-debug-manifest.xml
           python3 -I - <<'PY'
           from xml.etree import ElementTree as ET
 
           android = "{http://schemas.android.com/apk/res/android}"
           debug = ET.parse("evidence/playback-debug-manifest.xml").getroot()
           release = ET.parse("evidence/playback-release-manifest.xml").getroot()
+          camera = ET.parse("evidence/camera-test-debug-manifest.xml").getroot()
           consumer_names = {".FrameConsumerService", "org.acit.FrameConsumerService"}
           consumer = [service for service in debug.findall("application/service")
                       if service.get(android + "name") in consumer_names]
           assert len(consumer) == 1, "Debug playback consumer missing"
           assert consumer[0].get(android + "exported") == "false", "Debug consumer must be private"
           assert consumer[0].get(android + "process") in {":frame_consumer", "org.acit:frame_consumer"}, "Unexpected debug consumer process"
+          permission = "org.acit.cameratest.permission.CONSUME_FRAMES"
+          declared = [item for item in camera.findall("permission") if item.get(android + "name") == permission]
+          assert len(declared) == 1 and declared[0].get(android + "protectionLevel") in {"signature", "0x2", "2"}, "Missing signature permission"
+          receiver = [item for item in camera.findall("application/service")
+                      if item.get(android + "name") == "org.acit.FrameConsumerService"]
+          assert len(receiver) == 1 and receiver[0].get(android + "exported") == "true", "Independent debug consumer missing"
+          assert receiver[0].get(android + "permission") == permission, "Independent debug consumer is unprotected"
+          assert any(item.get(android + "name") == permission for item in debug.findall("uses-permission")), "Playback debug cannot request the IPC permission"
           assert release.get("package") == "org.acit", "Unexpected release package"
           assert release.find("application").get(android + "debuggable", "false") == "false", "Debuggable release"
           assert all(service.get(android + "name") not in consumer_names
                      for service in release.findall("application/service")), "Debug consumer leaked into release"
-          capture_permissions = {"android.permission.CAMERA", "android.permission.RECORD_AUDIO"}
-          assert not any(item.get(android + "name") in capture_permissions for item in release
-                         if item.tag.startswith("uses-permission")), "Unexpected release capture permission"
+          debug_permissions = {"android.permission.CAMERA", "android.permission.RECORD_AUDIO", permission}
+          assert not any(item.get(android + "name") in debug_permissions for item in release
+                         if item.tag.startswith("uses-permission")), "Unexpected release capture or IPC permission"
           print("Playback manifest checks passed")
           PY
           for apk in "$debug" "$release" "$camera"; do
@@ -249,16 +259,19 @@ jobs:
             adb shell pm grant org.acit.cameratest android.permission.CAMERA
           }
           install_playback_test() {
+            adb install -r -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk
             adb install -t android/app/build/outputs/apk/debug/app-debug.apk
             adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           }
           verify_playback() {
             local log="$1"
             shift
-            timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true "$@" \
+            timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true \
+              -e independent_consumer true "$@" \
               org.acit.test/org.acit.FrameDeliveryInstrumentation | tee "$log"
             grep -q 'INSTRUMENTATION_CODE: -1' "$log"
             test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' "$log")" -eq 3
+            grep -Eq 'Separate camera-test APK process [1-9][0-9]* verified three shared-memory H.264 frames\.' "$log"
           }
           boot video "$back_camera" emulated
           install_playback_test

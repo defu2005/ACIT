@@ -7,6 +7,7 @@ android {
     namespace = "org.acit.cameratest"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
+    sourceSets["debug"].java.srcDir("../test-support/src/debug/java")
     sourceSets["androidTest"].java.srcDir("../test-support/src/main/java")
 
     compileOptions {

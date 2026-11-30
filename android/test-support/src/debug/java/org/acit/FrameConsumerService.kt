@@ -2,6 +2,7 @@ package org.acit
 
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -15,7 +16,13 @@ import android.os.SharedMemory
 /** Reads the playback frames independently in the debug APK's consumer process. */
 class FrameConsumerService : Service() {
     private val receiver by lazy {
+        val producerUid = if (packageName == PLAYBACK_PACKAGE) Process.myUid() else try {
+            packageManager.getPackageUid(PLAYBACK_PACKAGE, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
         Messenger(Handler(Looper.getMainLooper()) { message ->
+            if (message.sendingUid != producerUid) return@Handler true
             val reply = Message.obtain().apply { data = inspect(message.data) }
             try {
                 message.replyTo?.send(reply)
@@ -27,6 +34,11 @@ class FrameConsumerService : Service() {
     }
 
     override fun onBind(intent: Intent): IBinder = receiver.binder
+
+    companion object {
+        const val PLAYBACK_PACKAGE = "org.acit"
+        const val CAMERA_TEST_PACKAGE = "org.acit.cameratest"
+    }
 
     @Suppress("DEPRECATION") // The Typed Parcelable overload requires API 33.
     private fun inspect(request: Bundle): Bundle = Bundle().apply {
@@ -52,6 +64,7 @@ class FrameConsumerService : Service() {
                 putLong("sequence", sequence)
                 putLong("timestamp_ns", timestamp)
                 putInt("pid", Process.myPid())
+                putInt("uid", Process.myUid())
             }
         } catch (failure: Exception) {
             putString("error", failure.toString())

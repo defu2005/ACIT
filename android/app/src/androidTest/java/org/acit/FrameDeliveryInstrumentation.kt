@@ -11,6 +11,7 @@ import java.nio.ByteBuffer
 class FrameDeliveryInstrumentation : Instrumentation() {
     private var cameraFixture: String? = null
     private var playbackFixtures = false
+    private var independentConsumer = false
     private var activityFixture = false
     private var benchmark = false
     private var benchmarkAvc = false
@@ -20,6 +21,7 @@ class FrameDeliveryInstrumentation : Instrumentation() {
         super.onCreate(arguments)
         cameraFixture = arguments?.getString("red_fixture_camera")
         playbackFixtures = arguments?.getString("playback_fixtures") == "true"
+        independentConsumer = arguments?.getString("independent_consumer") == "true"
         activityFixture = arguments?.getString("activity_fixture") == "true"
         benchmark = arguments?.getString("benchmark") == "true"
         benchmarkAvc = arguments?.getString("benchmark_avc") == "true"
@@ -38,7 +40,7 @@ class FrameDeliveryInstrumentation : Instrumentation() {
                 }
                 CameraFixture.verify(targetContext, facing, expectRed = true)
             }
-            val playback = if (playbackFixtures) PlaybackFixture.verify(targetContext, context) else null
+            val playback = if (playbackFixtures) PlaybackFixture.verify(targetContext, context, independentConsumer) else null
             val activity = if (activityFixture) ActivityFixture.verify(this) else null
             val measurements = if (benchmark) PlaybackBenchmark.measure(targetContext) else emptyList()
             val avc = if (benchmarkAvc) PlaybackBenchmark.measureAvc(targetContext, context) else emptyList()

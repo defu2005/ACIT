@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission
+        android:name="org.acit.cameratest.permission.CONSUME_FRAMES"
+        android:protectionLevel="signature" />
+    <queries>
+        <package android:name="org.acit" />
+    </queries>
+    <application>
+        <service
+            android:name="org.acit.FrameConsumerService"
+            android:exported="true"
+            android:permission="org.acit.cameratest.permission.CONSUME_FRAMES"
+            android:process=":frame_consumer" />
+    </application>
+</manifest>
