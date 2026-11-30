@@ -325,3 +325,11 @@
 - **Lý do.** Xoay màn hình hoặc thay đổi cấu hình có thể tạo lại activity. Giữ thông số giúp người dùng tiếp tục thử nghiệm đến cùng đầu ra.
 - **Phương án khác.** Lưu dài hạn trong preferences sẽ thay đổi hành vi giữa các lần mở ứng dụng.
 - **Bằng chứng.** [Activity](../android/app/src/main/java/org/acit/MainActivity.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/ActivityFixture.kt) và [hướng dẫn](USER_GUIDE.md). Runtime chờ CI.
+
+## 2026-12-01 — Build CI cho iPhone/iPad arm64
+
+- **Phạm vi.** Ứng dụng iOS và XCTest trên SDK thiết bị.
+- **Quyết định.** Dùng `build-for-testing` với `iphoneos` và generic iOS, kiểm tra kiến trúc và nền tảng Mach-O của hai executable, rồi lưu bundle unsigned cùng checksum.
+- **Lý do.** Simulator và thiết bị dùng SDK và điều kiện biên dịch khác nhau, kể cả khi executable cùng dùng arm64.
+- **Phương án khác.** Build đã ký cần provisioning và thiết bị để đạt nghiệm thu cài đặt và runtime.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn build](BUILD.md#ios) và [Xcode](https://developer.apple.com/library/archive/technotes/tn2339/_index.html). Kết quả build chờ CI.

@@ -39,7 +39,7 @@ xcodebuild -project ACIT.xcodeproj -scheme ACIT -sdk iphonesimulator \
   -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
-For a physical device set the development team in Xcode or pass `DEVELOPMENT_TEAM` with a valid provisioning profile. Physical-device builds and signing remain unverified.
+The hosted workflow also calls `xcodebuild build-for-testing` with the `iphoneos` SDK and the generic iOS destination. It checks arm64 and the iOS Mach-O platform for the app and XCTest executable, then saves the unsigned bundles with logs and SHA-256. Review the test report for the result of this build. For installation on a physical device, set the development team in Xcode or pass `DEVELOPMENT_TEAM` with a valid provisioning profile. [Xcode build-for-testing](https://developer.apple.com/library/archive/technotes/tn2339/_index.html) · [Runtime and build results](TEST_REPORT.md#hosted-verification)
 
 
 ## Continuous integration

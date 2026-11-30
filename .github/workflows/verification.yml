@@ -319,8 +319,33 @@ jobs:
           xcodebuild test -project ios/ACIT.xcodeproj -scheme ACIT -configuration Debug \
             -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
             -resultBundlePath "$PWD/evidence/ACIT.xcresult" CODE_SIGNING_ALLOWED=NO 2>&1 | tee evidence/xcodebuild.log
+      - name: Build unsigned iOS device app and XCTest bundle
+        run: |
+          mkdir -p device-evidence
+          derived="$RUNNER_TEMP/acit-iphoneos"
+          { git rev-parse HEAD; xcodebuild -version; xcrun --sdk iphoneos --show-sdk-version; } \
+            > device-evidence/environment.txt
+          xcodebuild build-for-testing -project ios/ACIT.xcodeproj -scheme ACIT -configuration Debug \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$derived" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee device-evidence/xcodebuild.log
+          products="$derived/Build/Products/Debug-iphoneos"
+          test_bundle=$(find "$products" -type d -name ACITTests.xctest -print)
+          for binary in "$products/ACIT.app/ACIT" "$test_bundle/ACITTests"; do
+            xcrun lipo -verify_arch arm64 "$binary"
+            report="device-evidence/$(basename "$binary")-macho.txt"
+            xcrun vtool -show-build "$binary" | tee "$report"
+            grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' "$report"
+          done
+          ditto -c -k --keepParent "$products" device-evidence/ACIT-unsigned-iphoneos.zip
+          (cd device-evidence && shasum -a 256 ACIT-unsigned-iphoneos.zip > sha256.txt)
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
           name: ios-simulator-${{ github.sha }}
           path: evidence/
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: ios-device-build-${{ github.sha }}
+          path: device-evidence/
+          if-no-files-found: ignore
