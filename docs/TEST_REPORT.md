@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Android job 141844211387](https://github.com/defu2005/ACIT/actions/runs/46417613970/job/141844211387) at `fa565a4` passed Camera2 YUV plus JPEG and CameraX recording on both facings. The rear fixture decoded to center RGB `233,15,13` in both the 320×240 Camera2 JPEG and the 1,034 ms CameraX MP4. The front CameraX file also decoded successfully and recorded a duration of 953 ms.
+
 [Run 46395161617](https://github.com/defu2005/ACIT/actions/runs/46395161617) at `08c31c5` passed all four jobs. The NDK back and front probes each delivered three YUV frames and reported native sequence 2 with advancing camera timestamps. The back red fixture reached the native callback with center YUV `80,90,237`. iOS Simulator passed four media tests, compiled the AVCaptureSession probe and skipped two physical-camera tests as intended.
 
 [Run 46394220681](https://github.com/defu2005/ACIT/actions/runs/46394220681/job/141763995840) at `90435ca` passed Android API 35 instrumentation, including CameraX on both facings. Preview streamed, each YUV analysis probe read three 640×480 frames with advancing timestamps, and the still capture callback delivered JPEG. The rear report recorded 90° analysis rotation and a 1280×960 JPEG. The front report recorded 270° rotation and a 1920×1440 JPEG.
