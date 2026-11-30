@@ -36,7 +36,7 @@ xcodebuild -project ACIT.xcodeproj -scheme ACIT -sdk iphonesimulator \
   -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
-For a physical device set the development team in Xcode or pass `DEVELOPMENT_TEAM` with a valid provisioning profile. The iOS build remains unverified.
+For a physical device set the development team in Xcode or pass `DEVELOPMENT_TEAM` with a valid provisioning profile. Physical-device builds and signing remain unverified.
 
 
 ## Continuous integration

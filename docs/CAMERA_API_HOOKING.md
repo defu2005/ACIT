@@ -1,3 +1,3 @@
 # Camera API test adapters
 
-ACIT exposes a replaceable media source and a downstream receiver within its own app. Neither Android Camera1/Camera2/CameraX/NDK lifecycle callbacks nor iOS AVCaptureSession callbacks currently route through an owned integration harness. These are separate tasks from existing frame delivery.
+The separate Android `org.acit.cameratest` app opens a camera with Camera2, configures a YUV ImageReader preview stream and verifies data at the reader. The emulator supplies the camera. The test uses the Android API directly. Camera1, CameraX, NDK and iOS AVCaptureSession harnesses remain open. The app-owned media adapters implement a separate replaceable frame source and receiver contract.
