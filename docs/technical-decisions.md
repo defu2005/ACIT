@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Kiểm thử media đa định dạng ở host
+
+- **Phạm vi.** Xác minh khung giải mã thực đi qua C ABI nhiều plane.
+- **Quyết định.** Tái sử dụng FFmpeg để tạo RGBA, BGRA, NV12, NV21 và I420. Mở rộng công cụ consumer với đối số định dạng tùy chọn và giữ nguyên cách gọi RGBA hiện có.
+- **Lý do.** Bài tích hợp kiểm tra nội dung byte tại tiến trình nhận và phát hiện khung bị cắt, bổ sung cho unit test kiểm tra stride và bộ nhớ dùng chung.
+- **Phương án khác.** Chỉ dùng mảng dữ liệu unit test dễ kiểm soát nhưng thiếu đường mã hóa và giải mã. YUV_420_888 với plane alias vẫn được kiểm thử bằng unit test và Android NDK.
+- **Bằng chứng.** [Consumer](../tools/frame_consumer.cpp), [kiểm thử FFmpeg](../tests/media_delivery.py) và [kết quả](TEST_REPORT.md#native-host).
+
 ## 2026-11-30 — Đầu ra JPEG Camera2
 
 - **Phạm vi.** Kiểm tra capture YUV và JPEG trong cùng phiên Camera2.

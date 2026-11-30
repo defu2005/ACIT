@@ -18,6 +18,8 @@
 
 ## Native host
 
+The expanded FFmpeg integration compares 12 decoded MP4 frames in each of RGBA, BGRA, NV12, NV21 and I420 byte for byte at the downstream process. It also checks one PNG RGBA frame and rejects a truncated final frame for every layout. CTest passed 2/2 in Release and 2/2 in a clean GCC ASan/UBSan build on Ubuntu 24.04 WSL, using FFmpeg 7.0.2.
+
 The multi-plane milestone passed both CTest cases in Release and GCC ASan/UBSan on Ubuntu 24.04 x86_64 with CMake 3.28.3, GCC 13.3.0 and FFmpeg 7.0.2. The native consumer verified all six format layouts, odd chroma dimensions, aliased chroma planes, row padding, and rejection of invalid plane counts, zero strides and truncated input. The legacy FFmpeg media test still verifies byte-for-byte RGBA delivery.
 
 Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.5 Debian. The observations below were recorded before the initial commit and are retained as baseline evidence.
