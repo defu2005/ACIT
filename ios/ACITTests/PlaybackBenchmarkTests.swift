@@ -26,6 +26,14 @@ final class PlaybackBenchmarkTests: XCTestCase {
             let report = try await measure(width: width, height: height, fps: fps, source: .video(url))
             print("AVC_BENCHMARK: \(report)")
             attach(report, name: "AVC playback \(width)x\(height) at \(fps) FPS")
+            #if targetEnvironment(simulator)
+            if width == 1920 && fps == 30 {
+                let comparison = try await measure(width: width, height: height, fps: fps,
+                                                   source: .video(url), preferSoftwareRenderer: true)
+                print("AVC_SOFTWARE_RENDERER: \(comparison)")
+                attach(comparison, name: "AVC 1080p/30 with software rendering requested")
+            }
+            #endif
         }
     }
 
@@ -37,14 +45,16 @@ final class PlaybackBenchmarkTests: XCTestCase {
     }
 
     private func measure(width: Int, height: Int, fps: Int,
-                         source: PlaybackConfig.Source = .synthetic) async throws -> String {
+                         source: PlaybackConfig.Source = .synthetic,
+                         preferSoftwareRenderer: Bool = false) async throws -> String {
         let config = PlaybackConfig(source: source, width: width, height: height, fps: fps,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
         let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
         let stages = OSAllocatedUnfairLock(initialState: [(source: UInt64, render: UInt64)]())
         let start = DispatchTime.now().uptimeNanoseconds
         do {
-            try await Playback.deliver(config: config, control: PlaybackControl(), onFrameTiming: { source, render in
+            try await Playback.deliver(config: config, control: PlaybackControl(),
+                                       preferSoftwareRenderer: preferSoftwareRenderer, onFrameTiming: { source, render in
                 stages.withLock { $0.append((source, render)) }
             }) { frame in
                 let arrival = DispatchTime.now().uptimeNanoseconds

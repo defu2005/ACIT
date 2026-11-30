@@ -369,6 +369,7 @@ jobs:
             -resultBundlePath "$PWD/evidence/ACIT.xcresult" CODE_SIGNING_ALLOWED=NO 2>&1 | tee evidence/xcodebuild.log
           grep -Eq "^SOAK: ios seconds=$ACIT_CI_SOAK_SECONDS .* checkpoints=[1-9][0-9]* " evidence/xcodebuild.log
           test "$(grep -c '^AVC_BENCHMARK: ios' evidence/xcodebuild.log)" -eq 3
+          grep -Eq '^AVC_SOFTWARE_RENDERER: ios rgba=1920x1080 target_fps=30 frames=60 ' evidence/xcodebuild.log
       - name: Build unsigned iOS device app and XCTest bundle
         run: |
           mkdir -p device-evidence

@@ -252,6 +252,48 @@ final class PlaybackTests: XCTestCase {
         await session.producer.value
     }
 
+    func testPauseSuspendsDeliveryAndResumePreservesMediaClock() async throws {
+        let fps = 30
+        let config = PlaybackConfig(source: .synthetic, width: 64, height: 48, fps: fps,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        let control = PlaybackControl()
+        let delivered = OSAllocatedUnfairLock(initialState: UInt64(0))
+        let session = Playback.open(config: config, control: control) { frame in
+            let rgba = try XCTUnwrap(frame.rgba)
+            XCTAssertEqual(rgba[49 * 4], 255)
+            XCTAssertEqual(rgba[49 * 4 + 1], 0)
+            delivered.withLock { count in
+                XCTAssertEqual(frame.sequence, count)
+                XCTAssertEqual(frame.presentation_ns, Int64(count) * 1_000_000_000 / Int64(fps))
+                count += 1
+            }
+        }
+        defer { session.producer.cancel() }
+
+        let clock = ContinuousClock()
+        func waitForDelivery(_ minimum: UInt64) async throws -> Bool {
+            let deadline = clock.now.advanced(by: .seconds(5))
+            while delivered.withLock({ $0 }) < minimum && clock.now < deadline {
+                try await clock.sleep(for: .milliseconds(20))
+            }
+            return delivered.withLock { $0 } >= minimum
+        }
+
+        guard try await waitForDelivery(3) else { return XCTFail("Playback never started.") }
+        await control.setPaused(true)
+        // An in-flight frame may complete before the producer observes the new state.
+        try await clock.sleep(for: .milliseconds(150))
+        let pausedCount = delivered.withLock { $0 }
+        try await clock.sleep(for: .milliseconds(180))
+        XCTAssertEqual(delivered.withLock { $0 }, pausedCount)
+
+        await control.setPaused(false)
+        let resumed = try await waitForDelivery(pausedCount + 3)
+        XCTAssertTrue(resumed, "Playback did not resume.")
+        session.producer.cancel()
+        await session.producer.value
+    }
+
     func testInvalidImageFinishesWithError() async {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let config = PlaybackConfig(source: .image(url), width: 64, height: 48, fps: 30,

@@ -171,16 +171,18 @@ enum Playback {
 
     static func deliver(
         config: PlaybackConfig, control: PlaybackControl,
+        preferSoftwareRenderer: Bool = false,
         onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil,
         sink: @escaping FrameSink
     ) async throws {
-        try await run(config, control, nil, sink, onFrameTiming)
+        try await run(config, control, nil, sink, preferSoftwareRenderer, onFrameTiming)
     }
 
     private static func run(
         _ config: PlaybackConfig, _ control: PlaybackControl,
         _ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
         _ sink: FrameSink?,
+        _ preferSoftwareRenderer: Bool = false,
         _ onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil
     ) async throws {
         guard (1...8192).contains(config.width), (1...8192).contains(config.height),
@@ -201,7 +203,9 @@ enum Playback {
         var pixels = [UInt8](repeating: 0, count: stride * config.height)
         let bounds = CGRect(x: 0, y: 0, width: config.width, height: config.height)
         let directBars = config.quarterTurns == 0 && !config.mirror ? source as? ColorBars : nil
-        let pipeline = directBars == nil ? CIContext(options: [.cacheIntermediates: false]) : nil
+        var renderOptions: [CIContextOption: Any] = [.cacheIntermediates: false]
+        if preferSoftwareRenderer { renderOptions[.useSoftwareRenderer] = true }
+        let pipeline = directBars == nil ? CIContext(options: renderOptions) : nil
         guard let color = CGColorSpace(name: CGColorSpace.sRGB) else { throw PlaybackError.preview }
         let consumer = FrameDelivery(continuation, colorSpace: color, sink: sink)
         let consumerContext = Unmanaged.passRetained(consumer)

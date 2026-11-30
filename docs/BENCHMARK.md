@@ -82,6 +82,16 @@ The same job passed the native-size AVC pixel check on API 29, API 35 and the AP
 
 The benchmark now also reports `source_p95_ms` for per-frame source acquisition and `render_p95_ms` for preparing the output bitmap. Android source timing includes MediaCodec and libyuv. The iOS direct synthetic path generates pixels in the render interval. The intervals exclude stream opening, pacing waits and consumer work. The transfer microbenchmark remains the measurement for Android JNI callback delivery.
 
+On iOS Simulator at `0c7c5ce`, the measured stages were:
+
+| Target | Source p95 (ms) | Render p95 (ms) |
+| --- | ---: | ---: |
+| 720p/30 | 1171.63 | 1078.05 |
+| 1080p/30 | 0.80 | 1133.48 |
+| 1080p/60 | 1.06 | 1341.49 |
+
+Rendering dominates both 1080p measurements. The 720p measurement also encountered long source waits. The Simulator benchmark now repeats 1080p/30 with Core Image's software rendering option and reports `AVC_SOFTWARE_RENDERER` after applying the same output checks. Apple notes the option can have no effect on platforms without OpenCL. [iOS job](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799035) · [Core Image renderer option](https://developer.apple.com/documentation/coreimage/cicontextoption/usesoftwarerenderer)
+
 ## Continuous playback and restart
 
 The hosted 65-second 720p/30 soak passed on both platforms with a minute-level checkpoint and three restarts. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory and OS thermal status are sampled once per minute. [Test report](TEST_REPORT.md#hosted-verification)

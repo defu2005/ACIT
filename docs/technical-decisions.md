@@ -525,3 +525,19 @@
 - **Lý do.** Video 15 FPS phát ở 30 FPS lặp ảnh giữa hai timestamp nguồn. Dựng lại mỗi lần lặp tốn chi phí Core Image dù nội dung và phép biến đổi giữ nguyên.
 - **Phương án khác.** So sánh byte của từng khung đã dựng vẫn phải dựng ảnh trước khi biết khung lặp.
 - **Bằng chứng.** [Nguồn video](../ios/ACIT/FrameSource.swift), [XCTest 15 FPS đến đầu ra 30 FPS](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+
+## 2026-12-01 — Kiểm tra pause/resume tại consumer iOS
+
+- **Phạm vi.** Vòng đời phiên phát mẫu tổng hợp iOS.
+- **Quyết định.** Bài XCTest yêu cầu consumer dừng nhận khung trong khoảng tạm dừng và tiếp tục kiểm tra pixel, sequence và timestamp sau khi phát lại.
+- **Lý do.** Kiểm tra thay đổi trạng thái giao diện chưa đủ để phát hiện callback lọt qua lúc tạm dừng hoặc đồng hồ media bị lệch sau khi phát lại.
+- **Phương án khác.** Kiểm thử riêng native session chỉ bao phủ bộ đếm C++ và không đi qua vòng lặp Swift.
+- **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+
+## 2026-12-01 — Đo cấu hình Core Image phần mềm trên Simulator
+
+- **Phạm vi.** Benchmark AVC 1080p/30 trên iOS Simulator.
+- **Quyết định.** Dùng thêm một CIContext yêu cầu dựng bằng phần mềm trong XCTest, với cùng clip, kích thước, timestamp và kiểm tra pixel như đường mặc định. Lưu kết quả riêng trong CI.
+- **Lý do.** p95 dựng bitmap ở hai cấu hình 1080p vượt một giây trong khi p95 lấy khung khoảng một mili giây. So sánh trên cùng runner giúp đánh giá ảnh hưởng của lựa chọn renderer.
+- **Phương án khác.** Đổi renderer cho toàn bộ ứng dụng ngay sẽ làm thay đổi hành vi trên thiết bị khi chưa có số đo.
+- **Bằng chứng.** [Số đo iOS trước so sánh](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799035), [XCTest](../ios/ACITTests/PlaybackBenchmarkTests.swift), [tùy chọn Core Image](https://developer.apple.com/documentation/coreimage/cicontextoption/usesoftwarerenderer).
