@@ -309,3 +309,11 @@
 - **Lý do.** Kiểm tra APK và linker phát hiện lỗi đóng gói. Chạy trên kernel 16 KB mới có thể phát hiện giả định về kích thước trang trong JNI và playback.
 - **Phương án khác.** Chỉ chạy kiểm tra tĩnh hoặc chờ thiết bị arm64 sẽ để trống xác minh runtime x86_64 trên CI.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [ma trận hỗ trợ](COMPATIBILITY.md) và [hướng dẫn Android 16 KB](https://developer.android.com/guide/practices/page-sizes). Runtime chờ CI.
+
+## 2026-12-01 — Kiểm tra Camera2 sau khi mất kết nối
+
+- **Phạm vi.** Một luồng Camera2 đang chạy trong APK kiểm thử độc lập.
+- **Quyết định.** Mở lần thứ hai cùng camera ID từ ứng dụng kiểm thử, chờ `onDisconnected`, đóng hai lượt mở rồi xác minh lại YUV và JPEG trên đúng ID đó.
+- **Lý do.** CameraManager công bố hành vi mất kết nối khi cùng ứng dụng mở lại ID. Cách này tạo lỗi thật ở mức API trên AVD có fixture.
+- **Phương án khác.** Mô phỏng callback chỉ kiểm tra xử lý nội bộ. Rút camera vật lý cần thiết bị ngoài.
+- **Bằng chứng.** [Camera2 fixture](../android/test-support/src/main/java/org/acit/CameraFixture.kt), [workflow](../.github/workflows/verification.yml) và [CameraManager](https://developer.android.com/reference/android/hardware/camera2/CameraManager). Runtime chờ CI.

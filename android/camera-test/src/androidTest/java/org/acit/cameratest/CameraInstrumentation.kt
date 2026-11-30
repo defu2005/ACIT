@@ -44,6 +44,7 @@ class CameraInstrumentation : Instrumentation() {
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
+                    "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed)
                     "unavailable" -> {
                         val unavailable = CameraFixture.verifyUnavailable(targetContext, facing)
                         val remaining = if (facing == CameraCharacteristics.LENS_FACING_FRONT)
@@ -54,7 +55,7 @@ class CameraInstrumentation : Instrumentation() {
                     "camerax" -> CameraXFixture.verify(this, foreground,
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
                     "ndk" -> NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
-                    else -> error("camera_api must be camera1, camera2, camera2-switch, camerax, ndk or unavailable")
+                    else -> error("Unknown camera_api: $api")
                 }
             } finally {
                 runOnMainSync { foreground.finish() }

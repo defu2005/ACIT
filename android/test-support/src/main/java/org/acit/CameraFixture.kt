@@ -44,9 +44,19 @@ internal object CameraFixture {
         return "back=$backId front=$frontId reopened=$backId first=[$first] switched=[$switched] reopened_capture=[$reopened]"
     }
 
+    fun verifyInterruption(context: Context, facing: Int, expectRed: Boolean): String {
+        val manager = context.getSystemService(CameraManager::class.java)
+        val id = checkNotNull(cameraId(manager, facing)) { "The requested camera facing is unavailable." }
+        val interrupted = verify(context, facing, expectRed, id, interrupt = true)
+        val recovered = verify(context, facing, expectRed, id)
+        return "camera=$id onDisconnected=true interrupted=[$interrupted] recovered=[$recovered]"
+    }
+
     @SuppressLint("MissingPermission") // The lab grants CAMERA before invoking instrumentation.
     @Suppress("DEPRECATION")
-    fun verify(context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null): String {
+    fun verify(
+        context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null, interrupt: Boolean = false,
+    ): String {
         val manager = context.getSystemService(CameraManager::class.java)
         val id = if (requestedId != null) {
             check(requestedId in manager.cameraIdList) { "Camera $requestedId is unavailable." }
@@ -74,6 +84,7 @@ internal object CameraFixture {
         val handler = Handler(thread.looper)
         val opened = CompletableFuture<CameraDevice>()
         val closed = CompletableFuture<Unit>()
+        val disconnected = CompletableFuture<Unit>()
         val configured = CompletableFuture<CameraCaptureSession>()
         val observed = CompletableFuture<String>()
         val drained = CompletableFuture<Unit>()
@@ -125,9 +136,15 @@ internal object CameraFixture {
                     if (!opened.complete(device)) device.close()
                 }
 
-                override fun onDisconnected(device: CameraDevice) = fail(device, "disconnected")
+                override fun onDisconnected(device: CameraDevice) {
+                    fail(device, "disconnected")
+                    disconnected.complete(Unit)
+                }
 
-                override fun onError(device: CameraDevice, code: Int) = fail(device, "error $code")
+                override fun onError(device: CameraDevice, code: Int) {
+                    fail(device, "error $code")
+                    disconnected.completeExceptionally(IllegalStateException("Camera $id error $code"))
+                }
 
                 override fun onClosed(device: CameraDevice) {
                     closed.complete(Unit)
@@ -190,7 +207,9 @@ internal object CameraFixture {
                             captured.completeExceptionally(IllegalStateException("JPEG capture failed: ${failure.reason}"))
                         }
                     }, handler)
-                    "$preview preview_resumed_ns=$resumedTimestamp ${captured.get(20, TimeUnit.SECONDS)}"
+                    val jpeg = captured.get(20, TimeUnit.SECONDS)
+                    if (interrupt) interruptOwnedStream(manager, id, handler, disconnected)
+                    "$preview preview_resumed_ns=$resumedTimestamp $jpeg"
                 }
             }
             closed.get(10, TimeUnit.SECONDS)
@@ -205,6 +224,40 @@ internal object CameraFixture {
             stillReader.close()
             reader.close()
         }
+    }
+
+    @SuppressLint("MissingPermission") // Uses the same granted permission and owned camera ID as the first client.
+    private fun interruptOwnedStream(
+        manager: CameraManager, id: String, handler: Handler, disconnected: CompletableFuture<Unit>,
+    ) {
+        val replacement = CompletableFuture<CameraDevice>()
+        val closed = CompletableFuture<Unit>()
+        try {
+            manager.openCamera(id, object : CameraDevice.StateCallback() {
+                override fun onOpened(device: CameraDevice) {
+                    if (!replacement.complete(device)) device.close()
+                }
+
+                override fun onDisconnected(device: CameraDevice) = fail(device, "disconnected")
+                override fun onError(device: CameraDevice, code: Int) = fail(device, "error $code")
+
+                override fun onClosed(device: CameraDevice) {
+                    closed.complete(Unit)
+                }
+
+                private fun fail(device: CameraDevice, message: String) {
+                    device.close()
+                    replacement.completeExceptionally(IllegalStateException("Replacement camera $id $message"))
+                }
+            }, handler)
+            replacement.get(15, TimeUnit.SECONDS)
+            disconnected.get(10, TimeUnit.SECONDS)
+        } finally {
+            if (!replacement.cancel(false) && !replacement.isCompletedExceptionally) {
+                replacement.getNow(null)?.close()
+            }
+        }
+        closed.get(10, TimeUnit.SECONDS)
     }
 
     private fun inspectJpeg(image: Image, expectRed: Boolean): String {
