@@ -171,11 +171,12 @@ jobs:
           boot video "$back_camera" emulated
           adb install -t android/app/build/outputs/apk/debug/app-debug.apk
           adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true -e benchmark true \
+          timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true -e benchmark true -e soak_seconds 8 \
             org.acit.test/org.acit.FrameDeliveryInstrumentation | tee evidence/instrumentation.txt
           grep -q 'INSTRUMENTATION_CODE: -1' evidence/instrumentation.txt
           test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' evidence/instrumentation.txt)" -eq 3
           test "$(grep -c '^BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
+          grep -q '^SOAK: android seconds=8 ' evidence/instrumentation.txt
           install_camera_test
           failed=0
           for facing in back front; do
@@ -234,7 +235,9 @@ jobs:
       - name: Install XcodeGen
         run: |
           mkdir -p evidence
-          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          xcodegen_url="https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip"
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 \
+            "$xcodegen_url?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/xcodegen.zip"
           echo "a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"

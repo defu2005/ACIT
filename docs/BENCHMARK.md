@@ -20,6 +20,28 @@ The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmar
 
 Run the same probes on a provisioned phone or tablet to collect hardware results. The AVD and iOS Simulator measure their own runtime environments. GPU load, battery, thermal behavior, long soak and physical-device performance still need separate collection.
 
+## Continuous playback and restart
+
+CI runs an eight-second 720p/30 headless smoke test on both platforms. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory checkpoints are collected once per minute on longer runs. These are process-level observations.
+
+On an authorized Android device with the debug app and instrumentation installed:
+
+```sh
+adb -s TEST_SERIAL shell am instrument -w -r -e soak_seconds 86400 \
+  org.acit.test/org.acit.FrameDeliveryInstrumentation
+```
+
+On a provisioned iOS device, run the XcodeGen-generated scheme with normal development signing. The XCTest runner accepts the duration via Xcode's `TEST_RUNNER_` environment variable forwarding:
+
+```sh
+TEST_RUNNER_ACIT_SOAK_SECONDS=86400 xcodebuild test \
+  -project ios/ACIT.xcodeproj -scheme ACIT -destination 'id=TEST_DEVICE_UDID' \
+  -only-testing:ACITTests/PlaybackSoakTests/testContinuousDeliveryAndRestart \
+  -resultBundlePath build/evidence/ios-soak.xcresult
+```
+
+Use a dedicated device, retain the runner logs and record the device, OS, ABI and commit alongside the result. A 24-hour run remains pending on both platforms.
+
 ### Hosted baseline
 
 GitHub Actions measured the synthetic pipeline at commit `a1e55c3`. Each row is one 60-callback sample.

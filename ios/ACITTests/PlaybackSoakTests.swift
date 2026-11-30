@@ -1,0 +1,93 @@
+import Darwin
+import Foundation
+import os
+import XCTest
+@testable import ACIT
+
+final class PlaybackSoakTests: XCTestCase {
+    private enum ProbeError: Error { case finished, invalidFrame, prematureEnd, resourceSample }
+
+    private struct Sample {
+        let cpuMilliseconds: Double
+        let peakResidentBytes: Int64
+
+        static func read() throws -> Sample {
+            var usage = rusage()
+            guard getrusage(RUSAGE_SELF, &usage) == 0 else { throw ProbeError.resourceSample }
+            let seconds = Double(usage.ru_utime.tv_sec) + Double(usage.ru_stime.tv_sec)
+            let micros = Double(usage.ru_utime.tv_usec) + Double(usage.ru_stime.tv_usec)
+            return Sample(cpuMilliseconds: seconds * 1_000 + micros / 1_000,
+                          peakResidentBytes: Int64(usage.ru_maxrss))
+        }
+    }
+
+    private struct Measurement {
+        var count: UInt64 = 0
+        var first: UInt64 = 0
+        var last: UInt64 = 0
+        var checkpoint: UInt64 = 0
+    }
+
+    func testContinuousDeliveryAndRestart() async throws {
+        let setting = ProcessInfo.processInfo.environment["ACIT_SOAK_SECONDS"] ?? "8"
+        let seconds = try XCTUnwrap(UInt64(setting))
+        guard (1...86_400).contains(seconds) else { throw ProbeError.prematureEnd }
+        let before = try Sample.read()
+        let (main, startup) = try await measure(durationNs: seconds * 1_000_000_000)
+        var restartTimes: [Double] = []
+        for _ in 0..<3 {
+            let (_, restart) = try await measure(durationNs: 0)
+            restartTimes.append(restart)
+        }
+        let after = try Sample.read()
+        let elapsedMs = Double(main.last - main.first) / 1_000_000
+        let restarts = restartTimes.map { String(format: "%.1f", $0) }.joined(separator: ",")
+        let cpu = after.cpuMilliseconds - before.cpuMilliseconds
+        let timing = String(format: "elapsed_ms=%.1f startup_ms=%.1f cpu_ms=%.1f", elapsedMs, startup, cpu)
+        let report = "ios seconds=\(seconds) frames=\(main.count) \(timing) restart_startup_ms=\(restarts) " +
+            "peak_rss_bytes_before=\(before.peakResidentBytes) peak_rss_bytes_after=\(after.peakResidentBytes)"
+        print("SOAK: \(report)")
+        let log = XCTAttachment(string: report)
+        log.name = "Continuous playback and restart"
+        log.lifetime = .keepAlways
+        add(log)
+    }
+
+    private func measure(durationNs: UInt64) async throws -> (Measurement, Double) {
+        let config = PlaybackConfig(source: .synthetic, width: 1280, height: 720, fps: 30,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        let clock = DispatchTime.now().uptimeNanoseconds
+        let result = OSAllocatedUnfairLock(initialState: Measurement())
+        do {
+            try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+                let time = DispatchTime.now().uptimeNanoseconds
+                try result.withLock { state in
+                    guard frame.width == 1280, frame.height == 720, frame.row_stride >= 1280 * 4,
+                          frame.byte_count == frame.row_stride * 720, frame.sequence == state.count,
+                          frame.presentation_ns == Int64(state.count) * 1_000_000_000 / 30,
+                          time > state.last, let rgba = frame.rgba else { throw ProbeError.invalidFrame }
+                    let offset = 2 * frame.row_stride + 2 * 4
+                    guard (0..<4).allSatisfy({ rgba[offset + $0] == 255 }) else {
+                        throw ProbeError.invalidFrame
+                    }
+                    if state.count == 0 {
+                        state.first = time
+                        state.checkpoint = time + 60_000_000_000
+                    }
+                    state.count += 1
+                    state.last = time
+                    if time >= state.checkpoint {
+                        let sample = try Sample.read()
+                        print("SOAK checkpoint: frames=\(state.count) peak_rss_bytes=\(sample.peakResidentBytes)")
+                        state.checkpoint = time + 60_000_000_000
+                    }
+                    if state.count >= 3 && time - state.first >= durationNs { throw ProbeError.finished }
+                }
+            }
+            throw ProbeError.prematureEnd
+        } catch ProbeError.finished {
+            let observed = result.withLock { $0 }
+            return (observed, Double(observed.first - clock) / 1_000_000)
+        }
+    }
+}

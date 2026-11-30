@@ -1,0 +1,95 @@
+package org.acit
+
+import android.content.Context
+import android.os.Debug
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import java.util.Locale
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+internal object PlaybackSoak {
+    private const val FPS = 30
+    private const val WIDTH = 1280
+    private const val HEIGHT = 720
+    private const val CHECKPOINT_NS = 60_000_000_000L
+
+    fun run(context: Context, seconds: Long): String {
+        require(seconds in 1..86_400) { "soak_seconds must be between 1 and 86400" }
+        val before = sample()
+        val continuous = measure(context, durationNs = seconds * 1_000_000_000L)
+        val restartTimes = List(3) { measure(context, durationNs = 0L).startupMs }
+        val after = sample()
+        return String.format(Locale.ROOT,
+            "android seconds=%d frames=%d elapsed_ms=%.1f startup_ms=%.1f " +
+                "restart_startup_ms=%s cpu_ms=%d pss_kib_before=%d pss_kib_after=%d peak_sampled_pss_kib=%d " +
+                "model=%s api=%d abi=%s",
+            seconds, continuous.frameCount, continuous.elapsedNs / 1_000_000.0, continuous.startupMs,
+            restartTimes.joinToString(",") { String.format(Locale.ROOT, "%.1f", it) },
+            after.cpuMs - before.cpuMs, before.pssKiB, after.pssKiB,
+            maxOf(before.pssKiB, after.pssKiB, continuous.peakPssKiB),
+            android.os.Build.MODEL.replace(' ', '_'), android.os.Build.VERSION.SDK_INT,
+            android.os.Build.SUPPORTED_ABIS.first())
+    }
+
+    private data class Sample(val cpuMs: Long, val pssKiB: Int)
+
+    private fun sample(): Sample {
+        val memory = Debug.MemoryInfo()
+        Debug.getMemoryInfo(memory)
+        return Sample(Process.getElapsedCpuTime(), memory.totalPss)
+    }
+
+    private data class Measurement(
+        val frameCount: Long, val elapsedNs: Long, val startupMs: Double, val peakPssKiB: Int,
+    )
+
+    private fun measure(context: Context, durationNs: Long): Measurement {
+        val executor = Executors.newSingleThreadScheduledExecutor()
+        val result = CompletableFuture<Measurement>()
+        val start = SystemClock.elapsedRealtimeNanos()
+        var count = 0L
+        var first = 0L
+        var last = 0L
+        var checkpoint = start + CHECKPOINT_NS
+        var peakPss = 0
+        val playback = Playback(context, PlaybackConfig(null, WIDTH, HEIGHT, FPS, false),
+            executor, Handler(Looper.getMainLooper()), null,
+            { result.completeExceptionally(IllegalStateException(it)) },
+            PlaybackSink { pixels, width, height, stride, sequence, timestamp ->
+                if (!result.isDone) {
+                    val now = SystemClock.elapsedRealtimeNanos()
+                    check(width == WIDTH && height == HEIGHT && stride >= WIDTH * 4)
+                    check(pixels.remaining() == stride * HEIGHT)
+                    check(sequence == count && timestamp == count * 1_000_000_000L / FPS)
+                    check(now > last) { "Callback clock did not advance." }
+                    check((0..3).all { channel -> pixels.get(2 * stride + 2 * 4 + channel) == 0xff.toByte() }) {
+                        "Synthetic white region changed."
+                    }
+                    if (count++ == 0L) first = now
+                    last = now
+                    if (now >= checkpoint) {
+                        val state = sample()
+                        peakPss = maxOf(peakPss, state.pssKiB)
+                        Log.i("ACITSoak", "frames=$count pss_kib=${state.pssKiB} cpu_ms=${state.cpuMs}")
+                        checkpoint = now + CHECKPOINT_NS
+                    }
+                    if (count >= 3 && now - first >= durationNs) {
+                        result.complete(Measurement(count, now - first, (first - start) / 1_000_000.0, peakPss))
+                    }
+                }
+            })
+        try {
+            playback.start()
+            return result.get(durationNs / 1_000_000_000L + 30, TimeUnit.SECONDS)
+        } finally {
+            playback.stop()
+            executor.shutdown()
+            check(executor.awaitTermination(5, TimeUnit.SECONDS)) { "Soak playback worker did not terminate." }
+        }
+    }
+}

@@ -13,6 +13,7 @@ class FrameDeliveryInstrumentation : Instrumentation() {
     private var playbackFixtures = false
     private var activityFixture = false
     private var benchmark = false
+    private var soakSeconds: String? = null
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -20,6 +21,7 @@ class FrameDeliveryInstrumentation : Instrumentation() {
         playbackFixtures = arguments?.getString("playback_fixtures") == "true"
         activityFixture = arguments?.getString("activity_fixture") == "true"
         benchmark = arguments?.getString("benchmark") == "true"
+        soakSeconds = arguments?.getString("soak_seconds")
         start()
     }
 
@@ -37,11 +39,13 @@ class FrameDeliveryInstrumentation : Instrumentation() {
             val playback = if (playbackFixtures) PlaybackFixture.verify(targetContext, context) else null
             val activity = if (activityFixture) ActivityFixture.verify(this) else null
             val measurements = if (benchmark) PlaybackBenchmark.measure(targetContext) else emptyList()
+            val soak = soakSeconds?.let { PlaybackSoak.run(targetContext, it.toLong()) }
             finish(Activity.RESULT_OK, Bundle().apply {
                 val results = listOfNotNull("RGBA pixels, timestamps, pause/resume, restart",
                     evidence, playback, activity)
                 putString("stream", results.joinToString("") { "PASS: $it\n" } +
-                    measurements.joinToString("") { "BENCHMARK: $it\n" })
+                    measurements.joinToString("") { "BENCHMARK: $it\n" } +
+                    (soak?.let { "SOAK: $it\n" } ?: ""))
             })
         } catch (failure: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply {

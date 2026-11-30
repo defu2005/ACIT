@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Kiểm thử phiên dài và khởi động lại
+
+- **Phạm vi.** Đo độ ổn định của luồng synthetic 720p/30 tại đầu nhận Android và iOS.
+- **Quyết định.** Kiểm tra pixel và timestamp ở từng frame, thu dấu mốc CPU và bộ nhớ khi chạy lâu, rồi mở lại ba phiên để đo startup. CI chạy tám giây, thiết bị lab có thể cấu hình đến 24 giờ.
+- **Lý do.** Probe kiểm tra tính liên tục của callback với bộ nhớ phía kiểm thử có kích thước cố định và đo đủ vòng đời đóng/mở.
+- **Bằng chứng.** [Android](../android/app/src/androidTest/java/org/acit/PlaybackSoak.kt), [iOS](../ios/ACITTests/PlaybackSoakTests.swift) và [lệnh chạy](BENCHMARK.md#continuous-playback-and-restart).
+
 ## 2026-12-01 — Dừng decoder tuần tự Android
 
 - **Phạm vi.** Dừng playback trong lúc mở video hoặc chờ MediaCodec trả buffer.
