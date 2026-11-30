@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises four cases with simulated AD
 
 ## Hosted verification
 
+[Run 46516077306](https://github.com/defu2005/ACIT/actions/runs/46516077306) at `da4cddf` passed all four jobs, including the host camera-lab evidence parser checks and the updated explicit camera ID probe on API 35. Camera ID `10` passed red YUV and decoded JPEG checks in the AVD. The iOS build includes the rear JPEG/MOV device test, which was skipped on Simulator. AOSP provider runtime and physical iOS camera capture remain pending.
+
 [Android job 142188491949](https://github.com/defu2005/ACIT/actions/runs/46515114288/job/142188491949) at `3b914f6` passed both API 35 and API 29 playback checks. Both x86_64 AVDs verified synthetic and PNG pixels, sequential H.264 through EOF and rewind, rotated H.264 through the compatibility decoder, JNI timestamps and lifecycle, and resolution/rate switching in the activity. The minimum-version boot checked `ro.build.version.sdk=29` before instrumentation and saved `instrumentation-api29.txt`.
 
 [Run 46513826646](https://github.com/defu2005/ACIT/actions/runs/46513826646) at `201fd81` passed all four jobs. Both the [iOS Simulator](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183942835) and [Android API 35 AVD](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183943682) verified PNG fit/fill at a headless consumer and applied a new output resolution and frame rate. The Android activity changed from 640×360/30 to 320×180/15 before stopping preview.
