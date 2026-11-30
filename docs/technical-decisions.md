@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Chẩn đoán hiệu năng playback trên thiết bị
+
+- **Phạm vi.** Đo FPS giao frame, thời gian đến callback và drop của preview ở Android và iOS.
+- **Quyết định.** Tính FPS từ sequence và khoảng cách thời gian monotonic giữa hai callback, đặt lại phép đo sau pause/resume. Đo thời gian xử lý của từng frame từ lúc bắt đầu tick đến callback native.
+- **Lý do.** Đồng hồ media thể hiện thời gian phát, còn đồng hồ hệ thống đo thời gian xử lý và tốc độ thực tế trên thiết bị.
+- **Phương án khác.** Dùng FPS đã cấu hình sẽ bỏ qua ảnh hưởng của decode và tải. Đo đến màn hình cần thêm timestamp từ hệ thống hiển thị.
+- **Bằng chứng.** [Android](../android/app/src/main/java/org/acit/Playback.kt), [iOS](../ios/ACIT/Playback.swift), [định nghĩa phép đo](BENCHMARK.md#mobile-playback-diagnostics).
+
 ## 2026-11-30 — Kiểm thử media đa định dạng ở host
 
 - **Phạm vi.** Xác minh khung giải mã thực đi qua C ABI nhiều plane.

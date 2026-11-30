@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.SystemClock
 import java.nio.ByteBuffer
+import java.util.Locale
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,6 +49,9 @@ internal class Playback(
     private var paused = false
     private var position = 0L
     private var previewDrops = 0L
+    private var tickStartedNs = 0L
+    private var firstDeliveryNs: Long? = null
+    private var firstSequence = 0L
 
     fun start() = worker.execute {
         guarded {
@@ -69,6 +73,7 @@ internal class Playback(
             val status = if (value) NativeSession.pause(handle) else NativeSession.resume(handle)
             check(status == 0) { "Cannot change playback state." }
             paused = value
+            firstDeliveryNs = null
         }
     }
 
@@ -80,6 +85,7 @@ internal class Playback(
         guarded {
             val startNs = SystemClock.elapsedRealtimeNanos()
             if (!paused) {
+                tickStartedNs = startNs
                 var frame = source?.frame(position * 1_000_000L / config.fps)
                 if (frame == null && config.loop) {
                     position = 0
@@ -105,16 +111,30 @@ internal class Playback(
 
     private val consumer = FrameConsumer { bytes, sequence, timestampNs ->
         if (!stopped.get()) {
+            val arrivalNs = SystemClock.elapsedRealtimeNanos()
             val stride = checkNotNull(input).rowBytes
             sink?.accept(bytes.asReadOnlyBuffer(), config.width, config.height, stride, sequence, timestampNs)
             if (onFrame == null || stopped.get()) return@FrameConsumer
+            val first = firstDeliveryNs
+            val fps = if (first == null) {
+                firstDeliveryNs = arrivalNs
+                firstSequence = sequence
+                null
+            } else if (arrivalNs > first) {
+                (sequence - firstSequence) * 1_000_000_000.0 / (arrivalNs - first)
+            } else {
+                null
+            }
             if (!pendingPreview.compareAndSet(false, true)) {
                 previewDrops++
             } else {
                 val bitmap = Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888)
                 bitmap.copyPixelsFromBuffer(bytes)
-                val message = "Frame $sequence · ${timestampNs / 1_000_000} ms media time · " +
-                    "$previewDrops preview drops"
+                val latency = (arrivalNs - tickStartedNs) / 1_000_000.0
+                val rate = fps?.let { String.format(Locale.ROOT, " · %.1f delivered FPS", it) }.orEmpty()
+                val timing = String.format(Locale.ROOT, "%.1f ms to callback", latency)
+                val message = "Frame $sequence · RGBA ${config.width}×${config.height} · " +
+                    "${timestampNs / 1_000_000} ms media time$rate · $timing · $previewDrops preview drops"
                 main.post {
                     pendingPreview.set(false)
                     if (!stopped.get()) onFrame(bitmap, message) else bitmap.recycle()

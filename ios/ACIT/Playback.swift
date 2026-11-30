@@ -41,6 +41,8 @@ struct Preview: @unchecked Sendable {
     let sequence: UInt64
     let presentationNs: Int64
     let dropped: Int
+    let deliveredFPS: Double?
+    let callbackMilliseconds: Double
 }
 
 actor PlaybackControl {
@@ -56,6 +58,9 @@ private final class FrameDelivery {
     let colorSpace: CGColorSpace
     let sink: FrameSink?
     var dropped = 0
+    private let clock = ContinuousClock()
+    private var tickStart: ContinuousClock.Instant?
+    private var firstDelivery: (time: ContinuousClock.Instant, sequence: UInt64)?
     private(set) var failure: Error?
 
     init(_ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
@@ -65,7 +70,17 @@ private final class FrameDelivery {
         self.sink = sink
     }
 
+    func beginFrame(at time: ContinuousClock.Instant) { tickStart = time }
+
+    func resetRate() { firstDelivery = nil }
+
+    private func seconds(_ duration: Duration) -> Double {
+        let parts = duration.components
+        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+    }
+
     func accept(_ frame: acit_frame) -> Int32 {
+        let arrival = clock.now
         do {
             try sink?(frame)
         } catch {
@@ -73,6 +88,14 @@ private final class FrameDelivery {
             return 1
         }
         guard let continuation else { return 0 }
+        guard let tickStart else { return 1 }
+        var deliveredFPS: Double? = nil
+        if let firstDelivery {
+            let elapsed = seconds(firstDelivery.time.duration(to: arrival))
+            if elapsed > 0 { deliveredFPS = Double(frame.sequence - firstDelivery.sequence) / elapsed }
+        } else {
+            firstDelivery = (arrival, frame.sequence)
+        }
         guard let rgba = frame.rgba,
               let data = CFDataCreate(nil, rgba, frame.byte_count),
               let provider = CGDataProvider(data: data),
@@ -83,7 +106,9 @@ private final class FrameDelivery {
                                   provider: provider, decode: nil, shouldInterpolate: true,
                                   intent: .defaultIntent) else { return 1 }
         let result = continuation.yield(Preview(image: image, sequence: frame.sequence,
-                                                presentationNs: frame.presentation_ns, dropped: dropped))
+                                                presentationNs: frame.presentation_ns, dropped: dropped,
+                                                deliveredFPS: deliveredFPS,
+                                                callbackMilliseconds: seconds(tickStart.duration(to: arrival)) * 1_000))
         if case .dropped = result { dropped += 1 }
         return 0
     }
@@ -151,8 +176,10 @@ enum Playback {
                 let result = requested ? acit_pause(session) : acit_resume(session)
                 guard result == ACIT_OK else { throw PlaybackError.session }
                 paused = requested
+                consumer.resetRate()
             }
             if !paused {
+                consumer.beginFrame(at: clock.now)
                 var frame = try source.frame(at: Double(position) / Double(config.fps))
                 if frame == nil && config.loop {
                     let replacement = try await config.source.open(width: config.width, height: config.height)

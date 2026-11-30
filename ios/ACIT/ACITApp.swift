@@ -127,7 +127,10 @@ private struct ControlView: View {
                     guard generation == token, !Task.isCancelled else { return }
                     if !paused {
                         preview = frame
-                        status = "Frame \(frame.sequence) · \(frame.presentationNs / 1_000_000) ms media time · \(frame.dropped) preview drops"
+                        let rate = frame.deliveredFPS.map { String(format: " · %.1f delivered FPS", $0) } ?? ""
+                        let latency = String(format: "%.1f ms to callback", frame.callbackMilliseconds)
+                        status = "Frame \(frame.sequence) · RGBA \(frame.image.width)×\(frame.image.height) · " +
+                            "\(frame.presentationNs / 1_000_000) ms media time\(rate) · \(latency) · \(frame.dropped) preview drops"
                     }
                 }
                 if generation == token { stop("End of source") }

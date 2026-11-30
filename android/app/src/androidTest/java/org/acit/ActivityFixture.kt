@@ -28,7 +28,8 @@ internal object ActivityFixture {
                         it is ImageView && it.contentDescription == "Test frame preview"
                     }) as ImageView
                     showedFrame = image.drawable != null && find(root) {
-                        it is TextView && it.text.startsWith("Frame ")
+                        it is TextView && it.text.startsWith("Frame ") &&
+                            it.text.contains("delivered FPS") && it.text.contains("ms to callback")
                     } != null
                 }
                 if (!showedFrame) SystemClock.sleep(100)

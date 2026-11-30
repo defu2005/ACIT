@@ -59,6 +59,9 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(frame.presentationNs, Int64(frame.sequence) * 1_000_000_000 / 30)
         XCTAssertGreaterThan(next.sequence, frame.sequence)
         XCTAssertEqual(next.presentationNs, Int64(next.sequence) * 1_000_000_000 / 30)
+        let fps = try XCTUnwrap(next.deliveredFPS)
+        XCTAssertTrue(fps.isFinite && fps > 0)
+        XCTAssertTrue(next.callbackMilliseconds.isFinite && next.callbackMilliseconds >= 0)
 
         let data = try XCTUnwrap(frame.image.dataProvider?.data) as Data
         let redBar = 2 * frame.image.bytesPerRow + 49 * 4
