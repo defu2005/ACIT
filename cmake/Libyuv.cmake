@@ -4,8 +4,10 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 FetchContent_Declare(acit_libyuv
-    URL https://chromium.googlesource.com/libyuv/libyuv/+archive/a149f27525784c9f820a2ff0a536a72cec24e73c.tar.gz
-    URL_HASH SHA256=cf747a8bd5c94f0564002adec4a5578a1ef11cf69ba0824162b3d41696d13cb4
+    # Gitiles emits a varying compressed archive for the same tree.
+    # This mirror archive was compared byte for byte by extracted file.
+    URL https://codeload.github.com/lemenkov/libyuv/tar.gz/a149f27525784c9f820a2ff0a536a72cec24e73c
+    URL_HASH SHA256=6ec6b206f5fd811c77b0133653ce7dc26fb923ea7b7b43b56566e6f3eae33a5a
 )
 FetchContent_GetProperties(acit_libyuv)
 if(NOT acit_libyuv_POPULATED)

@@ -57,6 +57,9 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    concurrency:
+      group: acit-android-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -65,6 +68,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - name: Install pinned SDK packages and record environment
         run: |
           mkdir -p evidence
@@ -82,8 +86,16 @@ jobs:
       - name: Assemble APKs, run lint and record dependencies
         run: |
           echo '2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
-          ./gradlew --no-daemon :android:app:assembleDebug :android:app:assembleDebugAndroidTest :android:app:lintDebug \
-            :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest 2>&1 | tee evidence/gradle.log
+          build_android() {
+            ./gradlew --no-daemon :android:app:assembleDebug :android:app:assembleDebugAndroidTest :android:app:lintDebug \
+              :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest
+          }
+          if ! build_android 2>&1 | tee evidence/gradle.log; then
+            if ! grep -Eq 'Received status code 429|429 Too Many Requests' evidence/gradle.log; then exit 1; fi
+            echo '::notice::Maven request was rate limited. Retrying once.'
+            sleep 30
+            build_android 2>&1 | tee evidence/gradle-retry.log
+          fi
           ./gradlew --no-daemon :android:app:dependencies --configuration debugRuntimeClasspath > evidence/dependencies.txt
           ./gradlew --no-daemon :android:app:dependencies --configuration debugAndroidTestRuntimeClasspath > evidence/test-dependencies.txt
           ./gradlew --no-daemon :android:camera-test:dependencies --configuration debugRuntimeClasspath > evidence/camera-test-dependencies.txt

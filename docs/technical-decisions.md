@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Nguồn archive libyuv và tải CI Android
+
+- **Phạm vi.** Sửa lỗi tải trước khi build Android. Mục này thay thế lựa chọn nguồn archive Gitiles trong quyết định giải mã tuần tự.
+- **Quyết định.** Giữ cùng revision libyuv và lấy tar từ mirror GitHub với SHA-256 cố định. Cache Gradle trên runner và thử lại đúng một lần khi log báo HTTP 429.
+- **Lý do.** Gitiles trả nhiều hash nén cho cùng revision. Hai lượt tải mirror trả cùng hash, và 201 tệp giải nén giống với archive upstream ở từng byte. Maven Central từng trả 429 trong lúc tải thư viện.
+- **Bằng chứng.** [Pin CMake](../cmake/Libyuv.cmake), [log hash](https://github.com/defu2005/ACIT/actions/runs/46420000550/job/141852412527), [log Maven](https://github.com/defu2005/ACIT/actions/runs/46419655541/job/141851214763).
+
 ## 2026-11-30 — Fixture kiểm tra PTS Android
 
 - **Phạm vi.** Kiểm tra frame được chọn theo thời gian nguồn và tua về đầu sau EOF.
