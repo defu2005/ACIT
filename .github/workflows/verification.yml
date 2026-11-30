@@ -136,10 +136,11 @@ jobs:
           adb shell input keyevent 82
           adb install -t android/app/build/outputs/apk/debug/app-debug.apk
           adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true \
+          timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true -e benchmark true \
             org.acit.test/org.acit.FrameDeliveryInstrumentation | tee evidence/instrumentation.txt
           grep -q 'INSTRUMENTATION_CODE: -1' evidence/instrumentation.txt
           test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' evidence/instrumentation.txt)" -eq 3
+          test "$(grep -c '^BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
           adb install -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk
           adb install -t android/camera-test/build/outputs/apk/androidTest/debug/camera-test-debug-androidTest.apk
           adb shell pm grant org.acit.cameratest android.permission.CAMERA

@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Benchmark callback trên Android và iOS
+
+- **Phạm vi.** Đo baseline tại consumer với các preset 720p/30, 1080p/30 và 1080p/60.
+- **Quyết định.** Thu 60 mốc thời gian liên tiếp từ callback headless và xác minh timestamp media, sequence, kích thước. Báo FPS thực, thời gian khởi động và độ lệch p95 so với khoảng cách khung danh nghĩa.
+- **Lý do.** Phép đo chạy qua pipeline app và có thể lặp lại trên CI hoặc thiết bị thật.
+- **Phương án khác.** Đo FPS preview sẽ đo thêm việc xếp hàng UI. Benchmark tách phần xử lý khỏi việc trình bày trên màn hình.
+- **Bằng chứng.** [Android harness](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [iOS harness](../ios/ACITTests/PlaybackBenchmarkTests.swift) và [định nghĩa](BENCHMARK.md#mobile-benchmark-harness).
+
 ## 2026-11-30 — Chẩn đoán hiệu năng playback trên thiết bị
 
 - **Phạm vi.** Đo FPS giao frame, thời gian đến callback và drop của preview ở Android và iOS.

@@ -1,0 +1,55 @@
+import Foundation
+import os
+import XCTest
+@testable import ACIT
+
+final class PlaybackBenchmarkTests: XCTestCase {
+    private enum BenchmarkEnd: Error { case complete, incomplete }
+    private static let sampleCount = 60
+
+    func testSyntheticDeliveryProfiles() async throws {
+        for (width, height, fps) in [(1280, 720, 30), (1920, 1080, 30), (1920, 1080, 60)] {
+            let report = try await measure(width: width, height: height, fps: fps)
+            print("BENCHMARK: \(report)")
+            let attachment = XCTAttachment(string: report)
+            attachment.name = "Playback \(width)x\(height) at \(fps) FPS"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    private func measure(width: Int, height: Int, fps: Int) async throws -> String {
+        let config = PlaybackConfig(source: .synthetic, width: width, height: height, fps: fps,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
+        let start = DispatchTime.now().uptimeNanoseconds
+        do {
+            try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+                let arrival = DispatchTime.now().uptimeNanoseconds
+                let complete = samples.withLock { times in
+                    XCTAssertEqual(frame.width, UInt32(width))
+                    XCTAssertEqual(frame.height, UInt32(height))
+                    XCTAssertEqual(frame.sequence, UInt64(times.count))
+                    XCTAssertEqual(frame.presentation_ns, Int64(times.count) * 1_000_000_000 / Int64(fps))
+                    times.append(arrival)
+                    return times.count == Self.sampleCount
+                }
+                if complete { throw BenchmarkEnd.complete }
+            }
+            throw BenchmarkEnd.incomplete
+        } catch BenchmarkEnd.complete {
+        }
+        let arrivals = samples.withLock { $0 }
+        guard arrivals.count == Self.sampleCount else { throw BenchmarkEnd.incomplete }
+        let first = try XCTUnwrap(arrivals.first)
+        let last = try XCTUnwrap(arrivals.last)
+        let deliveredFPS = Double(arrivals.count - 1) * 1e9 / Double(last - first)
+        let expectedInterval = 1e9 / Double(fps)
+        let jitter = zip(arrivals, arrivals.dropFirst()).map { first, second in
+            abs(Double(second - first) - expectedInterval) / 1e6
+        }.sorted()
+        let p95 = (95 * jitter.count + 99) / 100 - 1
+        return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f",
+                      width, height, fps, arrivals.count, deliveredFPS, Double(first - start) / 1e6, jitter[p95])
+    }
+}
