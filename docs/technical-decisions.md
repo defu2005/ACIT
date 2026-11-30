@@ -645,3 +645,10 @@
 - **Lý do.** Dữ liệu UID trong Bundle do bên gửi cung cấp. UID của Messenger bổ sung kiểm tra danh tính trước khi producer dùng metadata và pixel trả về.
 - **Phương án khác.** Chỉ kiểm tra UID nằm trong Bundle không xác minh được nguồn của tin nhắn phản hồi.
 - **Bằng chứng.** [Instrumentation producer](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt), [workflow](../.github/workflows/verification.yml), [Messenger UID](https://developer.android.com/reference/android/os/Message#sendingUid).
+
+## 2026-12-01 — Kiểm tra URI đã chọn qua vòng đời Activity
+
+- **Phạm vi.** Kiểm thử Android cho cấu hình phát và URI ảnh khi Activity được tạo lại.
+- **Quyết định.** Trả URI ảnh xanh từ MediaStore qua kết quả giả lập của `ACTION_OPEN_DOCUMENT`, dùng cùng fixture với bài kiểm tra headless. Đối chiếu pixel giữa ảnh và thời gian khung trước và sau `recreate()`.
+- **Lý do.** Bài kiểm thử bao phủ luồng nhận kết quả, lưu và đọc URI, mở ảnh và trình bày khung. Fixture chạy độc lập với bố cục giao diện của trình chọn tệp. Cấp quyền URI từ trình chọn tệp hệ thống cần bài kiểm tra riêng.
+- **Bằng chứng.** [Activity fixture](../android/app/src/androidTest/java/org/acit/ActivityFixture.kt), [workflow](../.github/workflows/verification.yml).

@@ -16,8 +16,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal object PlaybackFixture {
-    fun verify(context: Context, assets: Context, independentConsumer: Boolean): String {
-        val image = insert(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+    fun insertGreenImage(context: Context): Uri =
+        insert(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             "acit-test.png", "image/png") { output ->
             val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
             try {
@@ -27,6 +27,9 @@ internal object PlaybackFixture {
                 bitmap.recycle()
             }
         }
+
+    fun verify(context: Context, assets: Context, independentConsumer: Boolean): String {
+        val image = insertGreenImage(context)
         try {
             val video = insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 "acit-test.mp4", "video/mp4") { output ->
