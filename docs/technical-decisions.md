@@ -461,3 +461,11 @@
 - **Lý do.** Nguồn tổng hợp đã tạo đủ pixel ở kích thước đã chọn. Bỏ bước xóa và vẽ toàn khung loại một bitmap phụ khỏi phiên đo hiệu năng.
 - **Phương án khác.** Giữ đường Canvas chung giữ được một cách dựng hình nhưng lặp lại công việc cho phép biến đổi đồng nhất.
 - **Bằng chứng.** [Playback](../android/app/src/main/java/org/acit/Playback.kt), [kiểm tra pixel gốc và pixel lật](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [mốc đo trước thay đổi](BENCHMARK.md#mobile-playback-diagnostics). Số đo sau thay đổi chờ CI.
+
+## 2026-12-01 — Đối chiếu ID camera của ứng dụng với ID provider AOSP
+
+- **Phạm vi.** Bài xác minh Camera2 trên thiết bị ảo đã cấu hình camera và có quyền sử dụng trong lab.
+- **Quyết định.** Chọn camera bằng ID ứng dụng qua device context công khai. Kiểm tra một sự kiện CameraService mới có cùng PID consumer và đúng HAL ID sau khi đã xác minh pixel.
+- **Lý do.** AOSP có thể ánh xạ ID cục bộ của ứng dụng. Danh sách camera đăng ký và kết quả pixel riêng lẻ chưa chứng minh được chúng thuộc cùng thiết bị.
+- **Phương án khác.** Dùng lại cùng ID cho provider và consumer chỉ phù hợp với cấu hình không đổi ID.
+- **Bằng chứng.** [Quy trình lab](CAMERA_HAL_INJECTION.md), [công cụ kiểm tra](../tools/check_camera_lab.py), [kiểm thử host](../tests/camera_lab_test.py). Phiên hiện tại chưa mở được KVM bằng tài khoản WSL và chưa xác minh runtime AOSP.

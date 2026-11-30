@@ -1,6 +1,6 @@
 # Test report
 
-The host CTest case `camera_lab_evidence` exercises four cases with simulated ADB responses. It checks successful evidence collection and rejection of a missing Binder provider, an ID owned by a different provider and an Android user build. An AOSP/Cuttlefish runtime result requires an authorized lab image. [Lab procedure](CAMERA_HAL_INJECTION.md)
+The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB responses, including provider and baseline registration, userdebug enforcement and app-visible camera ID remapping. The remapping checks reject connection events for the wrong HAL camera and events that predate the test. An AOSP/Cuttlefish runtime result requires an authorized lab image. [Lab procedure](CAMERA_HAL_INJECTION.md)
 
 ## Hosted verification
 

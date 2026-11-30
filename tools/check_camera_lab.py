@@ -23,9 +23,15 @@ def property_value(serial, name):
     return value
 
 
-def verify(serial, camera_id, evidence, require_userdebug, require_aosp_provider=False, baseline_camera_id=None):
+def verify(serial, camera_id, evidence, require_userdebug, require_aosp_provider=False, baseline_camera_id=None,
+           virtual_device_id=None, consumer_camera_id=None):
     if baseline_camera_id is not None and baseline_camera_id == camera_id:
         raise RuntimeError("The baseline camera ID must differ from the fixture camera ID.")
+    if virtual_device_id is not None or consumer_camera_id is not None:
+        if not require_aosp_provider or not virtual_device_id or not consumer_camera_id:
+            raise RuntimeError("A mapped camera requires a virtual device ID, a consumer camera ID and the AOSP provider check.")
+        if not 0 < virtual_device_id <= 2_147_483_647:
+            raise RuntimeError("The virtual device ID must be a positive Android device ID.")
     evidence.mkdir(parents=True, exist_ok=False)
     properties = {
         "fingerprint": "ro.build.fingerprint",
@@ -38,6 +44,9 @@ def verify(serial, camera_id, evidence, require_userdebug, require_aosp_provider
     environment["camera_id"] = camera_id
     if baseline_camera_id is not None:
         environment["baseline_camera_id"] = baseline_camera_id
+    if virtual_device_id is not None:
+        environment["virtual_device_id"] = virtual_device_id
+        environment["consumer_camera_id"] = consumer_camera_id
     (evidence / "environment.txt").write_text(
         "".join(f"{name}={value}\n" for name, value in environment.items()),
         encoding="utf-8",
@@ -69,16 +78,27 @@ def verify(serial, camera_id, evidence, require_userdebug, require_aosp_provider
             if not baseline:
                 raise RuntimeError(f"Baseline camera {baseline_camera_id} is absent from non-virtual providers.")
 
-    check_capture(serial, camera_id, evidence / "instrumentation.txt", expect_red=True)
+    consumer_pid = check_capture(serial, consumer_camera_id or camera_id, evidence / "instrumentation.txt",
+                                 expect_red=True, virtual_device_id=virtual_device_id)
+    if virtual_device_id is not None:
+        capture_dump = shell(serial, "dumpsys", "-t", "15", "media.camera")
+        (evidence / "camera-service-after-capture.txt").write_text(capture_dump.stdout, encoding="utf-8")
+        event_suffix = f" : CONNECT device {camera_id} client for package org.acit.cameratest (PID {consumer_pid})"
+        earlier = set(camera_service.stdout.splitlines())
+        connected = any(line.endswith(event_suffix) and line not in earlier for line in capture_dump.stdout.splitlines())
+        if capture_dump.returncode != 0 or not connected:
+            raise RuntimeError(f"CameraService did not record consumer PID {consumer_pid} opening HAL camera {camera_id}.")
     if baseline_camera_id is not None:
         check_capture(serial, baseline_camera_id, evidence / "instrumentation-baseline.txt", expect_red=False)
 
 
-def check_capture(serial, camera_id, log, expect_red):
+def check_capture(serial, camera_id, log, expect_red, virtual_device_id=None):
+    device = [] if virtual_device_id is None else ["-e", "virtual_device_id", str(virtual_device_id)]
     result = shell(
         serial, "am", "instrument", "-w", "-r",
         "-e", "camera_api", "camera2", "-e", "camera_id", camera_id,
         "-e", "expect_red", "true" if expect_red else "false",
+        *device,
         "org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation", timeout=150,
     )
     log.write_text(result.stdout, encoding="utf-8")
@@ -91,7 +111,17 @@ def check_capture(serial, camera_id, log, expect_red):
     fixture = "red " if expect_red else ""
     if result.returncode != 0 or not passed or not selected:
         raise RuntimeError(f"Camera {camera_id} did not pass the {fixture}YUV and JPEG checks. See {log}.")
+    consumer_pid = None
+    if virtual_device_id is not None:
+        identity = re.search(
+            rf"^LAB: device_id={virtual_device_id} consumer_pid=([1-9][0-9]*)$",
+            result.stdout, re.MULTILINE,
+        )
+        if not identity:
+            raise RuntimeError(f"Consumer did not report a PID for virtual device {virtual_device_id}. See {log}.")
+        consumer_pid = int(identity[1])
     print(f"Camera {camera_id} passed {fixture}YUV and JPEG checks. Evidence: {log}")
+    return consumer_pid
 
 
 def main():
@@ -99,6 +129,8 @@ def main():
     parser.add_argument("--serial", required=True, help="ADB serial for the authorized test target")
     parser.add_argument("--camera-id", required=True, help="Camera2 ID explicitly assigned for this test")
     parser.add_argument("--baseline-camera-id", help="Existing camera ID to capture after the fixture camera")
+    parser.add_argument("--virtual-device-id", type=int, help="Authorized virtual device hosting the fixture")
+    parser.add_argument("--consumer-camera-id", help="Camera ID exposed to apps on that virtual device")
     parser.add_argument("--evidence", type=Path, required=True, help="New folder for the test result")
     parser.add_argument("--require-userdebug", action="store_true")
     parser.add_argument(
@@ -106,12 +138,12 @@ def main():
         help="Require a userdebug image running the upstream AIDL virtual provider and save the camera service dump",
     )
     args = parser.parse_args()
-    for camera_id in (args.camera_id, args.baseline_camera_id):
+    for camera_id in (args.camera_id, args.baseline_camera_id, args.consumer_camera_id):
         if camera_id is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*", camera_id):
             parser.error("camera IDs must use letters, digits, periods, underscores, colons, slashes or hyphens")
     try:
         verify(args.serial, args.camera_id, args.evidence, args.require_userdebug, args.require_aosp_provider,
-               args.baseline_camera_id)
+               args.baseline_camera_id, args.virtual_device_id, args.consumer_camera_id)
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as failure:
         print(f"Camera check failed: {failure}", file=sys.stderr)
         return 1

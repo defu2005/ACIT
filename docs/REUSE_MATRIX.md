@@ -12,6 +12,7 @@
 | AndroidX CameraX 1.5.3 | REUSED | Camera2, Lifecycle, View and Video artifacts support preview, analysis, still capture and MP4 recording in the standalone test app. [Source and license](CODE_PROVENANCE.md) |
 | libyuv | REUSED | Pinned static library converts flexible YUV to Android RGBA. It supplies color matrices and platform-optimized conversion. |
 | AOSP provider | REFERENCE ONLY | Requires a separate controlled AOSP build and validation. |
+| AOSP VirtualCameraDemo | REFERENCE ONLY | Its MediaPlayer producer can supply a video fixture on a provisioned virtual device. The privileged sample target requires a matching AOSP checkout and a companion association. |
 | System-wide camera replacement candidates | REJECTED | Exceeds the app-owned fixture boundary. |
 
 No forks, imported camera source refactors, or upstream patches are shipped.

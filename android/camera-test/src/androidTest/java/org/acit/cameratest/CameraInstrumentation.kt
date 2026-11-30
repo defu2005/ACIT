@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
+import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.util.Size
 import org.acit.CameraFixture
 import java.util.concurrent.TimeUnit
@@ -28,7 +30,17 @@ class CameraInstrumentation : Instrumentation() {
             val expectRed = arguments?.getString("expect_red") == "true"
             val api = arguments?.getString("camera_api", "camera2") ?: "camera2"
             val cameraId = arguments?.getString("camera_id")
+            val virtualDeviceId = arguments?.getString("virtual_device_id")?.let { value ->
+                value.toInt().also { check(it > 0) { "virtual_device_id must be positive" } }
+            }
             check(cameraId == null || api == "camera2") { "camera_id is supported by the Camera2 probe." }
+            val cameraContext = if (virtualDeviceId == null) targetContext else {
+                check(api == "camera2" && cameraId != null) { "A virtual device requires an explicit Camera2 ID." }
+                check(Build.VERSION.SDK_INT >= 34) { "Virtual device context requires Android 14 or later." }
+                targetContext.createDeviceContext(virtualDeviceId).also {
+                    check(it.deviceId == virtualDeviceId) { "Could not select virtual device $virtualDeviceId." }
+                }
+            }
             val foreground = startActivitySync(Intent().apply {
                 setClassName(targetContext.packageName, "org.acit.cameratest.CameraTestActivity")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -47,7 +59,7 @@ class CameraInstrumentation : Instrumentation() {
                         targetContext, foreground.previewSurface.get(10, TimeUnit.SECONDS),
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed,
                     )
-                    "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
+                    "camera2" -> CameraFixture.verify(cameraContext, facing, expectRed, cameraId)
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
                     "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed)
                     "camera2-record" -> Camera2Recording.verify(targetContext, facing, expectRed)
@@ -73,7 +85,8 @@ class CameraInstrumentation : Instrumentation() {
                 runOnMainSync { foreground.finish() }
             }
             finish(Activity.RESULT_OK, Bundle().apply {
-                putString("stream", "PASS: $api consumer $evidence\n")
+                val device = virtualDeviceId?.let { "\nLAB: device_id=$it consumer_pid=${Process.myPid()}" }.orEmpty()
+                putString("stream", "PASS: $api consumer $evidence$device\n")
             })
         } catch (failure: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply {
