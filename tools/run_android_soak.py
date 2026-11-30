@@ -3,6 +3,7 @@
 
 import argparse
 from datetime import datetime, timezone
+from decimal import Decimal
 import json
 from pathlib import Path
 import re
@@ -50,11 +51,25 @@ def run(serial, seconds, evidence):
                 collector.wait()
 
     output = log.read_text(encoding="utf-8", errors="replace")
-    report = re.search(rf"^SOAK: android seconds={seconds} frames=[1-9][0-9]* .*$", output, re.MULTILINE)
-    if result.returncode != 0 or not re.search(r"^INSTRUMENTATION_CODE: -1$", output, re.MULTILINE) or not report:
+    report = completed_soak(output, seconds)
+    if result.returncode != 0 or report is None:
         raise RuntimeError(f"Android soak did not report completion. See {log}")
-    (evidence / "summary.txt").write_text(report.group(0) + "\n", encoding="utf-8")
-    print(report.group(0))
+    (evidence / "summary.txt").write_text(report + "\n", encoding="utf-8")
+    print(report)
+
+
+def completed_soak(output, seconds):
+    codes = re.findall(r"^INSTRUMENTATION_CODE: (-?[0-9]+)$", output, re.MULTILINE)
+    reports = list(re.finditer(
+        rf"^SOAK: android seconds={seconds} frames=([0-9]+) elapsed_ms=([0-9]+\.[0-9]+) .*$",
+        output, re.MULTILINE,
+    ))
+    if codes != ["-1"] or len(reports) != 1:
+        return None
+    frames, elapsed_ms = reports[0].groups()
+    if int(frames) < 3 or Decimal(elapsed_ms) < seconds * 1000:
+        return None
+    return reports[0].group(0)
 
 
 def main():

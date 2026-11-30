@@ -26,6 +26,8 @@ else()
     if(Python3_FOUND)
         add_test(NAME camera_lab_evidence
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/camera_lab_test.py")
+        add_test(NAME android_soak_evidence
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/android_soak_evidence_test.py")
     endif()
     find_program(FFMPEG ffmpeg)
     if(Python3_FOUND AND FFMPEG)

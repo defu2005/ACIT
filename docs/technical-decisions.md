@@ -605,3 +605,11 @@
 - **Lý do.** Thanh trắng và xanh dương ở hai mép nguồn phải xuất hiện ở trên và dưới ảnh đầu ra, cho phép kiểm tra cả chiều xoay lẫn vị trí sau scaling.
 - **Phương án khác.** Fixture màu đồng nhất không phát hiện được ảnh quay sai chiều.
 - **Bằng chứng.** [Instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [test plan](TEST_PLAN.md). Runtime chờ CI.
+
+## 2026-12-01 — Kiểm tra thời lượng thực tế trước khi lưu kết quả soak
+
+- **Phạm vi.** Runner thu bằng chứng soak Android và bộ kiểm tra Linux.
+- **Quyết định.** Chỉ tạo tóm tắt khi có một mã instrumentation thành công, một báo cáo đúng thời lượng yêu cầu, ít nhất ba khung và thời gian đo đủ dài.
+- **Lý do.** Kết quả rút ngắn hoặc kết thúc bằng lỗi không đủ làm bằng chứng nghiệm thu dù log chứa một dòng tóm tắt.
+- **Phương án khác.** Chỉ dựa vào mã thoát của ADB sẽ bỏ qua trạng thái của instrumentation.
+- **Bằng chứng.** [Kiểm thử hồi quy](../tests/android_soak_evidence_test.py) trong CTest.
