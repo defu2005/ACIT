@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Đầu nhận khung hình iOS
+
+- **Phạm vi.** Chuyển khung AVAssetReader đến mã kiểm thử thuộc ứng dụng.
+- **Quyết định.** Cung cấp callback đồng bộ ngay tại đầu ra native, cho phép gọi riêng hoặc cùng preview. Dùng lại fixture AVC hiện có trong XCTest.
+- **Lý do.** Kiểm tra được pixel và metadata mà không cần tạo CGImage cho consumer headless. Lỗi consumer trả về caller và kết thúc phiên theo giao ước native.
+- **Phương án khác.** Một hàng đợi bất đồng bộ cho raw frame sẽ cần quyền sở hữu bộ đệm và chính sách bỏ khung riêng. Callback mượn dữ liệu phù hợp với kiểm tra đồng bộ hiện tại.
+- **Bằng chứng.** [Playback](../ios/ACIT/Playback.swift), [XCTest](../ios/ACITTests/PlaybackTests.swift) và [giao ước](CAMERA_INJECTION.md).
+
 ## 2026-11-30 — Consumer Camera2 độc lập
 
 - **Phạm vi.** Kiểm tra khung camera của AVD qua một ứng dụng Android có package riêng.

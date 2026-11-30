@@ -1,10 +1,43 @@
 import CoreGraphics
 import CoreImage
 import Foundation
+import os
 import XCTest
 @testable import ACIT
 
 final class PlaybackTests: XCTestCase {
+    private enum SinkError: Error { case intentionallyRejected }
+
+    func testVideoReachesHeadlessConsumerAndCanRestartAfterRejection() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red", withExtension: "mp4"))
+        let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 15,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        do {
+            try await Playback.deliver(config: config, control: PlaybackControl()) { _ in
+                throw SinkError.intentionallyRejected
+            }
+            XCTFail("The consumer rejected the frame.")
+        } catch SinkError.intentionallyRejected {
+        }
+
+        let count = OSAllocatedUnfairLock(initialState: UInt64(0))
+        try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+            let rgba = try XCTUnwrap(frame.rgba)
+            XCTAssertEqual(frame.width, 64)
+            XCTAssertEqual(frame.height, 48)
+            let center = 24 * frame.row_stride + 32 * 4
+            XCTAssertGreaterThan(rgba[center], 190)
+            XCTAssertLessThan(rgba[center + 1], 55)
+            XCTAssertLessThan(rgba[center + 2], 55)
+            count.withLock { expected in
+                XCTAssertEqual(frame.sequence, expected)
+                XCTAssertEqual(frame.presentation_ns, Int64(expected) * 1_000_000_000 / 15)
+                expected += 1
+            }
+        }
+        XCTAssertEqual(count.withLock { $0 }, 15)
+    }
+
     func testSyntheticSourceKeepsItsDimensions() throws {
         let source = ColorBars(width: 64, height: 48)
         defer { source.close() }

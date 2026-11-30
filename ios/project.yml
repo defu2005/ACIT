@@ -27,7 +27,10 @@ targets:
   ACITTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [ACITTests]
+    sources:
+      - path: ACITTests
+      - path: ../android/app/src/androidTest/assets/red.mp4
+        buildPhase: resources
     dependencies:
       - target: ACIT
     settings:

@@ -48,17 +48,31 @@ actor PlaybackControl {
     func setPaused(_ paused: Bool) { self.paused = paused }
 }
 
-private final class PreviewConsumer {
-    let continuation: AsyncThrowingStream<Preview, Error>.Continuation
-    let colorSpace: CGColorSpace
-    var dropped = 0
+// The view and its pointers are valid only for the duration of the callback.
+typealias FrameSink = @Sendable (acit_frame) throws -> Void
 
-    init(_ continuation: AsyncThrowingStream<Preview, Error>.Continuation, colorSpace: CGColorSpace) {
+private final class FrameDelivery {
+    let continuation: AsyncThrowingStream<Preview, Error>.Continuation?
+    let colorSpace: CGColorSpace
+    let sink: FrameSink?
+    var dropped = 0
+    private(set) var failure: Error?
+
+    init(_ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
+         colorSpace: CGColorSpace, sink: FrameSink?) {
         self.continuation = continuation
         self.colorSpace = colorSpace
+        self.sink = sink
     }
 
     func accept(_ frame: acit_frame) -> Int32 {
+        do {
+            try sink?(frame)
+        } catch {
+            failure = error
+            return 1
+        }
+        guard let continuation else { return 0 }
         guard let rgba = frame.rgba,
               let data = CFDataCreate(nil, rgba, frame.byte_count),
               let provider = CGDataProvider(data: data),
@@ -77,12 +91,12 @@ private final class PreviewConsumer {
 
 enum Playback {
     static func frames(
-        config: PlaybackConfig, control: PlaybackControl
+        config: PlaybackConfig, control: PlaybackControl, sink: FrameSink? = nil
     ) -> AsyncThrowingStream<Preview, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let worker = Task.detached(priority: .userInitiated) {
                 do {
-                    try await run(config, control, continuation)
+                    try await run(config, control, continuation, sink)
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish()
@@ -94,10 +108,19 @@ enum Playback {
         }
     }
 
+    static func deliver(
+        config: PlaybackConfig, control: PlaybackControl, sink: @escaping FrameSink
+    ) async throws {
+        try await run(config, control, nil, sink)
+    }
+
     private static func run(
         _ config: PlaybackConfig, _ control: PlaybackControl,
-        _ continuation: AsyncThrowingStream<Preview, Error>.Continuation
+        _ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
+        _ sink: FrameSink?
     ) async throws {
+        guard (1...8192).contains(config.width), (1...8192).contains(config.height),
+              (1...240).contains(config.fps) else { throw PlaybackError.session }
         guard let session = acit_create() else { throw PlaybackError.session }
         defer { acit_destroy(session) }
         guard acit_start(session, UInt32(config.width), UInt32(config.height), UInt32(config.fps)) == ACIT_OK
@@ -115,7 +138,7 @@ enum Playback {
         let bounds = CGRect(x: 0, y: 0, width: config.width, height: config.height)
         let pipeline = CIContext(options: [.cacheIntermediates: false])
         guard let color = CGColorSpace(name: CGColorSpace.sRGB) else { throw PlaybackError.preview }
-        let consumer = PreviewConsumer(continuation, colorSpace: color)
+        let consumer = FrameDelivery(continuation, colorSpace: color, sink: sink)
         let consumerContext = Unmanaged.passRetained(consumer)
         defer { consumerContext.release() }
         var position = 0
@@ -132,8 +155,9 @@ enum Playback {
             if !paused {
                 var frame = try source.frame(at: Double(position) / Double(config.fps))
                 if frame == nil && config.loop {
+                    let replacement = try await config.source.open(width: config.width, height: config.height)
                     source.close()
-                    source = try await config.source.open(width: config.width, height: config.height)
+                    source = replacement
                     position = 0
                     frame = try source.frame(at: 0)
                 }
@@ -162,11 +186,11 @@ enum Playback {
                     return acit_deliver(session, bytes.baseAddress?.assumingMemoryBound(to: UInt8.self),
                                         bytes.count, stride, { context, frame in
                         guard let context, let frame else { return 1 }
-                        return Unmanaged<PreviewConsumer>.fromOpaque(context).takeUnretainedValue()
+                        return Unmanaged<FrameDelivery>.fromOpaque(context).takeUnretainedValue()
                             .accept(frame.pointee)
                     }, consumerContext.toOpaque())
                 }
-                guard result == ACIT_OK else { throw PlaybackError.preview }
+                guard result == ACIT_OK else { throw consumer.failure ?? PlaybackError.preview }
                 position += 1
             }
             try await clock.sleep(until: deadline)
