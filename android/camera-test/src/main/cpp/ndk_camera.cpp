@@ -30,10 +30,15 @@ void require_ok(int status, const char *operation) {
     if (status != 0) throw std::runtime_error(std::string(operation) + " failed: " + std::to_string(status));
 }
 
-struct Mode {
-    std::string id;
+struct Dimensions {
     int32_t width = 0;
     int32_t height = 0;
+};
+
+struct Mode {
+    std::string id;
+    Dimensions yuv;
+    Dimensions jpeg;
 };
 
 Mode select_mode(ACameraManager *manager, bool front) {
@@ -49,21 +54,36 @@ Mode select_mode(ACameraManager *manager, bool front) {
             entry.count == 0 || entry.data.u8[0] != facing) continue;
         require_ok(ACameraMetadata_getConstEntry(metadata.value,
                    ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS, &entry), "Stream configurations");
-        Mode mode{id};
+        Mode mode{id, {}, {}};
         for (uint32_t offset = 0; offset + 3 < entry.count; offset += 4) {
             const auto *config = entry.data.i32 + offset;
             const int32_t width = config[1], height = config[2];
-            if (config[0] == AIMAGE_FORMAT_YUV_420_888 && config[3] == 0 &&
-                width > 0 && height > 0 && width <= 8192 && height <= 8192 &&
-                (mode.width == 0 || int64_t(width) * height < int64_t(mode.width) * mode.height)) {
-                mode.width = width;
-                mode.height = height;
-            }
+            if (config[3] != 0 || width <= 0 || height <= 0 || width > 8192 || height > 8192) continue;
+            Dimensions *size = nullptr;
+            if (config[0] == AIMAGE_FORMAT_YUV_420_888) size = &mode.yuv;
+            if (config[0] == AIMAGE_FORMAT_JPEG) size = &mode.jpeg;
+            if (size && (size->width == 0 || int64_t(width) * height < int64_t(size->width) * size->height))
+                *size = {width, height};
         }
-        if (mode.width != 0) return mode;
+        if (mode.yuv.width != 0 && mode.jpeg.width != 0) return mode;
     }
-    throw std::runtime_error("No NDK camera with the requested facing and a YUV output");
+    throw std::runtime_error("No NDK camera with the requested facing and YUV and JPEG outputs");
 }
+
+struct ReaderOutput {
+    Resource<AImageReader, AImageReader_delete> reader;
+    Resource<ACaptureSessionOutput, ACaptureSessionOutput_free> output;
+    Resource<ACameraOutputTarget, ACameraOutputTarget_free> target;
+
+    ReaderOutput(ACaptureSessionOutputContainer *container, Dimensions size, int32_t format, int32_t buffers) {
+        ANativeWindow *window = nullptr;
+        require_ok(AImageReader_new(size.width, size.height, format, buffers, &reader.value), "Create image reader");
+        require_ok(AImageReader_getWindow(reader.value, &window), "Image reader window");
+        require_ok(ACaptureSessionOutput_create(window, &output.value), "Create reader output");
+        require_ok(ACaptureSessionOutputContainer_add(container, output.value), "Add reader output");
+        require_ok(ACameraOutputTarget_create(window, &target.value), "Create reader target");
+    }
+};
 
 struct Sample {
     uint32_t width;
@@ -90,31 +110,62 @@ int inspect(void *context, const acit_frame_view *frame) {
     return 0;
 }
 
-std::string verify(bool front, bool expect_red) {
+struct CaptureResult {
+    std::string evidence;
+    jbyteArray jpeg;
+    Dimensions jpeg_size;
+};
+
+jbyteArray capture_jpeg(JNIEnv *env, ACameraCaptureSession *session, ACameraDevice *device,
+                        const ReaderOutput &jpeg, Dimensions size, int64_t &timestamp) {
+    Resource<ACaptureRequest, ACaptureRequest_free> request;
+    require_ok(ACameraDevice_createCaptureRequest(device, TEMPLATE_STILL_CAPTURE, &request.value), "Still request");
+    require_ok(ACaptureRequest_addTarget(request.value, jpeg.target.value), "Add still target");
+    require_ok(ACameraCaptureSession_capture(session, nullptr, 1, &request.value, nullptr), "Capture NDK JPEG");
+    Resource<AImage, AImage_delete> image;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    for (;;) {
+        const auto status = AImageReader_acquireNextImage(jpeg.reader.value, &image.value);
+        if (status != AMEDIA_IMGREADER_NO_BUFFER_AVAILABLE) {
+            require_ok(status, "Acquire NDK JPEG");
+            break;
+        }
+        require(std::chrono::steady_clock::now() < deadline, "Timed out checking NDK JPEG");
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    int32_t width{}, height{}, format{}, count{};
+    require_ok(AImage_getWidth(image.value, &width), "JPEG width");
+    require_ok(AImage_getHeight(image.value, &height), "JPEG height");
+    require_ok(AImage_getFormat(image.value, &format), "JPEG format");
+    require_ok(AImage_getNumberOfPlanes(image.value, &count), "JPEG plane count");
+    require_ok(AImage_getTimestamp(image.value, &timestamp), "JPEG timestamp");
+    require(width == size.width && height == size.height && format == AIMAGE_FORMAT_JPEG &&
+            count == 1 && timestamp > 0, "Unexpected NDK JPEG layout");
+    uint8_t *bytes = nullptr;
+    int length{};
+    require_ok(AImage_getPlaneData(image.value, 0, &bytes, &length), "JPEG bytes");
+    require(bytes && length > 2 && bytes[0] == 0xff && bytes[1] == 0xd8, "Invalid NDK JPEG data");
+    const auto result = env->NewByteArray(length);
+    if (result) env->SetByteArrayRegion(result, 0, length, reinterpret_cast<const jbyte *>(bytes));
+    return result;
+}
+
+CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
     Resource<ACameraManager, ACameraManager_delete> manager;
     manager.value = ACameraManager_create();
     require(manager.value != nullptr, "Cannot allocate a camera manager");
     const Mode mode = select_mode(manager.value, front);
-    Resource<AImageReader, AImageReader_delete> reader;
-    require_ok(AImageReader_new(mode.width, mode.height, AIMAGE_FORMAT_YUV_420_888, 3, &reader.value),
-               "YUV image reader");
-    ANativeWindow *window = nullptr;
-    require_ok(AImageReader_getWindow(reader.value, &window), "Image reader window");
-
     Resource<ACaptureSessionOutputContainer, ACaptureSessionOutputContainer_free> outputs;
-    Resource<ACaptureSessionOutput, ACaptureSessionOutput_free> output;
-    Resource<ACameraOutputTarget, ACameraOutputTarget_free> target;
+    require_ok(ACaptureSessionOutputContainer_create(&outputs.value), "Create output container");
+    const ReaderOutput preview(outputs.value, mode.yuv, AIMAGE_FORMAT_YUV_420_888, 3);
+    const ReaderOutput jpeg(outputs.value, mode.jpeg, AIMAGE_FORMAT_JPEG, 2);
     Resource<ACaptureRequest, ACaptureRequest_free> request;
     Resource<ACameraDevice, ACameraDevice_close> device;
     ACameraDevice_StateCallbacks state{nullptr, [](void *, ACameraDevice *) {},
                                       [](void *, ACameraDevice *, int) {}};
     require_ok(ACameraManager_openCamera(manager.value, mode.id.c_str(), &state, &device.value), "Open NDK camera");
-    require_ok(ACaptureSessionOutputContainer_create(&outputs.value), "Create output container");
-    require_ok(ACaptureSessionOutput_create(window, &output.value), "Create YUV output");
-    require_ok(ACaptureSessionOutputContainer_add(outputs.value, output.value), "Add YUV output");
-    require_ok(ACameraOutputTarget_create(window, &target.value), "Create YUV target");
     require_ok(ACameraDevice_createCaptureRequest(device.value, TEMPLATE_PREVIEW, &request.value), "Preview request");
-    require_ok(ACaptureRequest_addTarget(request.value, target.value), "Add preview target");
+    require_ok(ACaptureRequest_addTarget(request.value, preview.target.value), "Add preview target");
     Resource<ACameraCaptureSession, ACameraCaptureSession_close> session;
     const auto ignore = +[](void *, ACameraCaptureSession *) {};
     ACameraCaptureSession_stateCallbacks callbacks{nullptr, ignore, ignore, ignore};
@@ -125,7 +176,7 @@ std::string verify(bool front, bool expect_red) {
 
     Resource<acit_session, acit_destroy> frames;
     frames.value = acit_create();
-    Sample sample{static_cast<uint32_t>(mode.width), static_cast<uint32_t>(mode.height)};
+    Sample sample{static_cast<uint32_t>(mode.yuv.width), static_cast<uint32_t>(mode.yuv.height)};
     require_ok(acit_start_format(frames.value, sample.width, sample.height, 30, ACIT_YUV_420_888), "Native frame format");
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
     int64_t previous_timestamp = 0;
@@ -133,7 +184,7 @@ std::string verify(bool front, bool expect_red) {
     while (observed < 3) {
         require(std::chrono::steady_clock::now() < deadline, "Timed out checking NDK camera frames");
         Resource<AImage, AImage_delete> image;
-        const auto status = AImageReader_acquireLatestImage(reader.value, &image.value);
+        const auto status = AImageReader_acquireLatestImage(preview.reader.value, &image.value);
         if (status == AMEDIA_IMGREADER_NO_BUFFER_AVAILABLE) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
@@ -146,7 +197,7 @@ std::string verify(bool front, bool expect_red) {
         require_ok(AImage_getFormat(image.value, &format), "Frame format");
         require_ok(AImage_getNumberOfPlanes(image.value, &count), "Plane count");
         require_ok(AImage_getTimestamp(image.value, &timestamp), "Frame timestamp");
-        require(width == mode.width && height == mode.height && format == AIMAGE_FORMAT_YUV_420_888 && count == 3,
+        require(width == mode.yuv.width && height == mode.yuv.height && format == AIMAGE_FORMAT_YUV_420_888 && count == 3,
                 "Unexpected camera frame layout");
         require(timestamp > previous_timestamp, "Camera frame timestamp did not advance");
         previous_timestamp = timestamp;
@@ -167,22 +218,34 @@ std::string verify(bool front, bool expect_red) {
         }
     }
     require_ok(ACameraCaptureSession_stopRepeating(session.value), "Stop repeating camera capture");
+    int64_t jpeg_timestamp{};
+    const auto jpeg_bytes = capture_jpeg(env, session.value, device.value, jpeg, mode.jpeg, jpeg_timestamp);
     const auto [y, u, v] = sample.center;
-    return "camera=" + mode.id + " YUV=" + std::to_string(mode.width) + "x" + std::to_string(mode.height) +
+    return {"camera=" + mode.id + " YUV=" + std::to_string(mode.yuv.width) + "x" + std::to_string(mode.yuv.height) +
            " frames=" + std::to_string(observed) + " native_sequence=" + std::to_string(sample.sequence - 1) +
            " sensor_timestamp_ns=" + std::to_string(previous_timestamp) +
-           " center=" + std::to_string(y) + "," + std::to_string(u) + "," + std::to_string(v);
+           " center=" + std::to_string(y) + "," + std::to_string(u) + "," + std::to_string(v) +
+           " jpeg_timestamp_ns=" + std::to_string(jpeg_timestamp), jpeg_bytes, mode.jpeg};
 }
 
 }  // namespace
 
-extern "C" JNIEXPORT jstring JNICALL
+extern "C" JNIEXPORT jobject JNICALL
 Java_org_acit_cameratest_NativeCamera_verify(JNIEnv *env, jobject, jboolean front, jboolean expect_red) {
     try {
-        return env->NewStringUTF(verify(front, expect_red).c_str());
+        const auto result = verify(env, front, expect_red);
+        if (!result.jpeg || env->ExceptionCheck()) return nullptr;
+        const auto type = env->FindClass("org/acit/cameratest/NativeStill");
+        if (!type) return nullptr;
+        const auto init = env->GetMethodID(type, "<init>", "(Ljava/lang/String;[BII)V");
+        if (!init) return nullptr;
+        const auto evidence = env->NewStringUTF(result.evidence.c_str());
+        if (!evidence) return nullptr;
+        return env->NewObject(type, init, evidence, result.jpeg, result.jpeg_size.width, result.jpeg_size.height);
     } catch (const std::exception &failure) {
-        if (const auto type = env->FindClass("java/lang/IllegalStateException")) {
-            env->ThrowNew(type, failure.what());
+        if (!env->ExceptionCheck()) {
+            if (const auto type = env->FindClass("java/lang/IllegalStateException"))
+                env->ThrowNew(type, failure.what());
         }
         return nullptr;
     }

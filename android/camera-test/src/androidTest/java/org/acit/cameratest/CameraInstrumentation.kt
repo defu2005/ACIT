@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Bundle
+import android.util.Size
 import org.acit.CameraFixture
 import java.util.concurrent.TimeUnit
 
@@ -59,7 +60,11 @@ class CameraInstrumentation : Instrumentation() {
                     }
                     "camerax" -> CameraXFixture.verify(this, foreground,
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
-                    "ndk" -> NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
+                    "ndk" -> {
+                        val still = NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
+                        val photo = inspectCameraJpeg(still.jpeg, expectRed, Size(still.width, still.height))
+                        "${still.evidence} $photo"
+                    }
                     else -> error("Unknown camera_api: $api")
                 }
             } finally {

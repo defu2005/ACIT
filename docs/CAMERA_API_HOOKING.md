@@ -14,7 +14,7 @@ The `camera2-record` probe records a silent H.264 MP4 with a Camera2 `TEMPLATE_R
 
 The `camera1-record` probe uses the public legacy Camera preview and hands that camera to MediaRecorder to write a silent H.264 MP4. It observes recorder errors during capture and decodes the finalized file to check duration, dimensions and the rear fixture's center pixel. [Camera1 recording API](https://developer.android.com/media/camera/camera-deprecated/camera-api)
 
-The NDK probe selects a YUV stream through camera2ndk, receives native image planes from AImageReader and passes borrowed planes to the shared ACIT core. It checks camera timestamps and the core's independent media timestamps and sequence. It has no visible preview or recording output.
+The NDK probe selects YUV and JPEG outputs through camera2ndk. AImageReader passes borrowed YUV planes to the shared ACIT core, where the probe checks camera timestamps, media timestamps and sequence. The still request returns a camera JPEG through a separate reader, and the Kotlin test decodes it to verify negotiated dimensions and the fixture's center pixel. JPEG runtime awaits CI. A visible NDK preview and recording are still open. [NDK stream configuration](https://android.googlesource.com/platform/frameworks/av/+/e1368e4257fa747e78eee204f136e67e176fbef9/camera/ndk/impl/ACameraMetadata.cpp)
 
 Pass `-e camera_api camera1`, `camera2`, `camera2-switch`, `camerax`, `ndk` or `unavailable`. Use `-e facing back` or `front` for single-facing probes. The CI red fixture is on the rear camera. [Verification workflow](../.github/workflows/verification.yml)
 

@@ -2,14 +2,16 @@ package org.acit.cameratest
 
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.util.Size
 
-internal fun inspectCameraJpeg(bytes: ByteArray, expectRed: Boolean): String {
+internal fun inspectCameraJpeg(bytes: ByteArray, expectRed: Boolean, expectedSize: Size? = null): String {
     val options = BitmapFactory.Options()
     val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) {
         "Could not decode camera JPEG."
     }
     try {
         check(options.outMimeType == "image/jpeg") { "Unexpected still format: ${options.outMimeType}" }
+        if (expectedSize != null) check(bitmap.width == expectedSize.width && bitmap.height == expectedSize.height)
         val pixel = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
         val red = Color.red(pixel)
         val green = Color.green(pixel)

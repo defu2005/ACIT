@@ -413,3 +413,11 @@
 - **Lý do.** Kết quả quay của Camera2 và CameraX chưa bao phủ đường Camera1.
 - **Phương án khác.** Tự mã hóa callback NV21 sẽ kiểm tra đường chuyển đổi và codec riêng thay vì đường ghi video do Camera1 hỗ trợ.
 - **Bằng chứng.** [Probe Camera1](../android/camera-test/src/androidTest/java/org/acit/cameratest/LegacyCameraRecording.kt) và [workflow](../.github/workflows/verification.yml). Runtime chờ CI.
+
+## 2026-12-01 — Chụp JPEG qua camera2ndk
+
+- **Phạm vi.** Đầu ra ảnh tĩnh của consumer NDK trong APK kiểm thử.
+- **Quyết định.** Chọn kích thước JPEG do metadata công bố và dùng AImageReader riêng với `TEMPLATE_STILL_CAPTURE`. Kiểm tra timestamp và layout native rồi chuyển JPEG qua JNI để đối chiếu kích thước và pixel khi giải mã.
+- **Lý do.** Kết quả YUV chỉ chứng minh luồng phân tích. Ảnh tĩnh cần request riêng và bằng chứng nội dung từ đúng đầu ra camera.
+- **Phương án khác.** Mã hóa JPEG từ YUV sẽ kiểm tra bộ mã hóa ứng dụng và bỏ qua đầu ra JPEG do camera cấu hình.
+- **Bằng chứng.** [camera2ndk probe](../android/camera-test/src/main/cpp/ndk_camera.cpp) và [hợp đồng JNI](../android/camera-test/src/main/java/org/acit/cameratest/NativeCamera.kt). Đã kiểm tra descriptor Kotlin bằng `javap`. Runtime chờ CI.
