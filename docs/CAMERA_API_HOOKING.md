@@ -1,6 +1,6 @@
 # Camera API test adapters
 
-The separate Android `org.acit.cameratest` app opens a camera with Camera2, configures a YUV ImageReader preview stream and verifies data at the reader. It also opens Camera1 against a foreground SurfaceView, receives NV21 callbacks, captures a JPEG and confirms preview restarts. Camera1 reports callback arrival time. The emulator supplies the camera.
+The separate Android `org.acit.cameratest` app opens a camera with Camera2, configures a YUV ImageReader preview stream and verifies data at the reader. The same session captures stills into a JPEG ImageReader. The probe decodes the JPEG and checks its dimensions, timestamp and center pixel. The app also opens Camera1 against a foreground SurfaceView, receives NV21 callbacks, captures a JPEG and confirms preview restarts. Camera1 reports callback arrival time. The emulator supplies the camera.
 
 CameraX binds PreviewView, YUV ImageAnalysis and ImageCapture to the activity lifecycle. Instrumentation checks preview streaming, analysis pixels and timestamps, and the JPEG callback.
 

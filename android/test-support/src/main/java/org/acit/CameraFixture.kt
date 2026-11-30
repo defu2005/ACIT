@@ -2,11 +2,15 @@ package org.acit
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureFailure
+import android.hardware.camera2.CaptureRequest
 import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
@@ -24,15 +28,26 @@ internal object CameraFixture {
         } ?: error("The requested camera facing is unavailable.")
         val configurations = manager.getCameraCharacteristics(id)
             .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        val size = configurations?.getOutputSizes(ImageFormat.YUV_420_888)
+            ?: error("Camera $id exposes no stream configurations.")
+        val size = configurations.getOutputSizes(ImageFormat.YUV_420_888)
             ?.minByOrNull { it.width.toLong() * it.height }
             ?: error("Camera $id exposes no YUV capture sizes.")
+        val stillSize = configurations.getOutputSizes(ImageFormat.JPEG)
+            ?.minByOrNull { it.width.toLong() * it.height }
+            ?: error("Camera $id exposes no JPEG capture sizes.")
         val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
+        val stillReader = try {
+            ImageReader.newInstance(stillSize.width, stillSize.height, ImageFormat.JPEG, 2)
+        } catch (failure: Exception) {
+            reader.close()
+            throw failure
+        }
         val thread = HandlerThread("acit-camera-fixture").apply { start() }
         val handler = Handler(thread.looper)
         val opened = CompletableFuture<CameraDevice>()
         val configured = CompletableFuture<CameraCaptureSession>()
         val observed = CompletableFuture<String>()
+        val captured = CompletableFuture<String>()
         var previousTimestamp = 0L
         var received = 0
         try {
@@ -59,6 +74,17 @@ internal object CameraFixture {
                     observed.completeExceptionally(failure)
                 }
             }, handler)
+            stillReader.setOnImageAvailableListener({ available ->
+                try {
+                    available.acquireNextImage()?.use { image ->
+                        check(image.format == ImageFormat.JPEG &&
+                            image.width == stillSize.width && image.height == stillSize.height)
+                        captured.complete(inspectJpeg(image, expectRed))
+                    }
+                } catch (failure: Exception) {
+                    captured.completeExceptionally(failure)
+                }
+            }, handler)
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) {
                     if (!opened.complete(device)) device.close()
@@ -74,33 +100,71 @@ internal object CameraFixture {
                     opened.completeExceptionally(failure)
                     configured.completeExceptionally(failure)
                     observed.completeExceptionally(failure)
+                    captured.completeExceptionally(failure)
                 }
             }, handler)
             opened.get(25, TimeUnit.SECONDS).use { device ->
-                device.createCaptureSession(listOf(reader.surface), object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(session: CameraCaptureSession) {
-                        if (!configured.complete(session)) session.close()
-                    }
+                device.createCaptureSession(listOf(reader.surface, stillReader.surface),
+                    object : CameraCaptureSession.StateCallback() {
+                        override fun onConfigured(session: CameraCaptureSession) {
+                            if (!configured.complete(session)) session.close()
+                        }
 
-                    override fun onConfigureFailed(session: CameraCaptureSession) {
-                        session.close()
-                        configured.completeExceptionally(IllegalStateException("YUV stream rejected"))
-                    }
-                }, handler)
+                        override fun onConfigureFailed(session: CameraCaptureSession) {
+                            session.close()
+                            configured.completeExceptionally(IllegalStateException("YUV/JPEG streams rejected"))
+                        }
+                    }, handler)
                 configured.get(25, TimeUnit.SECONDS).use { stream ->
                     val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                         addTarget(reader.surface)
                     }.build()
                     stream.setRepeatingRequest(request, null, handler)
-                    return observed.get(20, TimeUnit.SECONDS)
+                    val preview = observed.get(20, TimeUnit.SECONDS)
+                    val still = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                        addTarget(stillReader.surface)
+                    }.build()
+                    stream.capture(still, object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureFailed(
+                            session: CameraCaptureSession, request: CaptureRequest, failure: CaptureFailure,
+                        ) {
+                            captured.completeExceptionally(IllegalStateException("JPEG capture failed: ${failure.reason}"))
+                        }
+                    }, handler)
+                    return "$preview ${captured.get(20, TimeUnit.SECONDS)}"
                 }
             }
         } finally {
             opened.cancel(false)
             configured.cancel(false)
-            reader.close()
+            reader.setOnImageAvailableListener(null, null)
+            stillReader.setOnImageAvailableListener(null, null)
             thread.quitSafely()
             thread.join(3000)
+            stillReader.close()
+            reader.close()
+        }
+    }
+
+    private fun inspectJpeg(image: Image, expectRed: Boolean): String {
+        check(image.timestamp > 0)
+        val compressed = image.planes.single().buffer
+        val data = ByteArray(compressed.remaining()).also { compressed.get(it) }
+        val bitmap = checkNotNull(BitmapFactory.decodeByteArray(data, 0, data.size)) {
+            "Could not decode Camera2 JPEG"
+        }
+        try {
+            check(bitmap.width == image.width && bitmap.height == image.height)
+            val pixel = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+            val red = Color.red(pixel)
+            val green = Color.green(pixel)
+            val blue = Color.blue(pixel)
+            check(!expectRed || (red >= 175 && green <= 75 && blue <= 75)) {
+                "Rear fixture is not red in Camera2 JPEG: $red,$green,$blue"
+            }
+            return "jpeg=${bitmap.width}x${bitmap.height} jpeg_timestamp_ns=${image.timestamp} jpeg_RGB=$red,$green,$blue"
+        } finally {
+            bitmap.recycle()
         }
     }
 

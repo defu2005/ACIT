@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Đầu ra JPEG Camera2
+
+- **Phạm vi.** Kiểm tra capture YUV và JPEG trong cùng phiên Camera2.
+- **Quyết định.** Thêm ImageReader JPEG với kích thước hỗ trợ nhỏ nhất. YUV chạy qua repeating request, còn JPEG dùng TEMPLATE_STILL_CAPTURE. Đầu nhận giải mã JPEG và kiểm tra pixel đỏ khi dùng fixture video.
+- **Lý do.** Ghi nhận được đầu ra camera sau nén và phát hiện lỗi khi cấu hình hai stream.
+- **Phương án khác.** Chụp qua một phiên riêng sẽ kiểm tra được JPEG nhưng bỏ qua khả năng cấu hình hai đầu ra trong một phiên.
+- **Bằng chứng.** [Camera2 fixture](../android/test-support/src/main/java/org/acit/CameraFixture.kt), [API Android](https://developer.android.com/reference/android/hardware/camera2/CameraDevice).
+
 ## 2026-11-30 — Kiểm thử ghi hình CameraX
 
 - **Phạm vi.** Xác minh video ghi từ camera trước và sau trên ứng dụng kiểm thử.
