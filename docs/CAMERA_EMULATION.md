@@ -1,6 +1,6 @@
 # Camera emulation
 
-The current synthetic provider operates in ACIT’s application process and produces changing color-bar frames. The native host also accepts deterministic FFmpeg fixtures. The Android Emulator camera surface and iOS Simulator camera-device behavior are separate targets. Scenario coverage for front/rear devices, disconnect, timeout and camera-session interruption remains pending. See the [test report](TEST_REPORT.md).
+The synthetic provider produces changing color-bar frames inside ACIT. The Android Emulator can also supply camera data to the separate `org.acit.cameratest` app. Hosted API 35 tests verified rear video and an emulated front camera. The workflow also boots the dedicated AVD with a red PNG at the rear and the front camera disabled. The test checks rear YUV and JPEG pixels when image input is available, and checks that Camera2 cannot discover a front-facing camera. Disconnect and in-session interruption remain separate cases. See the [test report](TEST_REPORT.md).
 
 `tools/launch_avd.py` starts a specified dedicated AVD with the installed emulator's official source arguments after checking their availability. For a red fixture:
 
@@ -11,4 +11,4 @@ adb -s SERIAL shell pm grant org.acit android.permission.CAMERA
 adb -s SERIAL shell am instrument -w -e red_fixture_camera back org.acit.test/org.acit.FrameDeliveryInstrumentation
 ```
 
-The test reads Y, U and V at the center of a Camera2 YUV capture. Choose `--video` for supported video inputs and a correspondingly red fixture. The tool uses no ADB device selection or permission changes itself.
+The test reads Y, U and V at the center of a Camera2 capture and checks a decoded JPEG. Choose `--video` for supported video inputs and a correspondingly red fixture. The launcher leaves ADB device selection and permission grants to the caller.

@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Fixture ảnh và camera vắng mặt trên AVD
+
+- **Phạm vi.** Kiểm tra Camera2 khi AVD cung cấp ảnh và khi một hướng camera bị tắt.
+- **Quyết định.** Khởi động lại AVD kiểm thử với PNG đỏ ở camera sau và `none` ở camera trước, tách log từng lần boot. Nếu emulator thiếu tùy chọn ảnh thì ghi skip cho fixture ảnh và vẫn kiểm tra camera trước vắng mặt.
+- **Lý do.** Consumer đọc lại pixel YUV và JPEG qua Android API. Kiểm tra danh sách camera xác thực cấu hình camera bị tắt tại đầu nhận.
+- **Phương án khác.** Chỉ truyền ID sai đến API sẽ kiểm tra lỗi tham số, không chứng minh cấu hình AVD thiếu một hướng camera.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [Camera2 fixture](../android/test-support/src/main/java/org/acit/CameraFixture.kt) và [Android Emulator](https://developer.android.com/studio/run/emulator-commandline).
+
 ## 2026-11-30 — Benchmark callback trên Android và iOS
 
 - **Phạm vi.** Đo baseline tại consumer với các preset 720p/30, 1080p/30 và 1080p/60.

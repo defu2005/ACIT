@@ -116,24 +116,42 @@ jobs:
           else
             echo 'SKIPPED: camera video fixture option unavailable' > evidence/camera-video-fixture.txt
           fi
-          "$emulator" -avd acit-ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
-            -camera-back "$back_camera" -camera-front emulated > evidence/emulator.log 2>&1 &
-          emulator_pid=$!
+          emulator_pid=
+          scenario=
           cleanup() {
-            timeout 15 adb logcat -d > evidence/logcat.txt 2>&1 || true
+            if [[ -z "$emulator_pid" ]]; then return; fi
+            timeout 15 adb logcat -d > "evidence/logcat-$scenario.txt" 2>&1 || true
             timeout 15 adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true
+            timeout 15 tail --pid="$emulator_pid" -f /dev/null || kill -KILL "$emulator_pid" 2>/dev/null || true
+            wait "$emulator_pid" 2>/dev/null || true
+            emulator_pid=
           }
           trap cleanup EXIT
-          deadline=$((SECONDS + 360))
-          until [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
-            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
-              tail -n 60 evidence/emulator.log
-              exit 1
-            fi
-            sleep 5
-          done
-          adb shell getprop > evidence/device-properties.txt
-          adb shell input keyevent 82
+          boot() {
+            scenario="$1"
+            local logfile="evidence/emulator-$scenario.log"
+            "$emulator" -avd acit-ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
+              -gpu swiftshader_indirect -camera-back "$2" -camera-front "$3" > "$logfile" 2>&1 &
+            emulator_pid=$!
+            local deadline=$((SECONDS + 360))
+            until [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+              if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+                tail -n 60 "$logfile"
+                return 1
+              fi
+              sleep 5
+            done
+            adb shell getprop > "evidence/device-properties-$scenario.txt"
+            adb shell input keyevent 82
+          }
+          verify_camera() {
+            local api="$1" facing="$2" red="$3" log="$4"
+            timeout 150 adb shell am instrument -w -r -e facing "$facing" -e expect_red "$red" -e camera_api "$api" \
+              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "$log" &&
+              grep -q 'INSTRUMENTATION_CODE: -1' "$log" &&
+              grep -q "PASS: $api consumer" "$log"
+          }
+          boot video "$back_camera" emulated
           adb install -t android/app/build/outputs/apk/debug/app-debug.apk
           adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true -e benchmark true \
@@ -150,15 +168,29 @@ jobs:
             if [[ "$facing" == back ]]; then red="$expect_red"; fi
             for api in camera2 camera1 camerax ndk; do
               log="evidence/$api-$facing.txt"
-              if ! timeout 150 adb shell am instrument -w -r -e facing "$facing" -e expect_red "$red" -e camera_api "$api" \
-                org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "$log" ||
-                ! grep -q 'INSTRUMENTATION_CODE: -1' "$log" ||
-                ! grep -q "PASS: $api consumer" "$log"; then
+              if ! verify_camera "$api" "$facing" "$red" "$log"; then
                 echo "::error::$api $facing failed. See $log."
                 failed=1
               fi
             done
           done
+          cleanup
+          image_camera=emulated
+          if grep -q 'imagefile:' evidence/emulator-camera-options.txt; then
+            if ! command -v ffmpeg >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y ffmpeg
+            fi
+            ffmpeg -hide_banner -loglevel error -f lavfi -i color=red:s=640x480 -frames:v 1 -threads 1 evidence/red.png
+            image_camera="imagefile:$PWD/evidence/red.png"
+          else
+            echo 'SKIPPED: camera image fixture option unavailable' > evidence/camera-image-fixture.txt
+          fi
+          boot image "$image_camera" none
+          if [[ "$image_camera" != emulated ]]; then
+            verify_camera camera2 back true evidence/camera2-image-back.txt || failed=1
+          fi
+          verify_camera unavailable front false evidence/camera-unavailable-front.txt || failed=1
           exit "$failed"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()

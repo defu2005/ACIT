@@ -19,13 +19,23 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 internal object CameraFixture {
+    private fun cameraId(manager: CameraManager, facing: Int): String? =
+        manager.cameraIdList.firstOrNull {
+            manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing
+        }
+
+    fun verifyUnavailable(context: Context, facing: Int): String {
+        val manager = context.getSystemService(CameraManager::class.java)
+        val selected = cameraId(manager, facing)
+        check(selected == null) { "Camera $selected was visible for a disabled facing" }
+        return "facing unavailable, visible camera IDs=${manager.cameraIdList.joinToString(",")}"
+    }
+
     @SuppressLint("MissingPermission") // The lab grants CAMERA before invoking instrumentation.
     @Suppress("DEPRECATION")
     fun verify(context: Context, facing: Int, expectRed: Boolean): String {
         val manager = context.getSystemService(CameraManager::class.java)
-        val id = manager.cameraIdList.firstOrNull {
-            manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing
-        } ?: error("The requested camera facing is unavailable.")
+        val id = cameraId(manager, facing) ?: error("The requested camera facing is unavailable.")
         val configurations = manager.getCameraCharacteristics(id)
             .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             ?: error("Camera $id exposes no stream configurations.")

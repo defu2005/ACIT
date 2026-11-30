@@ -41,10 +41,11 @@ class CameraInstrumentation : Instrumentation() {
                             rotation)
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed)
+                    "unavailable" -> CameraFixture.verifyUnavailable(targetContext, facing)
                     "camerax" -> CameraXFixture.verify(this, foreground,
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
                     "ndk" -> NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
-                    else -> error("camera_api must be camera1, camera2, camerax or ndk")
+                    else -> error("camera_api must be camera1, camera2, camerax, ndk or unavailable")
                 }
             } finally {
                 runOnMainSync { foreground.finish() }
