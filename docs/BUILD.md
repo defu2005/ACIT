@@ -46,6 +46,8 @@ The hosted workflow also calls `xcodebuild build-for-testing` with the `iphoneos
 
 The Android job also assembles an unsigned release APK. It saves APK SHA-256 checksums and verifies both debug APK signatures. The 16 KB ZIP check covers all three packages. The ELF gate covers every packaged playback library and the owned camera-test library. The job checks that both shipped ABIs are present and compares packaged libyuv notices with the repository copies.
 
+The packaging audit saves both playback manifests using `apkanalyzer`. It verifies the private consumer and its separate process in debug. The release package must be non-debuggable, with the debug service and camera/microphone permissions absent. CI also saves the release runtime graph and both instrumentation graphs, and fails on unresolved modules. [APK Analyzer](https://developer.android.com/tools/apkanalyzer)
+
 After the Gradle build, a Linux JVM smoke test checks the actual Kotlin declarations against the C++ JNI implementation with `-Xcheck:jni`. It records the result in `linux-jni.txt` before the AVD runtime steps.
 
 The verification workflow runs Linux Release and ASan/UBSan CTest, Android debug and instrumentation builds with lint, and iOS Simulator XCTest on macOS. With KVM, Android CI runs JNI, playback and activity instrumentation on API 29 and 35 and repeats those tests on a dedicated API 35 guest after checking that its page size is 16384 bytes. The standard API 35 boots run Camera1, Camera2, CameraX and NDK against the emulator camera in the separate `org.acit.cameratest` APK. The workflow records when KVM, the video fixture or the image fixture is unavailable. [Verification workflow](../.github/workflows/verification.yml) · [Runtime results](TEST_REPORT.md#hosted-verification)

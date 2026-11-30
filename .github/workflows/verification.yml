@@ -101,8 +101,14 @@ jobs:
             build_android 2>&1 | tee evidence/gradle-retry.log
           fi
           ./gradlew --no-daemon :android:app:dependencies --configuration debugRuntimeClasspath > evidence/dependencies.txt
+          ./gradlew --no-daemon :android:app:dependencies --configuration releaseRuntimeClasspath > evidence/release-dependencies.txt
           ./gradlew --no-daemon :android:app:dependencies --configuration debugAndroidTestRuntimeClasspath > evidence/test-dependencies.txt
           ./gradlew --no-daemon :android:camera-test:dependencies --configuration debugRuntimeClasspath > evidence/camera-test-dependencies.txt
+          ./gradlew --no-daemon :android:camera-test:dependencies --configuration debugAndroidTestRuntimeClasspath > evidence/camera-instrumentation-dependencies.txt
+          if grep -EH '(^|[[:space:]])FAILED([[:space:]]|$)' evidence/*dependencies.txt; then
+            echo '::error::An Android dependency report contains an unresolved module.'
+            exit 1
+          fi
           unzip -p gradle/wrapper/gradle-wrapper.jar META-INF/LICENSE > evidence/gradle-wrapper-license.txt
           tr -d '\r' < docs/licenses/Apache-2.0.txt | cmp - evidence/gradle-wrapper-license.txt
       - name: Verify Kotlin and native JNI signatures on Linux
@@ -119,6 +125,29 @@ jobs:
           sha256sum "$debug" "$release" "$camera" > evidence/apk-sha256.txt
           "$tools/apksigner" verify --verbose "$debug"
           "$tools/apksigner" verify --verbose "$camera"
+          apkanalyzer manifest print "$debug" > evidence/playback-debug-manifest.xml
+          apkanalyzer manifest print "$release" > evidence/playback-release-manifest.xml
+          python3 -I - <<'PY'
+          from xml.etree import ElementTree as ET
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          debug = ET.parse("evidence/playback-debug-manifest.xml").getroot()
+          release = ET.parse("evidence/playback-release-manifest.xml").getroot()
+          consumer_names = {".FrameConsumerService", "org.acit.FrameConsumerService"}
+          consumer = [service for service in debug.findall("application/service")
+                      if service.get(android + "name") in consumer_names]
+          assert len(consumer) == 1, "Debug playback consumer missing"
+          assert consumer[0].get(android + "exported") == "false", "Debug consumer must be private"
+          assert consumer[0].get(android + "process") in {":frame_consumer", "org.acit:frame_consumer"}, "Unexpected debug consumer process"
+          assert release.get("package") == "org.acit", "Unexpected release package"
+          assert release.find("application").get(android + "debuggable", "false") == "false", "Debuggable release"
+          assert all(service.get(android + "name") not in consumer_names
+                     for service in release.findall("application/service")), "Debug consumer leaked into release"
+          capture_permissions = {"android.permission.CAMERA", "android.permission.RECORD_AUDIO"}
+          assert not any(item.get(android + "name") in capture_permissions for item in release
+                         if item.tag.startswith("uses-permission")), "Unexpected release capture permission"
+          print("Playback manifest checks passed")
+          PY
           for apk in "$debug" "$release" "$camera"; do
             "$tools/zipalign" -v -c -P 16 4 "$apk"
             library=libacit_android.so

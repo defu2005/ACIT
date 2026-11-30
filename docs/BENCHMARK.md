@@ -16,9 +16,18 @@ Android and iOS report measured delivery FPS from the first and latest callback 
 
 Playback schedules against the previous monotonic deadline to avoid accumulating wake-up delay. When processing misses the next deadline, it rebases at the current time. Pause and resume reset the pacing anchor. Media sequence and timestamps still describe delivered frames.
 
-Android playback now borrows the rendered software bitmap during the JNI callback instead of copying it to a second direct buffer first. This removes one full RGBA copy and one session-sized allocation from the path to the headless consumer. Preview and shared-memory IPC still make their own copies for their separate lifetimes. FPS and latency comparisons for the new path await CI. [Android NDK Bitmap API](https://developer.android.com/ndk/reference/group/bitmap)
+Android playback borrows the rendered software bitmap during the JNI callback. This removes one full RGBA copy and one session-sized allocation from the path to the headless consumer. Preview and shared-memory IPC still make their own copies for their separate lifetimes. [Android NDK Bitmap API](https://developer.android.com/ndk/reference/group/bitmap)
 
 The Android `TRANSFER` probe compares both paths in the same process, at 720p and 1080p. After six warmup pairs it alternates the order of 60 measured pairs. Each path feeds the same synchronous consumer and validates RGBA, sequence and timestamp. The report gives p50, p95 and the full-frame byte count copied by the old path. These timings cover submission through callback completion. The separate playback benchmark includes source rendering and pacing.
+
+The API 35 x86_64 AVD at `a931ba7` measured the following times for 60 pairs per resolution.
+
+| Resolution | Old copy per frame | Copy p50 (µs) | Copy p95 (µs) | Borrow p50 (µs) | Borrow p95 (µs) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1280×720 | 3,686,400 bytes | 267.832 | 546.845 | 4.308 | 8.987 |
+| 1920×1080 | 8,294,400 bytes | 705.936 | 5,994.833 | 6.077 | 12.669 |
+
+The same AVD delivered 16.64, 27.83 and 39.11 FPS in the separate 720p/30, 1080p/30 and 1080p/60 playback cases. Those results remain below their respective targets. Physical-device timing remains pending. [Android job](https://github.com/defu2005/ACIT/actions/runs/46523299629/job/142217563544)
 
 ## Mobile benchmark harness
 

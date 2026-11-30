@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises four cases with simulated AD
 
 ## Hosted verification
 
+[Run 46523299629](https://github.com/defu2005/ACIT/actions/runs/46523299629) at `a931ba7` passed all four jobs. Locked-Bitmap JNI delivery and recovery after callback rejection passed on API 29, API 35 and the API 35 16 KB guest. The standard API 35 AVD measured both bitmap transfer paths at 720p and 1080p on the same runner. [Transfer and playback results](BENCHMARK.md#mobile-playback-diagnostics)
+
 [Run 46522204418](https://github.com/defu2005/ACIT/actions/runs/46522204418) at `97af3cf` passed all four jobs. Android verified the Kotlin/C++ bridge with Linux `-Xcheck:jni` before emulator tests. API 29, API 35 and API 35 with 16 KB pages rejected malformed PNG and MP4 with the expected errors, then delivered valid media in a new session. Camera2 on the standard API 35 rear fixture recorded and decoded a 640×480 MP4 from camera `10`, with duration 1233 ms and center RGB `233,15,13`. [Android job](https://github.com/defu2005/ACIT/actions/runs/46522204418/job/142213683605)
 
 [iOS job 142210365455](https://github.com/defu2005/ACIT/actions/runs/46521268639/job/142210365455) at `b0069b5` passed the Simulator EOF/loop test. It verified six red and six blue AVC frames, EOF with looping disabled, and a red first frame after looping with contiguous sequence and output time. The separate `iphoneos` build succeeded, then the workflow confirmed arm64 and the `IOS` Mach-O platform for the app, debug dylib and XCTest executable. It uploaded the unsigned archive, checksum and reports. [Device build artifact](https://github.com/defu2005/ACIT/actions/runs/46521268639/artifacts/15427128664)

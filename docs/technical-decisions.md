@@ -429,3 +429,11 @@
 - **Lý do.** Kiểm thử riêng camera ảo chưa chứng minh camera gốc còn khả dụng sau khi dùng provider.
 - **Phương án khác.** Chỉ liệt kê ID không xác minh được mở thiết bị và nhận dữ liệu.
 - **Bằng chứng.** [Công cụ lab](../tools/check_camera_lab.py) và [kiểm thử host](../tests/camera_lab_test.py) đạt với phản hồi ADB mô phỏng. Kết quả runtime HAL vẫn cần image lab.
+
+## 2026-12-01 — Xác minh phạm vi APK Android khi đóng gói
+
+- **Phạm vi.** APK playback debug và release, cùng dependency graph của các module Android.
+- **Quyết định.** Đọc manifest từ APK bằng `apkanalyzer`, kiểm tra consumer chỉ nằm trong debug và release giữ đúng package, cờ debuggable và quyền media. Lưu thêm graph runtime release và instrumentation để phát hiện module không resolve.
+- **Lý do.** Manifest và cấu hình Gradle trong source có thể thay đổi sau khi merge; APK build là bằng chứng dùng để kiểm tra biến thể phát hành.
+- **Phương án khác.** Chỉ grep manifest source sẽ bỏ qua manifest do thư viện hoặc plugin tạo ra.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml) và [APK Analyzer](https://developer.android.com/tools/apkanalyzer). Kết quả kiểm tra APK chờ CI.
