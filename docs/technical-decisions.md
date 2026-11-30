@@ -333,3 +333,11 @@
 - **Lý do.** Simulator và thiết bị dùng SDK và điều kiện biên dịch khác nhau, kể cả khi executable cùng dùng arm64.
 - **Phương án khác.** Build đã ký cần provisioning và thiết bị để đạt nghiệm thu cài đặt và runtime.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn build](BUILD.md#ios) và [Xcode](https://developer.apple.com/library/archive/technotes/tn2339/_index.html). Kết quả build chờ CI.
+
+## 2026-12-01 — Consumer playback Android ở tiến trình riêng
+
+- **Phạm vi.** Xác minh đầu ra AVC của playback qua IPC trong APK debug.
+- **Quyết định.** Dùng Binder Messenger cho metadata và `SharedMemory` cho dữ liệu RGBA. Mỗi khung chờ phản hồi consumer trước khi ghi đè slot. Mapping consumer chỉ đọc và service debug không export.
+- **Lý do.** Cần xác minh pixel và timestamp tại PID riêng. Một slot giới hạn bộ nhớ và giữ thứ tự khi consumer xử lý chậm.
+- **Phương án khác.** Gửi mỗi khung trực tiếp qua Binder sẽ đưa dữ liệu ảnh vào buffer giao dịch. Dùng nhiều slot sẽ cần thêm giao thức quản lý quyền sở hữu.
+- **Bằng chứng.** [Service debug](../android/app/src/debug/java/org/acit/FrameConsumerService.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt) và [SharedMemory](https://developer.android.com/reference/android/os/SharedMemory). Runtime chờ CI.

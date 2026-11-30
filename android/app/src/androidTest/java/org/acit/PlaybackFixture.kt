@@ -47,10 +47,12 @@ internal object PlaybackFixture {
                 verifySequentialTimeline(context, assets)
                 verifyRotatedVideo(context, assets)
                 val previewDrops = verifyPreviewBackpressure(context)
+                val consumerPid = ProcessPlaybackFixture.verify(context, video)
                 return "synthetic, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
                     "Compatibility playback delivered the rotated H.264 fixture. " +
-                    "The headless sink continued while preview dropped $previewDrops frames and recovered."
+                    "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
+                    "Consumer process $consumerPid verified three shared-memory H.264 frames."
             } finally {
                 context.contentResolver.delete(video, null, null)
             }
