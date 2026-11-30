@@ -45,7 +45,9 @@ internal class Playback(
     private val stopped = AtomicBoolean()
     private val pendingPreview = AtomicBoolean()
     private var source: FrameSource? = null
-    private var input: Bitmap? = null
+    private var renderTarget: Bitmap? = null
+    // NativeBitmap.submit invokes consumer synchronously on the playback worker.
+    private var submittedStride = 0
     private var handle = 0L
     private var paused = false
     private var position = 0L
@@ -65,9 +67,12 @@ internal class Playback(
             check(NativeSession.start(handle, config.width, config.height, config.fps) == 0) {
                 "Cannot start the frame session."
             }
-            val bitmap = Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888)
-            input = bitmap
-            val buffers = Buffers(bitmap)
+            val directSynthetic = config.uri == null && config.quarterTurns == 0 && !config.mirror
+            val buffers = if (directSynthetic) null else {
+                val bitmap = Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888)
+                renderTarget = bitmap
+                Buffers(bitmap)
+            }
             tick(buffers)
         }
     }
@@ -86,7 +91,7 @@ internal class Playback(
         if (stopped.compareAndSet(false, true)) worker.execute(::release)
     }
 
-    private fun tick(buffers: Buffers) {
+    private fun tick(buffers: Buffers?) {
         guarded {
             val startNs = SystemClock.elapsedRealtimeNanos()
             if (!paused) {
@@ -101,8 +106,12 @@ internal class Playback(
                     finish("End of source")
                     return@guarded
                 }
-                buffers.draw(frame, config)
-                check(NativeBitmap.submit(handle, buffers.bitmap, consumer) == 0) {
+                val output = if (buffers == null) frame else {
+                    buffers.draw(frame, config)
+                    buffers.bitmap
+                }
+                submittedStride = output.rowBytes
+                check(NativeBitmap.submit(handle, output, consumer) == 0) {
                     "Frame was rejected by the session."
                 }
                 position++
@@ -120,8 +129,7 @@ internal class Playback(
     private val consumer = FrameConsumer { bytes, sequence, timestampNs ->
         if (!stopped.get()) {
             val arrivalNs = SystemClock.elapsedRealtimeNanos()
-            val stride = checkNotNull(input).rowBytes
-            sink?.accept(bytes.asReadOnlyBuffer(), config.width, config.height, stride, sequence, timestampNs)
+            sink?.accept(bytes.asReadOnlyBuffer(), config.width, config.height, submittedStride, sequence, timestampNs)
             if (onFrame == null || stopped.get()) return@FrameConsumer
             val first = firstDeliveryNs
             val fps = if (first == null) {
@@ -188,8 +196,8 @@ internal class Playback(
             android.util.Log.w("ACIT", "Failed to close the media source", failure)
             failure
         } finally {
-            input?.recycle()
-            input = null
+            renderTarget?.recycle()
+            renderTarget = null
             NativeSession.destroy(handle)
             handle = 0
         }

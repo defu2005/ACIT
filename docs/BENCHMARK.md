@@ -29,6 +29,8 @@ The API 35 x86_64 AVD at `a931ba7` measured the following times for 60 pairs per
 
 The same AVD delivered 16.64, 27.83 and 39.11 FPS in the separate 720p/30, 1080p/30 and 1080p/60 playback cases. Those results remain below their respective targets. Physical-device timing remains pending. [Android job](https://github.com/defu2005/ACIT/actions/runs/46523299629/job/142217563544)
 
+Unrotated and unmirrored Android synthetic playback now submits the generated RGBA bitmap directly. This removes the extra output bitmap, full-frame clear and Canvas draw for the source used in the playback benchmark. Post-change delivered FPS awaits the hosted run. [Playback implementation](../android/app/src/main/java/org/acit/Playback.kt)
+
 ## Mobile benchmark harness
 
 The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmarkTests` each measure 60 consecutive synthetic RGBA callbacks at 720p/30, 1080p/30 and 1080p/60. Each run checks dimensions, sequence and media timestamps, then reports delivered FPS, elapsed time to first callback and p95 absolute deviation from the nominal callback interval. The measurements use headless playback, including source draw, conversion and the native callback. CI keeps the logs and the XCTest result bundle.

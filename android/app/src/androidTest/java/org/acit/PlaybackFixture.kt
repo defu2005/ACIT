@@ -33,11 +33,13 @@ internal object PlaybackFixture {
             }
             try {
                 val bars = capture(context, null, 2, 2)
+                val mirroredBars = capture(context, null, 2, 2, mirror = true)
                 val imagePixel = capture(context, image, 160, 90)
                 val fitEdge = capture(context, image, 8, 90)
                 val fillEdge = capture(context, image, 8, 90, fill = true)
                 val videoPixel = capture(context, video, 160, 90, requireSequential = true)
                 check(bars == Color.WHITE) { "Synthetic bars delivered 0x${bars.toUInt().toString(16)}" }
+                check(mirroredBars == Color.BLUE) { "Mirrored synthetic bars did not begin with blue" }
                 check(imagePixel == Color.GREEN) { "Still image was not green at center" }
                 check(fitEdge == Color.BLACK && fillEdge == Color.GREEN) {
                     "Still image aspect fit or fill produced incorrect edge pixels."
@@ -49,7 +51,7 @@ internal object PlaybackFixture {
                 verifyInvalidMediaRecovery(context, image, video)
                 val previewDrops = verifyPreviewBackpressure(context)
                 val consumerPid = ProcessPlaybackFixture.verify(context, video)
-                return "synthetic, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
+                return "synthetic and mirrored bars, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
                     "Compatibility playback delivered the rotated H.264 fixture. Damaged PNG and MP4 reported errors and recovered. " +
                     "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
@@ -222,12 +224,13 @@ internal object PlaybackFixture {
 
     private fun capture(
         context: Context, uri: Uri?, x: Int, y: Int, requireSequential: Boolean = false, fill: Boolean = false,
+        mirror: Boolean = false,
     ): Int {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val received = CompletableFuture<Int>()
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
         var next = 0L
-        val config = PlaybackConfig(uri, 320, 180, 15, false, fill = fill,
+        val config = PlaybackConfig(uri, 320, 180, 15, false, mirror = mirror, fill = fill,
             requireSequentialVideo = requireSequential)
         val playback = Playback(context, config, worker,
             Handler(Looper.getMainLooper()), null, { message ->

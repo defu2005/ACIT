@@ -453,3 +453,11 @@
 - **Lý do.** Callback YUV xác nhận dữ liệu phân tích. Đọc surface xác minh đường hiển thị nhận frame từ chính phiên native.
 - **Phương án khác.** Tự dựng preview từ YUV sẽ đưa thêm bước chuyển đổi và vẽ của ứng dụng vào bài kiểm tra.
 - **Bằng chứng.** [Probe preview](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkPreview.kt), [phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp) và [PixelCopy](https://developer.android.com/reference/android/view/PixelCopy). Runtime chờ CI.
+
+## 2026-12-01 — Gửi bitmap tổng hợp trực tiếp khi không có phép biến đổi
+
+- **Phạm vi.** Đường phát mẫu tổng hợp Android ở đúng kích thước đầu ra.
+- **Quyết định.** Gửi bitmap RGBA do nguồn tổng hợp sở hữu vào callback JNI đồng bộ. Dùng Canvas cho media, xoay hoặc lật. Callback dùng row stride của bitmap thực tế đã gửi.
+- **Lý do.** Nguồn tổng hợp đã tạo đủ pixel ở kích thước đã chọn. Bỏ bước xóa và vẽ toàn khung loại một bitmap phụ khỏi phiên đo hiệu năng.
+- **Phương án khác.** Giữ đường Canvas chung giữ được một cách dựng hình nhưng lặp lại công việc cho phép biến đổi đồng nhất.
+- **Bằng chứng.** [Playback](../android/app/src/main/java/org/acit/Playback.kt), [kiểm tra pixel gốc và pixel lật](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [mốc đo trước thay đổi](BENCHMARK.md#mobile-playback-diagnostics). Số đo sau thay đổi chờ CI.
