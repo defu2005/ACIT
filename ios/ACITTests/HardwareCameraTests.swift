@@ -1,6 +1,8 @@
 import AVFoundation
 import CoreVideo
 import Foundation
+import ImageIO
+import os
 import XCTest
 @testable import ACIT
 
@@ -13,7 +15,7 @@ final class HardwareCameraTests: XCTestCase {
         try await verifyCamera(at: .front)
     }
 
-    private func verifyCamera(at position: AVCaptureDevice.Position) async throws {
+    private func authorizedCamera(at position: AVCaptureDevice.Position) async throws -> AVCaptureDevice {
         try XCTSkipIf(Self.isSimulator, "Physical camera capture is verified on a provisioned device.")
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) else {
             throw XCTSkip("A physical wide-angle camera at this position is required.")
@@ -23,7 +25,122 @@ final class HardwareCameraTests: XCTestCase {
         }
         try XCTSkipUnless(AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
                           "Camera access must be granted to the test host.")
+        return device
+    }
 
+    func testRearCameraPhotoAndMovieReachConsumers() async throws {
+        let device = try await authorizedCamera(at: .back)
+        let photo = try await capturePhoto(device)
+        let movie = try await captureMovie(device)
+        let attachment = XCTAttachment(string: "JPEG \(photo)\nMovie \(movie)")
+        attachment.name = "AVCaptureSession file output evidence"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func capturePhoto(_ device: AVCaptureDevice) async throws -> String {
+        let queue = DispatchQueue(label: "org.acit.hardware-photo")
+        let completed = expectation(description: "Rear camera saves a JPEG")
+        let delegate = HardwarePhotoDelegate(completion: completed)
+        let output = AVCapturePhotoOutput()
+        let session = try queue.sync { try startCapture(device: device, output: output) }
+        defer { queue.sync { session.stopRunning() } }
+        try queue.sync {
+            guard output.availablePhotoCodecTypes.contains(.jpeg) else { throw HardwareFrameError.format }
+            let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            output.capturePhoto(with: settings, delegate: delegate)
+        }
+        await fulfillment(of: [completed], timeout: 15)
+        let result = delegate.result.withLock { $0 }
+        let data = try XCTUnwrap(result).get()
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, options))
+        guard image.width > 0, image.height > 0, CGImageSourceGetType(source) as String? == "public.jpeg"
+        else { throw HardwareFrameError.format }
+        return "\(image.width)x\(image.height), \(data.count) bytes"
+    }
+
+    private func captureMovie(_ device: AVCaptureDevice) async throws -> String {
+        let queue = DispatchQueue(label: "org.acit.hardware-video")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let started = expectation(description: "Rear camera starts recording")
+        let completed = expectation(description: "Rear camera finalizes the movie")
+        let delegate = HardwareMovieDelegate(started: started, completed: completed)
+        let output = AVCaptureMovieFileOutput()
+        let session = try queue.sync { try startCapture(device: device, output: output) }
+        defer {
+            queue.sync {
+                if output.isRecording { output.stopRecording() }
+                session.stopRunning()
+            }
+        }
+        queue.sync {
+            output.startRecording(to: file, recordingDelegate: delegate)
+        }
+        await fulfillment(of: [started], timeout: 10)
+        try await Task.sleep(for: .seconds(1))
+        queue.sync { if output.isRecording { output.stopRecording() } }
+        await fulfillment(of: [completed], timeout: 15)
+        let result = delegate.result.withLock { $0 }
+        XCTAssertEqual(try XCTUnwrap(result).get(), file)
+        return try await inspectMovie(file)
+    }
+
+    private func inspectMovie(_ file: URL) async throws -> String {
+        let asset = AVURLAsset(url: file)
+        let track = try await asset.loadTracks(withMediaType: .video).first
+        let reader = try AVAssetReader(asset: asset)
+        defer { reader.cancelReading() }
+        let output = AVAssetReaderTrackOutput(track: try XCTUnwrap(track), outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        guard reader.canAdd(output) else { throw HardwareFrameError.configuration }
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? HardwareFrameError.configuration }
+        let first = try XCTUnwrap(output.copyNextSampleBuffer())
+        let second = try XCTUnwrap(output.copyNextSampleBuffer())
+        let firstTime = CMSampleBufferGetPresentationTimeStamp(first)
+        let secondTime = CMSampleBufferGetPresentationTimeStamp(second)
+        guard firstTime.isNumeric, secondTime.isNumeric, CMTimeCompare(secondTime, firstTime) > 0
+        else { throw HardwareFrameError.timestamp }
+        let buffer = try XCTUnwrap(CMSampleBufferGetImageBuffer(second))
+        guard CVPixelBufferGetWidth(buffer) > 0, CVPixelBufferGetHeight(buffer) > 0,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA
+        else { throw HardwareFrameError.format }
+        let duration = try await asset.load(.duration).seconds
+        guard duration.isFinite, duration > 0 else { throw HardwareFrameError.timestamp }
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
+            throw HardwareFrameError.format
+        }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let width = CVPixelBufferGetWidth(buffer)
+        let height = CVPixelBufferGetHeight(buffer)
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        let center = height / 2 * stride + width / 2 * 4
+        guard let address = CVPixelBufferGetBaseAddress(buffer), center + 4 <= CVPixelBufferGetDataSize(buffer)
+        else { throw HardwareFrameError.format }
+        let pixel = address.assumingMemoryBound(to: UInt8.self).advanced(by: center)
+        guard pixel[3] == 255 else { throw HardwareFrameError.format }
+        return "\(width)x\(height), \(duration) s, first timestamps \(firstTime.seconds), \(secondTime.seconds) s, " +
+            "center BGRA \(pixel[0]),\(pixel[1]),\(pixel[2]),\(pixel[3])"
+    }
+
+    private func startCapture(device: AVCaptureDevice, output: AVCaptureOutput) throws -> AVCaptureSession {
+        let session = AVCaptureSession()
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input) else { throw HardwareFrameError.configuration }
+        session.addInput(input)
+        guard session.canAddOutput(output) else { throw HardwareFrameError.configuration }
+        session.addOutput(output)
+        session.startRunning()
+        guard session.isRunning else { throw HardwareFrameError.configuration }
+        return session
+    }
+
+    private func verifyCamera(at position: AVCaptureDevice.Position) async throws {
+        let device = try await authorizedCamera(at: position)
         let queue = DispatchQueue(label: "org.acit.hardware-camera")
         let frames = expectation(description: "Camera delivers three BGRA buffers through ACIT")
         let consumer = HardwareFrameConsumer(completion: frames)
@@ -78,6 +195,49 @@ final class HardwareCameraTests: XCTestCase {
 
 private enum HardwareFrameError: Error {
     case configuration, format, timestamp, nativeDelivery
+}
+
+private final class HardwarePhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+    let result = OSAllocatedUnfairLock(initialState: nil as Result<Data, Error>?)
+    let completion: XCTestExpectation
+
+    init(completion: XCTestExpectation) { self.completion = completion }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        result.withLock { state in
+            if let error { state = .failure(error) }
+            else if let bytes = photo.fileDataRepresentation() { state = .success(bytes) }
+            else { state = .failure(HardwareFrameError.format) }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor settings: AVCaptureResolvedPhotoSettings,
+                     error: Error?) {
+        if let error { result.withLock { $0 = .failure(error) } }
+        completion.fulfill()
+    }
+}
+
+private final class HardwareMovieDelegate: NSObject, AVCaptureFileOutputRecordingDelegate {
+    let result = OSAllocatedUnfairLock(initialState: nil as Result<URL, Error>?)
+    let started: XCTestExpectation
+    let completed: XCTestExpectation
+
+    init(started: XCTestExpectation, completed: XCTestExpectation) {
+        self.started = started
+        self.completed = completed
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL,
+                    from connections: [AVCaptureConnection]) {
+        started.fulfill()
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo fileURL: URL,
+                    from connections: [AVCaptureConnection], error: Error?) {
+        result.withLock { $0 = error.map { .failure($0) } ?? .success(fileURL) }
+        completed.fulfill()
+    }
 }
 
 private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {

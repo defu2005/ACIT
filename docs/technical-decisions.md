@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Kiểm tra ảnh và video từ camera iOS
+
+- **Phạm vi.** Mở rộng XCTest trên iPhone/iPad thật sang chụp ảnh và ghi hình.
+- **Quyết định.** Dùng `AVCapturePhotoOutput` và `AVCaptureMovieFileOutput` trong hai phiên nối tiếp. Kiểm tra JPEG qua ImageIO và video qua AVAssetReader, lưu số liệu pixel trung tâm và PTS vào xcresult.
+- **Lý do.** Hai phiên độc lập tránh đòi thiết bị hỗ trợ nhiều đường xuất đồng thời. Bộ giải mã đọc dữ liệu thực do camera tạo sau khi callback hoàn tất.
+- **Bằng chứng.** [XCTest](../ios/ACITTests/HardwareCameraTests.swift) và [điều kiện thiết bị](IOS.md).
+
 ## 2026-12-01 — Giữ tỷ lệ ảnh nguồn ở bộ giải mã Android
 
 - **Phạm vi.** Chuyển ảnh tĩnh sang khung đầu ra theo fit hoặc fill.
