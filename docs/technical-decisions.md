@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Kiểm tra pause và resume khi ghi hình CameraX
+
+- **Phạm vi.** Xác minh vòng đời bản ghi trên ứng dụng kiểm thử độc lập.
+- **Quyết định.** Chờ Recorder có dữ liệu trước khi pause, xác nhận callback Pause và Resume, rồi chờ dữ liệu mới trước khi hoàn tất và giải mã tệp.
+- **Lý do.** Callback và thời lượng bổ sung chứng minh bản ghi tiếp tục chạy sau pause. Kiểm tra pixel MP4 vẫn xác minh dữ liệu tại consumer.
+- **Bằng chứng.** [Probe ghi hình](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraXRecording.kt), [tài liệu](CAMERA_API_HOOKING.md).
+
 ## 2026-11-30 — Giới hạn SME khi build libyuv bằng NDK r27
 
 - **Phạm vi.** Sửa lỗi biên dịch libyuv arm64 trên CI Android.

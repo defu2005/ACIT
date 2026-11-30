@@ -3,6 +3,7 @@ package org.acit.cameratest
 import android.app.Instrumentation
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
+import android.os.SystemClock
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -19,7 +20,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 internal object CameraXRecording {
-    private const val MIN_DURATION_NS = 750_000_000L
+    private const val SECTION_DURATION_NS = 400_000_000L
 
     fun verify(
         instrumentation: Instrumentation,
@@ -34,9 +35,14 @@ internal object CameraXRecording {
         val recorder = Recorder.Builder()
             .setQualitySelector(QualitySelector.from(Quality.LOWEST)).build()
         val video = VideoCapture.withOutput(recorder)
-        val enoughFrames = CompletableFuture<Unit>()
+        val beforePause = CompletableFuture<Unit>()
+        val paused = CompletableFuture<Long>()
+        val resumed = CompletableFuture<Long>()
+        val afterResume = CompletableFuture<Unit>()
         val finalized = CompletableFuture<VideoRecordEvent.Finalize>()
+        val progress = listOf(beforePause, paused, resumed, afterResume)
         var recording: Recording? = null
+        var resumeDuration: Long? = null
         try {
             instrumentation.runOnMainSync {
                 try {
@@ -46,28 +52,45 @@ internal object CameraXRecording {
                         .start(activity.mainExecutor) { event ->
                             when (event) {
                                 is VideoRecordEvent.Status -> {
-                                    if (event.recordingStats.recordedDurationNanos >= MIN_DURATION_NS) {
-                                        enoughFrames.complete(Unit)
+                                    val duration = event.recordingStats.recordedDurationNanos
+                                    if (duration >= SECTION_DURATION_NS) beforePause.complete(Unit)
+                                    val resume = resumeDuration
+                                    if (resume != null && duration - resume >= SECTION_DURATION_NS) {
+                                        afterResume.complete(Unit)
                                     }
+                                }
+                                is VideoRecordEvent.Pause ->
+                                    paused.complete(event.recordingStats.recordedDurationNanos)
+                                is VideoRecordEvent.Resume -> {
+                                    val duration = event.recordingStats.recordedDurationNanos
+                                    resumeDuration = duration
+                                    resumed.complete(duration)
                                 }
                                 is VideoRecordEvent.Finalize -> {
                                     finalized.complete(event)
-                                    enoughFrames.completeExceptionally(
-                                        IllegalStateException("Video stopped early: ${event.error}", event.cause))
+                                    val failure = IllegalStateException("Video stopped early: ${event.error}", event.cause)
+                                    progress.forEach { it.completeExceptionally(failure) }
                                 }
                                 else -> Unit
                             }
                         }
                 } catch (failure: Exception) {
-                    enoughFrames.completeExceptionally(failure)
+                    progress.forEach { it.completeExceptionally(failure) }
                 }
             }
-            enoughFrames.get(20, TimeUnit.SECONDS)
+            beforePause.get(20, TimeUnit.SECONDS)
+            instrumentation.runOnMainSync { checkNotNull(recording).pause() }
+            val pauseAt = paused.get(10, TimeUnit.SECONDS)
+            SystemClock.sleep(450)
+            instrumentation.runOnMainSync { checkNotNull(recording).resume() }
+            val resumeAt = resumed.get(10, TimeUnit.SECONDS)
+            check(resumeAt >= pauseAt) { "CameraX recording time regressed on resume" }
+            afterResume.get(20, TimeUnit.SECONDS)
             instrumentation.runOnMainSync { checkNotNull(recording).stop() }
             val event = finalized.get(20, TimeUnit.SECONDS)
             check(!event.hasError()) { "CameraX recording failed: ${event.error} ${event.cause}" }
             check(event.recordingStats.numBytesRecorded > 0 && target.length() > 0)
-            return inspectVideo(target, expectRed)
+            return "${inspectVideo(target, expectRed)} pause_event_ns=$pauseAt resume_event_ns=$resumeAt"
         } finally {
             try {
                 instrumentation.runOnMainSync {

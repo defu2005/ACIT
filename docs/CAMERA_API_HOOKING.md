@@ -4,7 +4,7 @@ The separate Android `org.acit.cameratest` app opens a camera with Camera2, conf
 
 CameraX binds PreviewView, YUV ImageAnalysis and ImageCapture to the activity lifecycle. Instrumentation checks preview streaming, analysis pixels and timestamps, and the JPEG callback.
 
-CameraX also tests silent recording by rebinding preview and VideoCapture after the still/analysis checks. It stops after the recorder reports at least 750 ms, verifies finalization and decodes a frame from the temporary MP4. For the rear video fixture, the decoded center must be red. The test removes the MP4 after inspection.
+CameraX tests silent recording by rebinding preview and VideoCapture after the still/analysis checks. It waits for recorded data, pauses for 450 ms, observes Pause and Resume events, then waits for at least 400 ms of additional recorded data. The probe verifies finalization and decodes a frame from the temporary MP4. For the rear video fixture, the decoded center must be red. The test removes the MP4 after inspection. OS-driven camera interruptions and recovery are tracked separately.
 
 The NDK probe selects a YUV stream through camera2ndk, receives native image planes from AImageReader and passes borrowed planes to the shared ACIT core. It checks camera timestamps and the core's independent media timestamps and sequence. It has no visible preview or recording output.
 
