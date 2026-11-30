@@ -501,3 +501,11 @@
 - **Lý do.** Bitmap màu đã có đủ pixel cho đầu ra. Bỏ lượt đọc và ghi đầy đủ qua Canvas giảm công việc ở 720p và 1080p.
 - **Phương án khác.** Gửi YUV đầu ra codec thẳng vào consumer sẽ thay đổi hợp đồng RGBA hiện tại và yêu cầu thêm quy tắc sở hữu buffer codec.
 - **Bằng chứng.** [Playback](../android/app/src/main/java/org/acit/Playback.kt), [đối chiếu pixel AVC ở kích thước gốc](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [benchmark AVC](BENCHMARK.md#android-avc-playback). Runtime sau thay đổi chờ CI.
+
+## 2026-12-01 — Tách thời gian lấy khung và dựng bitmap trong benchmark
+
+- **Phạm vi.** Benchmark phát Android và iOS.
+- **Quyết định.** Dùng mốc đơn điệu quanh lấy khung và chuẩn bị bitmap, rồi lưu p95 của 60 khung đã kiểm tra. Chỉ bật thu số đo khi benchmark yêu cầu.
+- **Lý do.** Số FPS và thời gian khởi động riêng lẻ chưa xác định được khâu chiếm thời gian, đặc biệt với AVC trên Simulator.
+- **Phương án khác.** Chỉ đo riêng decoder sẽ bỏ qua chi phí chuyển pixel và dựng ảnh trong đường phát thực tế.
+- **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift) và [kết quả AVC trước khi tách số đo](BENCHMARK.md#first-hosted-avc-results).

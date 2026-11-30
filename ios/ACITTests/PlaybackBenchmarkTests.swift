@@ -41,9 +41,12 @@ final class PlaybackBenchmarkTests: XCTestCase {
         let config = PlaybackConfig(source: source, width: width, height: height, fps: fps,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
         let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
+        let stages = OSAllocatedUnfairLock(initialState: [(source: UInt64, render: UInt64)]())
         let start = DispatchTime.now().uptimeNanoseconds
         do {
-            try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+            try await Playback.deliver(config: config, control: PlaybackControl(), onFrameTiming: { source, render in
+                stages.withLock { $0.append((source, render)) }
+            }) { frame in
                 let arrival = DispatchTime.now().uptimeNanoseconds
                 let complete = try samples.withLock { times in
                     XCTAssertEqual(frame.width, UInt32(width))
@@ -77,7 +80,12 @@ final class PlaybackBenchmarkTests: XCTestCase {
             abs(Double(second - first) - expectedInterval) / 1e6
         }.sorted()
         let p95 = (95 * jitter.count + 99) / 100 - 1
-        return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f",
-                      width, height, fps, arrivals.count, deliveredFPS, Double(first - start) / 1e6, jitter[p95])
+        let timings = stages.withLock { $0 }
+        guard timings.count == arrivals.count else { throw BenchmarkEnd.incomplete }
+        let stageP95 = (95 * timings.count + 99) / 100 - 1
+        return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f source_p95_ms=%.2f render_p95_ms=%.2f",
+                      width, height, fps, arrivals.count, deliveredFPS, Double(first - start) / 1e6, jitter[p95],
+                      Double(timings.map { $0.source }.sorted()[stageP95]) / 1e6,
+                      Double(timings.map { $0.render }.sorted()[stageP95]) / 1e6)
     }
 }

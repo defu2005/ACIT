@@ -41,6 +41,7 @@ internal class Playback(
     private val onFrame: ((Bitmap, String) -> Unit)?,
     private val onEnd: (String) -> Unit,
     private val sink: PlaybackSink? = null,
+    private val onFrameTiming: ((sourceNs: Long, renderNs: Long) -> Unit)? = null,
 ) {
     private val stopped = AtomicBoolean()
     private val pendingPreview = AtomicBoolean()
@@ -101,6 +102,7 @@ internal class Playback(
                     finish("End of source")
                     return@guarded
                 }
+                val sourceEndedNs = if (onFrameTiming != null) SystemClock.elapsedRealtimeNanos() else 0L
                 val direct = config.quarterTurns == 0 && !config.mirror && currentSource.providesOpaqueSrgb &&
                     frame.width == config.width && frame.height == config.height
                 val output = if (direct) frame else {
@@ -111,6 +113,7 @@ internal class Playback(
                     buffers.bitmap
                 }
                 submittedStride = output.rowBytes
+                onFrameTiming?.invoke(sourceEndedNs - startNs, SystemClock.elapsedRealtimeNanos() - sourceEndedNs)
                 check(NativeBitmap.submit(handle, output, consumer) == 0) {
                     "Frame was rejected by the session."
                 }

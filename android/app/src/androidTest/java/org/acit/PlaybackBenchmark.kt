@@ -116,6 +116,8 @@ internal object PlaybackBenchmark {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val finished = CompletableFuture<Unit>()
         val arrivals = LongArray(SAMPLE_COUNT)
+        val sourceTimes = LongArray(SAMPLE_COUNT)
+        val renderTimes = LongArray(SAMPLE_COUNT)
         var count = 0
         val config = PlaybackConfig(uri, width, height, fps, false, requireSequentialVideo = uri != null)
         val playback = Playback(context, config, worker,
@@ -137,6 +139,11 @@ internal object PlaybackBenchmark {
                     arrivals[count++] = SystemClock.elapsedRealtimeNanos()
                     if (count == SAMPLE_COUNT) finished.complete(Unit)
                 }
+            }, onFrameTiming = { sourceNs, renderNs ->
+                if (count < SAMPLE_COUNT) {
+                    sourceTimes[count] = sourceNs
+                    renderTimes[count] = renderNs
+                }
             })
         val start = SystemClock.elapsedRealtimeNanos()
         try {
@@ -152,8 +159,11 @@ internal object PlaybackBenchmark {
             .sorted()
         val deliveredFps = (SAMPLE_COUNT - 1) * 1_000_000_000.0 / (arrivals.last() - arrivals.first())
         return String.format(Locale.ROOT,
-            "android rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f",
+            "android rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f " +
+                "source_p95_ms=%.2f render_p95_ms=%.2f",
             width, height, fps, SAMPLE_COUNT, deliveredFps, (arrivals.first() - start) / 1_000_000.0,
-            jitterMs[(95 * jitterMs.size + 99) / 100 - 1])
+            jitterMs[(95 * jitterMs.size + 99) / 100 - 1],
+            sourceTimes.sorted()[(95 * SAMPLE_COUNT + 99) / 100 - 1] / 1_000_000.0,
+            renderTimes.sorted()[(95 * SAMPLE_COUNT + 99) / 100 - 1] / 1_000_000.0)
     }
 }

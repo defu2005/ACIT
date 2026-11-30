@@ -29,7 +29,7 @@ The API 35 x86_64 AVD at `a931ba7` measured the following times for 60 pairs per
 
 The same AVD delivered 16.64, 27.83 and 39.11 FPS in the separate 720p/30, 1080p/30 and 1080p/60 playback cases. A second pre-optimization run at `621d407` recorded 19.93, 20.97 and 40.36 FPS at those settings. The variation between runners limits comparisons across individual runs. Both results were below their respective targets. [First run](https://github.com/defu2005/ACIT/actions/runs/46523299629/job/142217563544) · [Second run](https://github.com/defu2005/ACIT/actions/runs/46526663162/job/142229383435)
 
-Unrotated and unmirrored Android synthetic playback now submits the generated RGBA bitmap directly. This removes the extra output bitmap, full-frame clear and Canvas draw for the source used in the playback benchmark. Post-change delivered FPS awaits the hosted run. [Playback implementation](../android/app/src/main/java/org/acit/Playback.kt)
+Unrotated and unmirrored Android synthetic playback now submits the generated RGBA bitmap directly. This removes the extra output bitmap, full-frame clear and Canvas draw for the source used in the playback benchmark. The first hosted results after this change are recorded below. [Playback implementation](../android/app/src/main/java/org/acit/Playback.kt)
 
 The synthetic generator keeps the static upper color bars in the existing bitmap. Each frame redraws the rows behind the changing label and the antialiased band edge. The headless fixture checks that the label changes on consecutive frames and verifies the expected bar color both with and without mirroring. [Generator](../android/app/src/main/java/org/acit/FrameSource.kt) · [Pixel checks](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt)
 
@@ -50,11 +50,25 @@ adb shell am instrument -w -r -e benchmark_avc true \
   org.acit.test/org.acit.FrameDeliveryInstrumentation
 ```
 
-The three `AVC_BENCHMARK` lines identify the platform decoder and report delivered FPS, startup and p95 callback jitter for each advertised profile. Each measured case verifies 60 RGBA callbacks, sequence and media time, and checks the red and blue pixels. The measurement includes strict MediaCodec decoding, libyuv conversion and native delivery. The original benchmark also drew through Canvas. Playback now borrows the opaque software bitmap when the decoder output matches the output size and the transform is identity. CI requires 720p/30 and 1080p/30 to run. The 1080p/60 case reports unsupported if the selected decoder does not advertise it. Runtime evidence for this harness awaits CI.
+The three `AVC_BENCHMARK` lines identify the platform decoder and report delivered FPS, startup and p95 callback jitter for each advertised profile. Each measured case verifies 60 RGBA callbacks, sequence and media time, and checks the red and blue pixels. The measurement includes strict MediaCodec decoding, libyuv conversion and native delivery. The original benchmark also drew through Canvas. Playback now borrows the opaque software bitmap when the decoder output matches the output size and the transform is identity. CI requires 720p/30 and 1080p/30 to run. The 1080p/60 case reports unsupported if the selected decoder does not advertise it.
 
 ### iOS AVC playback
 
 Run `sh tools/generate_avc_benchmark.sh ios/build/benchmark-assets` from the repository root, then generate the Xcode project. Run `ACITTests/PlaybackBenchmarkTests/testAVCDeliveryProfiles` on the selected Simulator or provisioned device. XcodeGen includes these optional files in the XCTest bundle. The test measures 60 consecutive callbacks through AVAssetReader, Core Image and native delivery for each profile and checks resolution, media time, sequence, center color and alpha. It publishes `AVC_BENCHMARK` lines and XCTest attachments. Hosted CI requires three reports and retains FFmpeg version, fixture checksums and the result bundle. The 1080p profiles exercise the headless test configuration.
+
+### First hosted AVC results
+
+Each sample passed the callback and fixture checks. Results are specific to the hosted guests. Startup includes opening the source and preparing the first output.
+
+| Target | Android AVD FPS | Android startup (ms) | iOS Simulator FPS | iOS startup (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 720p/30 | 24.02 | 567.50 | 0.72 | 34558.14 |
+| 1080p/30 | 16.07 | 494.48 | 1.38 | 817.87 |
+| 1080p/60 | 33.12 | 176.52 | 1.39 | 414.72 |
+
+Android at `7b363a8` used `c2.goldfish.h264.decoder` and still drew decoded bitmaps through Canvas. Its separate synthetic benchmark with direct submission reached 28.20, 29.00 and 49.53 FPS at the same targets. iOS at `fd787d1` decoded through AVAssetReader and rendered through Core Image. [Android job](https://github.com/defu2005/ACIT/actions/runs/46528479215/job/142235792947) · [iOS job](https://github.com/defu2005/ACIT/actions/runs/46529012577/job/142237621370)
+
+The benchmark now also reports `source_p95_ms` for per-frame source acquisition and `render_p95_ms` for preparing the output bitmap. Android source timing includes MediaCodec and libyuv. The iOS direct synthetic path generates pixels in the render interval. The intervals exclude stream opening, pacing waits and consumer work. The transfer microbenchmark remains the measurement for Android JNI callback delivery.
 
 ## Continuous playback and restart
 

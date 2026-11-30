@@ -170,15 +170,18 @@ enum Playback {
     }
 
     static func deliver(
-        config: PlaybackConfig, control: PlaybackControl, sink: @escaping FrameSink
+        config: PlaybackConfig, control: PlaybackControl,
+        onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil,
+        sink: @escaping FrameSink
     ) async throws {
-        try await run(config, control, nil, sink)
+        try await run(config, control, nil, sink, onFrameTiming)
     }
 
     private static func run(
         _ config: PlaybackConfig, _ control: PlaybackControl,
         _ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
-        _ sink: FrameSink?
+        _ sink: FrameSink?,
+        _ onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil
     ) async throws {
         guard (1...8192).contains(config.width), (1...8192).contains(config.height),
               (1...240).contains(config.fps) else { throw PlaybackError.session }
@@ -218,6 +221,8 @@ enum Playback {
             }
             if !paused {
                 consumer.beginFrame(at: clock.now)
+                let sourceStart = onFrameTiming == nil ? 0 : DispatchTime.now().uptimeNanoseconds
+                var sourceEnd = sourceStart
                 var output: CIImage? = nil
                 if directBars == nil {
                     var frame = try source.frame(at: Double(position) / Double(config.fps))
@@ -229,6 +234,7 @@ enum Playback {
                         frame = try source.frame(at: 0)
                     }
                     guard let frame else { return }
+                    if onFrameTiming != nil { sourceEnd = DispatchTime.now().uptimeNanoseconds }
                     output = try renderInput(frame, bounds: bounds, config: config)
                 }
                 let result = pixels.withUnsafeMutableBytes { bytes in
@@ -240,6 +246,9 @@ enum Playback {
                                         bounds: bounds, format: .RGBA8, colorSpace: color)
                     } else {
                         return ACIT_INVALID
+                    }
+                    if let onFrameTiming {
+                        onFrameTiming(sourceEnd - sourceStart, DispatchTime.now().uptimeNanoseconds - sourceEnd)
                     }
                     return acit_deliver(session, bytes.baseAddress?.assumingMemoryBound(to: UInt8.self),
                                         bytes.count, stride, { context, frame in
