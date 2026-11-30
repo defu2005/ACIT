@@ -24,7 +24,9 @@ Run the same probes on a provisioned phone or tablet to collect hardware results
 
 ## Continuous playback and restart
 
-CI runs an eight-second 720p/30 headless smoke test on both platforms. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory checkpoints are collected once per minute on longer runs. These are process-level observations.
+CI runs an eight-second 720p/30 headless smoke test on both platforms. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory and OS thermal status are sampled once per minute on longer runs.
+
+The soak report includes OS thermal status and battery readings at the boundaries of continuous playback. Android records charge percentage, charge counter in µAh when exposed, and charging status. iOS records charge percentage and battery state on devices and reports battery data as unavailable on Simulator. Battery samples describe the entire device. For a physical comparison, record whether power was connected and keep the display and workload comparable between runs. [Android battery API](https://developer.android.com/reference/android/os/BatteryManager) · [iOS battery API](https://developer.apple.com/documentation/uikit/uidevice/batterylevel)
 
 On an authorized Android device with the debug app and instrumentation installed:
 

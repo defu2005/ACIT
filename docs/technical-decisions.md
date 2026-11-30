@@ -285,3 +285,11 @@
 - **Lý do.** Cần xác minh consumer tiếp tục nhận khung theo thứ tự khi giao diện xử lý chậm.
 - **Phương án khác.** Chạy hai phiên riêng chỉ kiểm tra từng đầu ra và không tạo tải giữa hai đầu ra của cùng producer.
 - **Bằng chứng.** [Kiểm thử Android](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [kiểm thử iOS](../ios/ACITTests/PlaybackTests.swift) và [hợp đồng đầu ra](CAMERA_INJECTION.md). Kết quả runtime chờ CI.
+
+## 2026-12-01 — Ghi trạng thái pin và nhiệt trong soak
+
+- **Phạm vi.** Báo cáo hiệu năng của instrumentation Android và XCTest iOS.
+- **Quyết định.** Ghi trạng thái nhiệt đầu, cuối và tại checkpoint. Ghi pin và trạng thái sạc quanh khoảng phát liên tục khi SDK cung cấp dữ liệu.
+- **Lý do.** Cần giữ bối cảnh pin và nhiệt của cùng phiên đã đo. Các API công khai cho phép thu số liệu mà không thay đổi cấu hình hệ thống.
+- **Phương án khác.** Đo năng lượng quy cho tiến trình bằng thiết bị ngoài hoặc công cụ profiling chuyên dụng vẫn cần thiết khi cần số liệu ở mức đó.
+- **Bằng chứng.** [Hướng dẫn benchmark](BENCHMARK.md#continuous-playback-and-restart), [Android instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackSoak.kt) và [iOS XCTest](../ios/ACITTests/PlaybackSoakTests.swift). Kết quả runtime chờ CI.

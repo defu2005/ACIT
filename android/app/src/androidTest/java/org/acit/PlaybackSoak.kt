@@ -1,10 +1,12 @@
 package org.acit
 
 import android.content.Context
+import android.os.BatteryManager
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import java.util.Locale
@@ -20,20 +22,33 @@ internal object PlaybackSoak {
 
     fun run(context: Context, seconds: Long): String {
         require(seconds in 1..86_400) { "soak_seconds must be between 1 and 86400" }
+        val battery = context.getSystemService(BatteryManager::class.java)
+        val power = context.getSystemService(PowerManager::class.java)
+        val conditionsBefore = conditions(battery, power)
         val before = sample()
         val continuous = measure(context, durationNs = seconds * 1_000_000_000L)
+        val conditionsAfter = conditions(battery, power)
         val restartTimes = List(3) { measure(context, durationNs = 0L).startupMs }
         val after = sample()
         return String.format(Locale.ROOT,
             "android seconds=%d frames=%d elapsed_ms=%.1f startup_ms=%.1f " +
                 "restart_startup_ms=%s cpu_ms=%d pss_kib_before=%d pss_kib_after=%d peak_sampled_pss_kib=%d " +
-                "model=%s api=%d abi=%s",
+                "model=%s api=%d abi=%s conditions_before=[%s] conditions_after=[%s]",
             seconds, continuous.frameCount, continuous.elapsedNs / 1_000_000.0, continuous.startupMs,
             restartTimes.joinToString(",") { String.format(Locale.ROOT, "%.1f", it) },
             after.cpuMs - before.cpuMs, before.pssKiB, after.pssKiB,
             maxOf(before.pssKiB, after.pssKiB, continuous.peakPssKiB),
             android.os.Build.MODEL.replace(' ', '_'), android.os.Build.VERSION.SDK_INT,
-            android.os.Build.SUPPORTED_ABIS.first())
+            android.os.Build.SUPPORTED_ABIS.first(), conditionsBefore, conditionsAfter)
+    }
+
+    private fun conditions(battery: BatteryManager, power: PowerManager): String {
+        val capacity = battery.getLongProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            .takeIf { it in 0L..100L }
+        val charge = battery.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+            .takeIf { it >= 0L }
+        return "thermal_status=${power.currentThermalStatus} battery_percent=${capacity ?: "unavailable"} " +
+            "battery_charge_uah=${charge ?: "unavailable"} charging=${battery.isCharging}"
     }
 
     private data class Sample(val cpuMs: Long, val pssKiB: Int)
@@ -49,6 +64,7 @@ internal object PlaybackSoak {
     )
 
     private fun measure(context: Context, durationNs: Long): Measurement {
+        val power = context.getSystemService(PowerManager::class.java)
         val executor = Executors.newSingleThreadScheduledExecutor()
         val result = CompletableFuture<Measurement>()
         val start = SystemClock.elapsedRealtimeNanos()
@@ -75,7 +91,8 @@ internal object PlaybackSoak {
                     if (now >= checkpoint) {
                         val state = sample()
                         peakPss = maxOf(peakPss, state.pssKiB)
-                        Log.i("ACITSoak", "frames=$count pss_kib=${state.pssKiB} cpu_ms=${state.cpuMs}")
+                        Log.i("ACITSoak", "frames=$count pss_kib=${state.pssKiB} cpu_ms=${state.cpuMs} " +
+                            "thermal_status=${power.currentThermalStatus}")
                         checkpoint = now + CHECKPOINT_NS
                     }
                     if (count >= 3 && now - first >= durationNs) {

@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import os
+import UIKit
 import XCTest
 @testable import ACIT
 
@@ -28,12 +29,21 @@ final class PlaybackSoakTests: XCTestCase {
         var checkpoint: UInt64 = 0
     }
 
+    @MainActor
     func testContinuousDeliveryAndRestart() async throws {
         let setting = ProcessInfo.processInfo.environment["ACIT_SOAK_SECONDS"] ?? "8"
         let seconds = try XCTUnwrap(UInt64(setting))
         guard (1...86_400).contains(seconds) else { throw ProbeError.prematureEnd }
+        let device = UIDevice.current
+        #if !targetEnvironment(simulator)
+        let monitoring = device.isBatteryMonitoringEnabled
+        device.isBatteryMonitoringEnabled = true
+        defer { device.isBatteryMonitoringEnabled = monitoring }
+        #endif
+        let conditionsBefore = conditions(device)
         let before = try Sample.read()
         let (main, startup) = try await measure(durationNs: seconds * 1_000_000_000)
+        let conditionsAfter = conditions(device)
         var restartTimes: [Double] = []
         for _ in 0..<3 {
             let (_, restart) = try await measure(durationNs: 0)
@@ -45,12 +55,25 @@ final class PlaybackSoakTests: XCTestCase {
         let cpu = after.cpuMilliseconds - before.cpuMilliseconds
         let timing = String(format: "elapsed_ms=%.1f startup_ms=%.1f cpu_ms=%.1f", elapsedMs, startup, cpu)
         let report = "ios seconds=\(seconds) frames=\(main.count) \(timing) restart_startup_ms=\(restarts) " +
-            "peak_rss_bytes_before=\(before.peakResidentBytes) peak_rss_bytes_after=\(after.peakResidentBytes)"
+            "peak_rss_bytes_before=\(before.peakResidentBytes) peak_rss_bytes_after=\(after.peakResidentBytes) " +
+            "conditions_before=[\(conditionsBefore)] conditions_after=[\(conditionsAfter)]"
         print("SOAK: \(report)")
         let log = XCTAttachment(string: report)
         log.name = "Continuous playback and restart"
         log.lifetime = .keepAlways
         add(log)
+    }
+
+    @MainActor
+    private func conditions(_ device: UIDevice) -> String {
+        let thermal = ProcessInfo.processInfo.thermalState.rawValue
+        #if targetEnvironment(simulator)
+        return "thermal_state=\(thermal) battery_percent=unavailable battery_state=unavailable"
+        #else
+        let level = device.batteryLevel
+        let percent = (0...1).contains(level) ? String(format: "%.0f", level * 100) : "unavailable"
+        return "thermal_state=\(thermal) battery_percent=\(percent) battery_state=\(device.batteryState.rawValue)"
+        #endif
     }
 
     private func measure(durationNs: UInt64) async throws -> (Measurement, Double) {
@@ -78,7 +101,8 @@ final class PlaybackSoakTests: XCTestCase {
                     state.last = time
                     if time >= state.checkpoint {
                         let sample = try Sample.read()
-                        print("SOAK checkpoint: frames=\(state.count) peak_rss_bytes=\(sample.peakResidentBytes)")
+                        let thermal = ProcessInfo.processInfo.thermalState.rawValue
+                        print("SOAK checkpoint: frames=\(state.count) peak_rss_bytes=\(sample.peakResidentBytes) thermal_state=\(thermal)")
                         state.checkpoint = time + 60_000_000_000
                     }
                     if state.count >= 3 && time - state.first >= durationNs { throw ProbeError.finished }
