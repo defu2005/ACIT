@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Giới hạn SME khi build libyuv bằng NDK r27
+
+- **Phạm vi.** Sửa lỗi biên dịch libyuv arm64 trên CI Android.
+- **Quyết định.** Đặt `CAN_COMPILE_SME=FALSE` khi Android dùng Clang dưới 19. CMake của libyuv sẽ dùng nhánh tắt SME có sẵn.
+- **Lý do.** NDK r27 vượt qua probe C của libyuv nhưng báo lỗi attribute và thanh ghi SME khi biên dịch file C++. NEON vẫn được biên dịch cho arm64.
+- **Phương án khác.** Nâng NDK sẽ thay đổi toolchain của toàn bộ ứng dụng. Tắt toàn bộ ARM SIMD sẽ bỏ cả phần NEON.
+- **Bằng chứng.** [Lỗi arm64 CI](https://github.com/defu2005/ACIT/actions/runs/46420633659/job/141854576697), [CMake tích hợp](../cmake/Libyuv.cmake).
+
 ## 2026-11-30 — Xác minh camera lab theo ID
 
 - **Phạm vi.** Kiểm tra độc lập camera AOSP/Cuttlefish sau khi môi trường lab đã đăng ký camera.
