@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Giải mã video Android theo thứ tự
+
+- **Phạm vi.** Luồng đọc video của playback Android từ URI người dùng chọn.
+- **Quyết định.** Ưu tiên MediaExtractor và MediaCodec để lấy frame theo PTS. Dùng libyuv được ghim SHA để đổi YUV sang RGBA. Giữ MediaMetadataRetriever cho các đầu vào cần tương thích.
+- **Lý do.** Đọc tuần tự giảm seek trong đường phổ biến. Hai bitmap được dùng lại cho frame hiện tại và frame kế tiếp.
+- **Phương án khác.** Giữ cách seek từng khung làm mặc định sẽ tiếp tục mất lợi thế của decoder tuần tự. Tự viết chuyển đổi YUV sẽ phải duy trì thêm tối ưu kiến trúc và ma trận màu.
+- **Bằng chứng.** [ADR](ADR/0003-android-sequential-video.md), [mã giải mã](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt), [bản ghim upstream](../cmake/Libyuv.cmake).
+
 ## 2026-11-30 — Fixture ảnh và camera vắng mặt trên AVD
 
 - **Phạm vi.** Kiểm tra Camera2 khi AVD cung cấp ảnh và khi một hướng camera bị tắt.

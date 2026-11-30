@@ -19,3 +19,18 @@ Android and iOS report measured delivery FPS from the first and latest callback 
 The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmarkTests` each measure 60 consecutive synthetic RGBA callbacks at 720p/30, 1080p/30 and 1080p/60. Each run checks dimensions, sequence and media timestamps, then reports delivered FPS, elapsed time to first callback and p95 absolute deviation from the nominal callback interval. The measurements use headless playback, including source draw, conversion and the native callback. CI keeps the logs and the XCTest result bundle.
 
 Run the same probes on a provisioned phone or tablet to collect hardware results. The AVD and iOS Simulator measure their own runtime environments. GPU load, battery, thermal behavior, long soak and physical-device performance still need separate collection.
+
+### Hosted baseline
+
+GitHub Actions measured the synthetic pipeline at commit `a1e55c3`. Each row is one 60-callback sample.
+
+| Runtime | Profile | Delivered FPS | Startup (ms) | p95 interval deviation (ms) |
+| --- | --- | ---: | ---: | ---: |
+| Android API 35 x86_64 AVD | 720p/30 | 16.43 | 12.59 | 129.74 |
+| Android API 35 x86_64 AVD | 1080p/30 | 20.94 | 294.34 | 81.97 |
+| Android API 35 x86_64 AVD | 1080p/60 | 43.82 | 25.61 | 66.43 |
+| iOS 18.5 Simulator | 720p/30 | 2.02 | 878.94 | 929.11 |
+| iOS 18.5 Simulator | 1080p/30 | 1.32 | 680.21 | 1279.26 |
+| iOS 18.5 Simulator | 1080p/60 | 1.29 | 658.86 | 1188.40 |
+
+These runs did not achieve their target rates. The single short sample on each hosted profile is sensitive to runner load. [Android log](https://github.com/defu2005/ACIT/actions/runs/46418540841/job/141847391281) · [iOS log](https://github.com/defu2005/ACIT/actions/runs/46418540841/job/141847391653)

@@ -9,20 +9,67 @@ import android.graphics.Paint
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 
 internal interface FrameSource : AutoCloseable {
     fun frame(positionUs: Long): Bitmap?
     override fun close() {}
 
     companion object {
-        fun open(context: Context, uri: Uri?, width: Int, height: Int): FrameSource {
+        fun open(context: Context, uri: Uri?, width: Int, height: Int,
+            requireSequentialVideo: Boolean = false): FrameSource {
             if (uri == null) return ColorBars(width, height)
             return when (context.contentResolver.getType(uri)?.substringBefore('/')) {
                 "image" -> StillImage(context, uri, width, height)
-                "video" -> VideoFrames(context, uri, width, height)
+                "video" -> if (requireSequentialVideo) SequentialVideoFrames.open(context, uri)
+                    else CompatibleVideo(context, uri, width, height)
                 else -> error("Choose a local image or video with a recognized type.")
             }
         }
+    }
+}
+
+private class CompatibleVideo(
+    private val context: Context,
+    private val uri: Uri,
+    private val width: Int,
+    private val height: Int,
+) : FrameSource {
+    private var sequential = true
+    private var active: FrameSource? = try {
+        SequentialVideoFrames.open(context, uri)
+    } catch (failure: Exception) {
+        compatibilitySource(failure)
+    }
+
+    private fun compatibilitySource(failure: Exception): FrameSource {
+        sequential = false
+        Log.w("ACIT", "Video decoder is using compatibility playback", failure)
+        return try {
+            VideoFrames(context, uri, width, height)
+        } catch (fallbackFailure: Exception) {
+            fallbackFailure.addSuppressed(failure)
+            throw fallbackFailure
+        }
+    }
+
+    override fun frame(positionUs: Long): Bitmap? {
+        val source = checkNotNull(active)
+        if (!sequential) return source.frame(positionUs)
+        try {
+            return source.frame(positionUs)
+        } catch (failure: Exception) {
+            active = null
+            runCatching { source.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            val replacement = compatibilitySource(failure)
+            active = replacement
+            return replacement.frame(positionUs)
+        }
+    }
+
+    override fun close() {
+        active?.close()
+        active = null
     }
 }
 

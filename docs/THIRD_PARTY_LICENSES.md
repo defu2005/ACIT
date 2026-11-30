@@ -7,3 +7,5 @@ Android SDK/NDK and Apple SDK components are governed by the corresponding SDK t
 The external Debian FFmpeg test binary `7:7.1.5-0+deb13u1` is GPL-2.0-or-later according to its packaged copyright record because GPL options are enabled. ACIT does not redistribute FFmpeg. On Debian the full packaged notices are in `/usr/share/doc/ffmpeg/copyright`.
 
 The standalone camera test APK uses Apache-2.0 AndroidX CameraX 1.5.3 and Activity 1.10.1. CI records the test app's resolved dependencies. Release review must reconcile the packaged transitive notices. [CameraX source](https://android.googlesource.com/platform/frameworks/support/+/2afad3835627a7fdd11578788696f14b7aff6017/camera/)
+
+The Android playback APK statically links libyuv for decoded video pixel conversion. The original BSD-3-Clause [LICENSE](../android/app/src/main/assets/licenses/libyuv/LICENSE), [PATENTS](../android/app/src/main/assets/licenses/libyuv/PATENTS) and [AUTHORS](../android/app/src/main/assets/licenses/libyuv/AUTHORS) ship as assets. The [CMake pin](../cmake/Libyuv.cmake) verifies the archive SHA-256.

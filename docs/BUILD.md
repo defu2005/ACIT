@@ -14,6 +14,8 @@ CMake reports when optional media-test tools are missing. A complete host verifi
 
 ## Android
 
+The native playback bridge fetches the SHA-256-pinned libyuv archive during the first configure. CMake can also use a locally unpacked copy of the exact revision via `FETCHCONTENT_SOURCE_DIR_ACIT_LIBYUV`.
+
 Install JDK 17 or later, Android SDK command-line tools, and the pinned packages:
 
 ```sh

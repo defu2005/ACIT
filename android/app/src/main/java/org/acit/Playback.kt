@@ -24,6 +24,7 @@ internal data class PlaybackConfig(
     val quarterTurns: Int = 0,
     val mirror: Boolean = false,
     val fill: Boolean = false,
+    val requireSequentialVideo: Boolean = false,
 )
 
 internal fun interface PlaybackSink {
@@ -56,7 +57,7 @@ internal class Playback(
     fun start() = worker.execute {
         guarded {
             require(onFrame != null || sink != null) { "Select an output for playback." }
-            source = FrameSource.open(context, config.uri, config.width, config.height)
+            source = FrameSource.open(context, config.uri, config.width, config.height, config.requireSequentialVideo)
             handle = NativeSession.create()
             check(NativeSession.start(handle, config.width, config.height, config.fps) == 0) {
                 "Cannot start the frame session."
