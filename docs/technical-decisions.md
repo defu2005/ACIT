@@ -548,7 +548,7 @@
 - **Quyết định.** Ghi đè RAM lên 4096 MB ở bước khởi động riêng của guest 16 KB và lưu `/proc/meminfo` trước bài kiểm tra. Giữ các điều kiện nghiệm thu kích thước trang và IPC.
 - **Lý do.** Guest 2560 MB hết bộ nhớ và dừng tiến trình đã bind của bài kiểm tra, đồng thời dừng nhiều tiến trình hệ thống khác.
 - **Phương án khác.** Chạy lại cùng cấu hình chỉ xử lý triệu chứng và không giải quyết giới hạn RAM đã quan sát.
-- **Bằng chứng.** [Artifact thất bại](https://github.com/defu2005/ACIT/actions/runs/46531926964/artifacts/15431754579), [cấu hình CI](../.github/workflows/verification.yml), [tùy chọn RAM](https://developer.android.com/studio/run/emulator-commandline).
+- **Bằng chứng.** [Artifact thất bại](https://github.com/defu2005/ACIT/actions/runs/46531926964/artifacts/15431754579), [kết quả IPC và trang 16384 byte khi cấp 4096 MB](https://github.com/defu2005/ACIT/actions/runs/46534204213/artifacts/15433767528), [tùy chọn RAM](https://developer.android.com/studio/run/emulator-commandline).
 
 ## 2026-12-01 — Đo thời gian gián đoạn và tách tài nguyên của phiên soak
 
@@ -597,3 +597,11 @@
 - **Lý do.** Log dạng vòng của thiết bị có thể ghi đè checkpoint trong lượt chạy dài. Nếu ngắt kết nối, host vẫn giữ dữ liệu đã nhận.
 - **Phương án khác.** Chỉ lấy logcat cuối lượt chạy không giữ chắc được checkpoint cũ.
 - **Bằng chứng.** [Runner](../tools/run_android_soak.py), [hướng dẫn](BENCHMARK.md#continuous-playback-and-restart). Cần thiết bị để xác minh lượt chạy thực.
+
+## 2026-12-01 — Xác minh pixel sau xoay 90° tại consumer Android
+
+- **Phạm vi.** Phép xoay đầu ra của đường phát với mẫu thanh màu tổng hợp.
+- **Quyết định.** Đọc màu ở đầu và cuối trục dọc sau xoay 90° theo chiều kim đồng hồ. Giữ kiểm tra timestamp, sequence và kích thước tại cùng consumer.
+- **Lý do.** Thanh trắng và xanh dương ở hai mép nguồn phải xuất hiện ở trên và dưới ảnh đầu ra, cho phép kiểm tra cả chiều xoay lẫn vị trí sau scaling.
+- **Phương án khác.** Fixture màu đồng nhất không phát hiện được ảnh quay sai chiều.
+- **Bằng chứng.** [Instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [test plan](TEST_PLAN.md). Runtime chờ CI.

@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android job 142255717583](https://github.com/defu2005/ACIT/actions/runs/46534204213/job/142255717583) at `9c0b32d` passed the API 29 and API 35 AVD runs, including the 16 KB image provisioned with 4096 MB RAM. The artifact records a 16384-byte page size and `MemTotal: 4014388 kB` on that guest. Its separate process verified three shared-memory H.264 frames. On the standard API 35 image, the 65-second soak delivered 1951 callbacks, with a 61.5 ms longest gap, 853 ms of process CPU time and one checkpoint. Restart startup was 1.9, 2.0 and 2.0 ms. All four jobs passed. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46534204213/artifacts/15433767528)
+
 [iOS job 142255717470](https://github.com/defu2005/ACIT/actions/runs/46534204213/job/142255717470) at `9c0b32d` passed Simulator XCTest and the unsigned arm64 build. Its 65-second soak delivered 1948 callbacks and reported a 121.7 ms longest gap, one checkpoint and 1395.4 ms of process CPU time for the continuous trial. Restart startup was 7.6, 4.9 and 6.5 ms. [Soak procedure](BENCHMARK.md#continuous-playback-and-restart)
 
 [iOS job 142253795669](https://github.com/defu2005/ACIT/actions/runs/46533648964/job/142253795669) at `2efb2c2` passed Simulator XCTest, including the pause/resume consumer check and the default-versus-software Core Image comparison at 1080p/30. Both renderer configurations verified output metadata and pixels. Both measured below 2 FPS. [Timing and scope](BENCHMARK.md#ios-avc-playback)

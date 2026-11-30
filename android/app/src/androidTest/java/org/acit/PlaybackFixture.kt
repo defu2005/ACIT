@@ -34,6 +34,8 @@ internal object PlaybackFixture {
             try {
                 val bars = capture(context, null, 2, 2)
                 val mirroredBars = capture(context, null, 2, 2, mirror = true)
+                val rotatedTop = capture(context, null, 160, 10, quarterTurns = 1)
+                val rotatedBottom = capture(context, null, 160, 170, quarterTurns = 1)
                 val imagePixel = capture(context, image, 160, 90)
                 val fitEdge = capture(context, image, 8, 90)
                 val fillEdge = capture(context, image, 8, 90, fill = true)
@@ -42,6 +44,9 @@ internal object PlaybackFixture {
                     outputWidth = 64, outputHeight = 48)
                 check(bars == Color.WHITE) { "Synthetic bars delivered 0x${bars.toUInt().toString(16)}" }
                 check(mirroredBars == Color.BLUE) { "Mirrored synthetic bars did not begin with blue" }
+                check(rotatedTop == Color.WHITE && rotatedBottom == Color.BLUE) {
+                    "Clockwise rotation did not move the first and last bars to the top and bottom."
+                }
                 check(imagePixel == Color.GREEN) { "Still image was not green at center" }
                 check(fitEdge == Color.BLACK && fillEdge == Color.GREEN) {
                     "Still image aspect fit or fill produced incorrect edge pixels."
@@ -56,7 +61,7 @@ internal object PlaybackFixture {
                 verifyInvalidMediaRecovery(context, image, video)
                 val previewDrops = verifyPreviewBackpressure(context)
                 val consumerPid = ProcessPlaybackFixture.verify(context, video)
-                return "synthetic and mirrored bars, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
+                return "synthetic, mirrored and rotated bars, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
                     "Compatibility playback delivered the rotated H.264 fixture. Damaged PNG and MP4 reported errors and recovered. " +
                     "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
@@ -230,16 +235,17 @@ internal object PlaybackFixture {
 
     private fun capture(
         context: Context, uri: Uri?, x: Int, y: Int, requireSequential: Boolean = false, fill: Boolean = false,
-        mirror: Boolean = false, outputWidth: Int = 320, outputHeight: Int = 180,
+        mirror: Boolean = false, outputWidth: Int = 320, outputHeight: Int = 180, quarterTurns: Int = 0,
     ): Int {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val received = CompletableFuture<Int>()
         val bitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
         val labelRows = bitmap.height / 5
-        val label = if (uri == null) IntArray(bitmap.width * labelRows) else null
+        val label = if (uri == null && quarterTurns == 0) IntArray(bitmap.width * labelRows) else null
         var previousLabel: Int? = null
         var next = 0L
-        val config = PlaybackConfig(uri, outputWidth, outputHeight, 15, false, mirror = mirror, fill = fill,
+        val config = PlaybackConfig(uri, outputWidth, outputHeight, 15, false,
+            quarterTurns = quarterTurns, mirror = mirror, fill = fill,
             requireSequentialVideo = requireSequential)
         val playback = Playback(context, config, worker,
             Handler(Looper.getMainLooper()), null, { message ->
