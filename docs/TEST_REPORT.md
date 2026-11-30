@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Android job 141848498945](https://github.com/defu2005/ACIT/actions/runs/46418860904/job/141848498945) at `3081190` passed the second AVD boot with a rear PNG fixture and front camera disabled. The independent Camera2 probe reported rear center YUV `81,90,237` and decoded JPEG center RGB `234,16,14`. Camera discovery reported no front-facing camera and listed only camera ID `10`.
+
 [Android job 141844211387](https://github.com/defu2005/ACIT/actions/runs/46417613970/job/141844211387) at `fa565a4` passed Camera2 YUV plus JPEG and CameraX recording on both facings. The rear fixture decoded to center RGB `233,15,13` in both the 320×240 Camera2 JPEG and the 1,034 ms CameraX MP4. The front CameraX file also decoded successfully and recorded a duration of 953 ms.
 
 [Run 46395161617](https://github.com/defu2005/ACIT/actions/runs/46395161617) at `08c31c5` passed all four jobs. The NDK back and front probes each delivered three YUV frames and reported native sequence 2 with advancing camera timestamps. The back red fixture reached the native callback with center YUV `80,90,237`. iOS Simulator passed four media tests, compiled the AVCaptureSession probe and skipped two physical-camera tests as intended.

@@ -37,12 +37,45 @@ internal object PlaybackFixture {
                 check(imagePixel == Color.GREEN) { "Still image was not green at center" }
                 check(Color.red(videoPixel) > 190 && Color.green(videoPixel) < 55 &&
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
-                return "synthetic, PNG and sequential H.264 pixels reached the headless consumer with frame metadata"
+                verifySequentialTimeline(context, assets)
+                return "synthetic, PNG and sequential H.264 pixels reached the headless consumer with frame metadata. " +
+                    "The red/blue fixture advanced by PTS, reached EOF and rewound to red."
             } finally {
                 context.contentResolver.delete(video, null, null)
             }
         } finally {
             context.contentResolver.delete(image, null, null)
+        }
+    }
+
+    private fun verifySequentialTimeline(context: Context, assets: Context) {
+        val uri = insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            "acit-timeline.mp4", "video/mp4") { output ->
+            assets.assets.open("red-blue.mp4").use { it.copyTo(output) }
+        }
+        try {
+            FrameSource.open(context, uri, 64, 48, requireSequentialVideo = true).use { source ->
+                fun center(timestampUs: Long): Int {
+                    val bitmap = checkNotNull(source.frame(timestampUs))
+                    check(bitmap.width == 64 && bitmap.height == 48)
+                    return bitmap.getPixel(32, 24)
+                }
+                fun checkRed(pixel: Int) {
+                    check(Color.red(pixel) > 190 && Color.green(pixel) < 55 && Color.blue(pixel) < 55) {
+                        "Expected red at the start of the sequential fixture."
+                    }
+                }
+                checkRed(center(0))
+                checkRed(center(200_000))
+                val blue = center(500_000)
+                check(Color.blue(blue) > 190 && Color.green(blue) < 55 && Color.red(blue) < 55) {
+                    "Expected blue after advancing the sequential fixture."
+                }
+                check(source.frame(1_000_000) == null) { "The video source should reach EOF." }
+                checkRed(center(0))
+            }
+        } finally {
+            context.contentResolver.delete(uri, null, null)
         }
     }
 

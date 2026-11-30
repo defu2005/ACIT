@@ -19,3 +19,13 @@ ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=1 -c:v libx264 -preset very
 ```
 
 The bundled synthetic MP4 SHA-256 is `19cbe7f5b9dc191412ff5393ea1dd677d990f92616212a30478fa866bc6f098f`.
+
+The 0.8-second `red-blue.mp4` timeline fixture is also generated with FFmpeg. It contains six red and six blue AVC frames and is used for sequential MediaCodec PTS and rewind checks. The committed fixture SHA-256 is `04f8774bbd935c17265678720cedfccd7c702e6908eff72ec7c8eede3c4a4caa`.
+
+```sh
+ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=0.4 \
+  -f lavfi -i color=blue:s=64x48:r=15:d=0.4 \
+  -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[out]' -map '[out]' \
+  -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 15 -threads 1 -movflags +faststart \
+  android/app/src/androidTest/assets/red-blue.mp4
+```

@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Fixture kiểm tra PTS Android
+
+- **Phạm vi.** Kiểm tra frame được chọn theo thời gian nguồn và tua về đầu sau EOF.
+- **Quyết định.** Tạo clip AVC 12 khung bằng FFmpeg, chuyển từ đỏ sang xanh tại 400 ms. Instrumentation ép dùng MediaCodec, kiểm tra pixel ở các mốc khác nhau và xác minh màu đỏ sau rewind.
+- **Lý do.** Clip một màu kiểm tra được chuyển đổi và giao frame. Clip đổi màu phát hiện decoder đang trả lại cùng một khung khi PTS tăng.
+- **Bằng chứng.** [Fixture và cách tái tạo](CODE_PROVENANCE.md), [instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt).
+
 ## 2026-11-30 — Render trực tiếp nguồn tổng hợp iOS
 
 - **Phạm vi.** Cải thiện benchmark iOS cho nguồn color bars ở 720p và 1080p.
