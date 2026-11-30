@@ -130,7 +130,7 @@ jobs:
               done
             fi
           done
-      - name: Run instrumentation on an accelerated API 35 AVD
+      - name: Run instrumentation on accelerated API 35 and API 29 AVDs
         run: |
           if [[ ! -c /dev/kvm ]]; then
             echo '::notice::KVM is unavailable. Android instrumentation was skipped.'
@@ -171,7 +171,7 @@ jobs:
           boot() {
             scenario="$1"
             local logfile="evidence/emulator-$scenario.log"
-            "$emulator" -avd acit-ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
+            "$emulator" -avd "${4:-acit-ci}" -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
               -gpu swiftshader_indirect -camera-back "$2" -camera-front "$3" > "$logfile" 2>&1 &
             emulator_pid=$!
             local deadline=$((SECONDS + 360))
@@ -197,13 +197,21 @@ jobs:
             adb install -r -t android/camera-test/build/outputs/apk/androidTest/debug/camera-test-debug-androidTest.apk
             adb shell pm grant org.acit.cameratest android.permission.CAMERA
           }
+          install_playback_test() {
+            adb install -t android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          }
+          verify_playback() {
+            local log="$1"
+            shift
+            timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true "$@" \
+              org.acit.test/org.acit.FrameDeliveryInstrumentation | tee "$log"
+            grep -q 'INSTRUMENTATION_CODE: -1' "$log"
+            test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' "$log")" -eq 3
+          }
           boot video "$back_camera" emulated
-          adb install -t android/app/build/outputs/apk/debug/app-debug.apk
-          adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true -e benchmark true -e soak_seconds 8 \
-            org.acit.test/org.acit.FrameDeliveryInstrumentation | tee evidence/instrumentation.txt
-          grep -q 'INSTRUMENTATION_CODE: -1' evidence/instrumentation.txt
-          test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' evidence/instrumentation.txt)" -eq 3
+          install_playback_test
+          verify_playback evidence/instrumentation.txt -e benchmark true -e soak_seconds 8
           test "$(grep -c '^BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
           grep -q '^SOAK: android seconds=8 ' evidence/instrumentation.txt
           install_camera_test
@@ -243,6 +251,14 @@ jobs:
             fi
           fi
           verify_camera unavailable front false evidence/camera-unavailable-front.txt || failed=1
+          cleanup
+          sdkmanager 'system-images;android-29;google_apis;x86_64'
+          avdmanager create avd --force --name acit-api29 --path "$ANDROID_AVD_HOME/acit-api29.avd" \
+            --package 'system-images;android-29;google_apis;x86_64' <<< no
+          boot minimum-api none none acit-api29
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 29
+          install_playback_test
+          verify_playback evidence/instrumentation-api29.txt
           exit "$failed"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()

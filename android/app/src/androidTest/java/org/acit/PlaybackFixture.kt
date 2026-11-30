@@ -44,8 +44,10 @@ internal object PlaybackFixture {
                 check(Color.red(videoPixel) > 190 && Color.green(videoPixel) < 55 &&
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
                 verifySequentialTimeline(context, assets)
+                verifyRotatedVideo(context, assets)
                 return "synthetic, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
-                    "The red/blue fixture advanced by PTS, reached EOF and rewound to red."
+                    "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
+                    "Compatibility playback delivered the rotated H.264 fixture."
             } finally {
                 context.contentResolver.delete(video, null, null)
             }
@@ -86,6 +88,27 @@ internal object PlaybackFixture {
                 }
                 check(source.frame(1_000_000) == null) { "The video source should reach EOF." }
                 checkRed(center(0))
+            }
+        } finally {
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    private fun verifyRotatedVideo(context: Context, assets: Context) {
+        val uri = insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            "acit-rotated.mp4", "video/mp4") { output ->
+            assets.assets.open("red-rotated.mp4").use { it.copyTo(output) }
+        }
+        try {
+            val failure = runCatching {
+                FrameSource.open(context, uri, 320, 180, requireSequentialVideo = true).use { }
+            }.exceptionOrNull()
+            check(failure is IllegalStateException && failure.message == "Rotated video requires compatibility playback.") {
+                "The rotated fixture did not select compatibility playback: $failure"
+            }
+            val pixel = capture(context, uri, 160, 90)
+            check(Color.red(pixel) > 190 && Color.green(pixel) < 55 && Color.blue(pixel) < 55) {
+                "The rotated fixture did not deliver red at the headless consumer."
             }
         } finally {
             context.contentResolver.delete(uri, null, null)

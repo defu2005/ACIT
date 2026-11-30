@@ -20,6 +20,13 @@ ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=1 -c:v libx264 -preset very
 
 The bundled synthetic MP4 SHA-256 is `19cbe7f5b9dc191412ff5393ea1dd677d990f92616212a30478fa866bc6f098f`.
 
+The `red-rotated.mp4` fixture keeps the AVC frames and adds a 90-degree display matrix. Its SHA-256 is `36c7f51926bea3a5bcd0ee2d4c0212c3d12fa2234c38d078dcc2aaf7688dff2d`.
+
+```sh
+ffmpeg -v error -display_rotation 90 -i android/app/src/androidTest/assets/red.mp4 \
+  -map 0:v:0 -c copy -movflags +faststart -y android/app/src/androidTest/assets/red-rotated.mp4
+```
+
 The 0.8-second `red-blue.mp4` timeline fixture is also generated with FFmpeg. It contains six red and six blue AVC frames and is used for sequential MediaCodec PTS and rewind checks. The committed fixture SHA-256 is `04f8774bbd935c17265678720cedfccd7c702e6908eff72ec7c8eede3c4a4caa`.
 
 ```sh

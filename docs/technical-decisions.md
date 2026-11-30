@@ -253,3 +253,11 @@
 - **Lý do.** Core cần mô tả và kiểm tra vùng dữ liệu mà SDK cung cấp, kể cả U/V cùng allocation. Có thể chuyển tiếp dữ liệu trực tiếp tới consumer đồng bộ.
 - **Phương án khác.** Chuẩn hóa mọi khung qua libyuv có thể hữu ích khi cần đổi format. Mốc này xác minh hợp đồng chuyển tiếp và chưa cần thực hiện chuyển đổi.
 - **Bằng chứng.** [ADR](ADR/0002-borrowed-frame-planes.md), [API](API_REFERENCE.md), [bài kiểm tra](../tests/session_test.cpp) và [kết quả](TEST_REPORT.md#native-host).
+
+## 2026-12-01 — Kiểm thử Android ở API tối thiểu
+
+- **Phạm vi.** JNI, consumer headless, activity và đường phát H.264 có metadata xoay trên Android API 29 và 35.
+- **Quyết định.** Chạy cùng APK và bộ kiểm thử phát trên hai AVD có KVM. Dùng file AVC xoay 90 độ để luồng phát chọn `MediaMetadataRetriever`, qua đó gọi phương thức công khai tương ứng với mỗi phiên bản Android.
+- **Lý do.** API 29 dùng overload lấy bitmap khác API 30 trở lên. CI trên API 35 trước đây chưa thực thi được nhánh đó.
+- **Phương án khác.** Kiểm tra tĩnh hoặc mô phỏng giá trị phiên bản không chạy được decoder của API 29.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [kiểm thử tại consumer](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [fixture](CODE_PROVENANCE.md). Log API 29 nằm trong artifact Android dưới tên `instrumentation-api29.txt`.

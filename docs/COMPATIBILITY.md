@@ -3,8 +3,9 @@
 | Platform / image | ABI | Backend | Permission / signing | Format and controls | Build | Runtime evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | Linux x86_64, GCC 14.2 | x86_64 | Native callback, FFmpeg fixture | User-space process | RGBA8888, fixed timestamps and dimensions | Pass | VERIFIED, H01–H03 |
-| Android API 29+ target, SDK 35 | arm64-v8a, x86_64 | Owned preview and synthetic app emulation | Debug signature for debug packages. File access via document picker. | RGBA8888, 320×180/640×360/1280×720, targets 15/24/30 FPS | Pass | BLOCKED on the software AVD. Physical devices untested. |
-| Android 35 AVD, default x86_64 image rev. 2 | x86_64 | Official camera file option, Camera2 independent capture | Explicit debug CAMERA grant | YUV capture from designated front/back camera | Android debug build passed | BLOCKED by guest boot watchdog. No camera sample captured. |
+| Android API 29 AVD | x86_64 | Owned playback, JNI and activity | Debug signature and MediaStore fixtures | RGBA8888, synthetic pattern, PNG and AVC | APK shared with API 35 | Minimum-version CI configured. Runtime result pending. |
+| Android API 35 AVD | x86_64 | Owned playback, JNI and activity | Debug signature and MediaStore fixtures | RGBA8888, synthetic pattern, PNG and AVC | Debug APK passed | VERIFIED in hosted KVM CI for the commits in the test report. |
+| Android API 35 AVD | x86_64 | Camera1, Camera2, CameraX and NDK in separate test APK | Explicit debug CAMERA grant | Front/rear capture and video/image emulator inputs | Debug APK passed | VERIFIED in hosted KVM CI for the commits in the test report. |
 | Android custom AOSP or Cuttlefish | arm64 or x86_64 planned | Official provider integration, separate lab camera | System privileges and lab image | Upstream documents YUV/JPEG. ACIT formats unverified. | None | BLOCKED |
 | iOS/iPadOS 17+ | arm64 target, simulator varies | Owned preview and synthetic app emulation | Xcode and signing for physical device, system picker for files | RGBA8888, same UI presets as Android | iOS 18.5 Simulator built at `829fdad` | Simulator XCTest passed at that commit. Physical devices untested. |
 | iOS/iPadOS stock and simulator | Varies | Public camera HAL provider | No public provider API | No target | N/A | UNSUPPORTED |
