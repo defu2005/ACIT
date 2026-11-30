@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Android media, image decoding and Canvas | REUSED | Platform APIs already provide frame extraction, orientation-aware image input and scaling. |
 | Apple AVFoundation, ImageIO and Core Image | REUSED | Platform frameworks provide sample reading, format conversion and compositing. |
+| MetalPetal 1.25.2 | REFERENCE ONLY | The reviewed Metal/CVPixelBuffer path leaves CPU-readable RGBA, synchronization and output color handling to the integration. Test those costs before adopting a dependency. [Source review](OPEN_SOURCE_RESEARCH.md) |
 | FFmpeg CLI | REUSED | Existing test-pattern filter, fixture encoding and pixel format conversion. |
 | Gradle wrapper | REUSED | Reproducible verified Gradle distribution. |
 | SDK media APIs | ADAPTED | Platform-owned source adapters implement the app-local frame contract. |

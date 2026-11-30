@@ -629,3 +629,11 @@
 - **Lý do.** Hai tiến trình trong cùng APK dùng chung UID. Lượt kiểm thử cài riêng xác minh thêm ranh giới package và UID.
 - **Phương án khác.** Mở endpoint không có quyền sẽ làm mất kiểm soát nguồn gửi. Tạo service thứ hai trùng mã sẽ làm lệch contract kiểm tra.
 - **Bằng chứng.** [Service dùng chung](../android/test-support/src/debug/java/org/acit/FrameConsumerService.kt), [manifest camera-test](../android/camera-test/src/debug/AndroidManifest.xml), [workflow](../.github/workflows/verification.yml). Runtime chờ CI.
+
+## 2026-12-01 — Đánh giá MetalPetal cho đầu ra AVC iOS
+
+- **Phạm vi.** Khâu dựng ảnh trước callback RGBA đồng bộ trên iOS.
+- **Quyết định.** Giữ Core Image trong ứng dụng. Giữ MetalPetal 1.25.2 làm nguồn tham khảo về đích render CVPixelBuffer và cách chuyển không gian màu.
+- **Lý do.** Đích GPU có thể giảm sao chép, nhưng chưa có số đo cho toàn đường đến dữ liệu RGBA mà CPU đọc được, gồm cả chờ render và chuyển màu.
+- **Phương án khác.** Dùng MTIContext để dựng vào pixel buffer tái sử dụng rồi đo tại cùng consumer. Cần đo trên macOS và thiết bị trước khi chọn thư viện.
+- **Bằng chứng.** [Đối chiếu mã nguồn và license](OPEN_SOURCE_RESEARCH.md), [bảng reuse](REUSE_MATRIX.md).
