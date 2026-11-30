@@ -1,7 +1,6 @@
 package org.acit.cameratest
 
 import android.annotation.SuppressLint
-import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
 import android.hardware.Camera
 import android.os.Handler
@@ -15,7 +14,7 @@ import java.util.concurrent.TimeUnit
 @Suppress("DEPRECATION")
 @SuppressLint("MissingPermission") // The owned test app is granted CAMERA before instrumentation.
 internal object LegacyCameraFixture {
-    fun verify(surface: SurfaceHolder, front: Boolean, rotation: Int): String {
+    fun verify(surface: SurfaceHolder, front: Boolean, rotation: Int, expectRed: Boolean): String {
         val facing = if (front) Camera.CameraInfo.CAMERA_FACING_FRONT else Camera.CameraInfo.CAMERA_FACING_BACK
         val info = Camera.CameraInfo()
         val id = (0 until Camera.getNumberOfCameras()).firstOrNull {
@@ -58,9 +57,10 @@ internal object LegacyCameraFixture {
                 val ySize = Math.multiplyExact(size.width, size.height)
                 val byteCount = Math.addExact(ySize, ySize / 2)
                 val centerY = size.width * (size.height / 2) + size.width / 2
+                val centerVu = ySize + size.width * (size.height / 4) + (size.width / 4) * 2
                 var callbacks = 0
                 var lastArrival = 0L
-                var jpegSize = ""
+                var still = ""
                 val callback = object : Camera.PreviewCallback {
                     override fun onPreviewFrame(pixels: ByteArray?, owner: Camera) {
                         if (!capture.isDone) {
@@ -70,16 +70,15 @@ internal object LegacyCameraFixture {
                                 check(now > lastArrival) { "Camera1 callback arrival time did not advance" }
                                 lastArrival = now
                                 val y = pixels[centerY].toInt() and 0xff
-                                callbacks++
+                                val v = pixels[centerVu].toInt() and 0xff
+                                val u = pixels[centerVu + 1].toInt() and 0xff
                                 owner.addCallbackBuffer(pixels)
+                                if (expectRed && !isRedFixtureYuv(y, u, v)) return
+                                callbacks++
                                 if (callbacks == 3) {
                                     owner.takePicture(null, null) { jpeg, source ->
                                         try {
-                                            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, options)
-                                            check(options.outMimeType == "image/jpeg" &&
-                                                options.outWidth > 0 && options.outHeight > 0) { "Invalid Camera1 JPEG" }
-                                            jpegSize = "${options.outWidth}x${options.outHeight}"
+                                            still = inspectCameraJpeg(jpeg, expectRed)
                                             source.setPreviewCallbackWithBuffer(null)
                                             source.setPreviewCallbackWithBuffer(this)
                                             repeat(3) { source.addCallbackBuffer(ByteArray(byteCount)) }
@@ -89,10 +88,10 @@ internal object LegacyCameraFixture {
                                         }
                                     }
                                 }
-                                if (callbacks > 3 && jpegSize.isNotEmpty()) {
+                                if (callbacks > 3 && still.isNotEmpty()) {
                                     capture.complete("camera=$id preview=${size.width}x${size.height} " +
                                         "orientation=$displayOrientation frames=$callbacks arrival_ns=$now " +
-                                        "center_Y=$y jpeg=$jpegSize preview_restarted=true")
+                                        "center_YUV=$y,$u,$v $still preview_restarted=true")
                                 }
                             } catch (failure: Exception) {
                                 capture.completeExceptionally(failure)

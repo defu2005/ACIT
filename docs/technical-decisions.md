@@ -293,3 +293,11 @@
 - **Lý do.** Cần giữ bối cảnh pin và nhiệt của cùng phiên đã đo. Các API công khai cho phép thu số liệu mà không thay đổi cấu hình hệ thống.
 - **Phương án khác.** Đo năng lượng quy cho tiến trình bằng thiết bị ngoài hoặc công cụ profiling chuyên dụng vẫn cần thiết khi cần số liệu ở mức đó.
 - **Bằng chứng.** [Hướng dẫn benchmark](BENCHMARK.md#continuous-playback-and-restart), [Android instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackSoak.kt) và [iOS XCTest](../ios/ACITTests/PlaybackSoakTests.swift). Kết quả runtime chờ CI.
+
+## 2026-12-01 — Xác minh nội dung Camera1 và CameraX
+
+- **Phạm vi.** Callback NV21 của Camera1, YUV ImageAnalysis của CameraX và ảnh JPEG do hai API trả về.
+- **Quyết định.** Đọc cả ba thành phần YUV đúng theo layout và dùng BitmapFactory chung để xác minh JPEG. Kiểm tra màu đỏ ở tâm cho cả hai đầu ra trên fixture rear AVD.
+- **Lý do.** Luma hoặc header JPEG riêng lẻ không xác minh được camera đã trả đúng nội dung fixture.
+- **Phương án khác.** Thêm bộ giải mã ngoài sẽ làm tăng phụ thuộc trong khi SDK hỗ trợ JPEG hiện dùng.
+- **Bằng chứng.** [Mô tả test](CAMERA_API_HOOKING.md), [kiểm tra JPEG](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraStill.kt) và [workflow](../.github/workflows/verification.yml). Runtime chờ CI.

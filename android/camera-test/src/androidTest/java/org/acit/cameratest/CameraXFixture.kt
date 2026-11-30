@@ -44,13 +44,12 @@ internal object CameraXFixture {
                             val timestamp = frame.imageInfo.timestamp
                             check(timestamp > previousTimestamp) { "CameraX timestamps did not advance" }
                             previousTimestamp = timestamp
-                            val plane = frame.planes[0]
-                            val center = plane.buffer.position() + frame.height / 2 * plane.rowStride +
-                                frame.width / 2 * plane.pixelStride
-                            val luma = plane.buffer.get(center).toInt() and 0xff
-                            if (++count == 3) {
+                            val y = center(frame, 0)
+                            val u = center(frame, 1)
+                            val v = center(frame, 2)
+                            if ((!expectRed || isRedFixtureYuv(y, u, v)) && ++count == 3) {
                                 frames.complete("analysis=${frame.width}x${frame.height} frames=$count " +
-                                    "timestamp_ns=$timestamp center_Y=$luma rotation=${frame.imageInfo.rotationDegrees}")
+                                    "timestamp_ns=$timestamp center_YUV=$y,$u,$v rotation=${frame.imageInfo.rotationDegrees}")
                             }
                         } catch (failure: Exception) {
                             frames.completeExceptionally(failure)
@@ -78,7 +77,8 @@ internal object CameraXFixture {
                                 check(it.format == ImageFormat.JPEG && it.width > 0 && it.height > 0)
                                 check(bytes.remaining() > 2 && bytes.get(bytes.position()) == 0xff.toByte() &&
                                     bytes.get(bytes.position() + 1) == 0xd8.toByte()) { "Invalid CameraX JPEG" }
-                                picture.complete("jpeg=${it.width}x${it.height}")
+                                val jpeg = ByteArray(bytes.remaining()).also { bytes.get(it) }
+                                picture.complete(inspectCameraJpeg(jpeg, expectRed))
                             } catch (failure: Exception) {
                                 picture.completeExceptionally(failure)
                             }
@@ -109,5 +109,13 @@ internal object CameraXFixture {
                 check(executor.awaitTermination(5, TimeUnit.SECONDS)) { "CameraX callbacks did not drain" }
             }
         }
+    }
+
+    private fun center(image: ImageProxy, index: Int): Int {
+        val plane = image.planes[index]
+        val scale = if (index == 0) 1 else 2
+        val offset = plane.buffer.position() + image.height / (2 * scale) * plane.rowStride +
+            image.width / (2 * scale) * plane.pixelStride
+        return plane.buffer.get(offset).toInt() and 0xff
     }
 }

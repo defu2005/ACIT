@@ -40,7 +40,7 @@ class CameraInstrumentation : Instrumentation() {
                         @Suppress("DEPRECATION")
                         val rotation = foreground.windowManager.defaultDisplay.rotation
                         LegacyCameraFixture.verify(surface, facing == CameraCharacteristics.LENS_FACING_FRONT,
-                            rotation)
+                            rotation, expectRed)
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
