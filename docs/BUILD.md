@@ -37,3 +37,21 @@ xcodebuild -project ACIT.xcodeproj -scheme ACIT -sdk iphonesimulator \
 ```
 
 For a physical device set the development team in Xcode or pass `DEVELOPMENT_TEAM` with a valid provisioning profile. The iOS build remains unverified.
+
+
+## Continuous integration
+
+The [verification workflow](../.github/workflows/verification.yml) runs Linux Release and ASan/UBSan builds with both CTest cases, Android debug and instrumentation APK builds with lint, and iOS Simulator XCTest on macOS. The Android job runs JNI, playback and activity instrumentation when the runner exposes KVM and records a skip otherwise. Its default AVD run does not configure a Camera2 file fixture.
+
+Download each job's artifact from the [workflow runs](https://github.com/defu2005/ACIT/actions/workflows/verification.yml). Artifact names include the checked-out commit SHA. The Android job checks the Gradle Wrapper JAR and its license, and saves the app and test dependency reports. The iOS job verifies the XcodeGen archive digest and saves its license. These checks cover selected build tools. A full transitive release audit is tracked separately.
+
+To run the same iOS XCTest scheme locally:
+
+```sh
+cd ios
+xcodegen generate
+xcrun simctl list devices available
+xcodebuild test -project ACIT.xcodeproj -scheme ACIT \
+  -destination 'platform=iOS Simulator,id=<simulator-udid>' \
+  -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+```

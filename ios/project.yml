@@ -4,6 +4,9 @@ options:
     iOS: "17.0"
 targets:
   ACIT:
+    scheme:
+      testTargets:
+        - ACITTests
     type: application
     platform: iOS
     sources:
@@ -19,3 +22,14 @@ targets:
         HEADER_SEARCH_PATHS: "$(SRCROOT)/../core/include"
         CLANG_CXX_LANGUAGE_STANDARD: c++20
         TARGETED_DEVICE_FAMILY: "1,2"
+  ACITTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ACITTests]
+    dependencies:
+      - target: ACIT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.acit.mobile.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: 5.0

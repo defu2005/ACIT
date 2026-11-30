@@ -1,0 +1,26 @@
+# Nhật ký quyết định kỹ thuật
+
+## 2026-11-30 — Đồng bộ workspace ACIT
+
+- **Phạm vi.** Cấu hình Git cục bộ cho workspace ACIT mới khởi tạo.
+- **Quyết định.** Thêm `origin` trỏ tới `defu2005/ACIT`, thiết lập `main` theo dõi `origin/main` và kiểm tra đồng bộ bằng `git pull --ff-only`.
+- **Lý do.** Workspace chỉ có `.git`, chưa có commit hoặc remote. GitHub xác nhận `main` là nhánh mặc định. Cấu hình nhánh theo dõi giúp các lần pull sau dùng đúng nguồn.
+- **Phương án khác.** Tải ZIP chỉ cung cấp snapshot. Clone sang thư mục khác sẽ tách mã khỏi workspace hiện tại.
+- **Bằng chứng.** [Commit đã đồng bộ](https://github.com/defu2005/ACIT/commit/c02dc00b36400e0dd5703e1219fba659577db99d). `git rev-list --left-right --count HEAD...origin/main` trả về `0 0`.
+
+## 2026-11-30 — Kiểm tra bản dựng host
+
+- **Phạm vi.** Kiểm tra core C++20 và luồng phân phối khung hình tại commit `c02dc00`.
+- **Quyết định.** Chạy CMake/CTest trên Ubuntu 24.04 qua WSL2. Dùng FFmpeg Linux 7.0.2 từ gói `imageio-ffmpeg` 0.6.0 và xác minh SHA-256 của gói. Giữ công cụ và đầu ra trong thư mục `build/` đã được Git bỏ qua.
+- **Lý do.** WSL có sẵn CMake và GCC cho quy trình Linux của dự án. CTest cần FFmpeg Linux để chạy đủ bộ kiểm tra host.
+- **Phương án khác.** Cài toolchain C++ riêng trên Windows hoặc cài FFmpeg toàn hệ thống trong WSL. Cả hai đều thay đổi môi trường rộng hơn phạm vi kiểm tra.
+- **Bằng chứng.** Hai bài `session` và `media_delivery` đều đạt. Bài kiểm tra media đối chiếu 12 khung MP4 và một khung PNG, đồng thời xác minh từ chối dữ liệu thiếu. Xem [cấu hình CTest](../CMakeLists.txt), [bài kiểm tra media](../tests/media_delivery.py) và [log chạy](../build/host/Testing/Temporary/LastTest.log).
+
+
+## 2026-11-30 — CI Android, iOS và Linux
+
+- **Phạm vi.** Xác minh build và runtime theo từng commit.
+- **Quyết định.** Dùng GitHub-hosted Linux với CTest và AVD có KVM, macOS với XcodeGen và XCTest. Lưu log, APK, dependency report và xcresult theo SHA.
+- **Lý do.** Build và kiểm thử native đã tái lập được trên máy hiện tại. Hai nền tảng di động cần runtime phù hợp để thu bằng chứng tại consumer.
+- **Phương án khác.** Self-hosted runner có thể ghép thiết bị vật lý, nhưng hiện dự án chưa có runner thiết bị đã xác nhận. Tách yêu cầu đó khỏi CI simulator.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn](BUILD.md#continuous-integration) và [bài kiểm thử iOS](../ios/ACITTests/PlaybackTests.swift). Actionlint kiểm tra cú pháp workflow. Trạng thái build và runtime theo run trên GitHub.

@@ -2,7 +2,7 @@
 
 ## Native host
 
-Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.5 Debian. The workspace has no Git commit yet.
+Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.5 Debian. The observations below were recorded before the initial commit and are retained as baseline evidence.
 
 | ID | Result | Observed evidence |
 | --- | --- | --- |
