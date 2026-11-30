@@ -42,7 +42,7 @@ class CameraInstrumentation : Instrumentation() {
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed)
                     "camerax" -> CameraXFixture.verify(this, foreground,
-                        facing == CameraCharacteristics.LENS_FACING_FRONT)
+                        facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
                     "ndk" -> NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
                     else -> error("camera_api must be camera1, camera2, camerax or ndk")
                 }

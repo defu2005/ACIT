@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Kiểm thử ghi hình CameraX
+
+- **Phạm vi.** Xác minh video ghi từ camera trước và sau trên ứng dụng kiểm thử.
+- **Quyết định.** Dùng CameraX Recorder 1.5.3. Sau bước JPEG, thay các use case chụp và phân tích bằng preview và VideoCapture, ghi file tạm và giải mã điểm ảnh ở giữa khung.
+- **Lý do.** Hai cấu hình phù hợp hơn với thiết bị có giới hạn số luồng. Giải mã MP4 kiểm tra được đầu ra sau bộ mã hóa và muxer.
+- **Phương án khác.** Giữ đồng thời cả bốn use case tăng yêu cầu cấu hình stream. Chỉ kiểm tra callback ghi thành công sẽ thiếu bằng chứng pixel.
+- **Bằng chứng.** [Probe ghi hình](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraXRecording.kt) và [CameraX Recorder](https://developer.android.com/media/camera/camerax/video-capture).
+
 ## 2026-11-30 — Kiểm thử AVCaptureSession trên iOS
 
 - **Phạm vi.** Xác nhận camera vật lý trước và sau giao frame cho consumer native.

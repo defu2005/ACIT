@@ -16,7 +16,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal object CameraXFixture {
-    fun verify(instrumentation: Instrumentation, activity: CameraTestActivity, front: Boolean): String {
+    fun verify(instrumentation: Instrumentation, activity: CameraTestActivity,
+        front: Boolean, expectRed: Boolean): String {
         val provider = ProcessCameraProvider.getInstance(activity).get(20, TimeUnit.SECONDS)
         val executor = Executors.newSingleThreadExecutor()
         val view = activity.findViewById<PreviewView>(R.id.camera_preview)
@@ -89,7 +90,13 @@ internal object CameraXFixture {
                     }
                 })
             }
-            return "preview=streaming $evidence ${picture.get(20, TimeUnit.SECONDS)}"
+            val still = picture.get(20, TimeUnit.SECONDS)
+            instrumentation.runOnMainSync {
+                analysis.clearAnalyzer()
+                provider.unbind(preview, analysis, photo)
+            }
+            val recording = CameraXRecording.verify(instrumentation, activity, provider, selector, view, expectRed)
+            return "preview=streaming $evidence $still $recording"
         } finally {
             try {
                 instrumentation.runOnMainSync {
