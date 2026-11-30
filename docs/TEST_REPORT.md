@@ -2,7 +2,7 @@
 
 ## Hosted verification
 
-[iOS job 142183942835](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183942835) at `201fd81` passed Simulator XCTest. The PNG fit/fill test checked center and edge pixels at the headless consumer, and the session restart test verified a new output resolution and frame rate.
+[Run 46513826646](https://github.com/defu2005/ACIT/actions/runs/46513826646) at `201fd81` passed all four jobs. Both the [iOS Simulator](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183942835) and [Android API 35 AVD](https://github.com/defu2005/ACIT/actions/runs/46513826646/job/142183943682) verified PNG fit/fill at a headless consumer and applied a new output resolution and frame rate. The Android activity changed from 640×360/30 to 320×180/15 before stopping preview.
 
 [Android job 142180582929](https://github.com/defu2005/ACIT/actions/runs/46512873399/job/142180582929) at `aba7fd3` passed the separate APK build, lint and packaging steps. The run verified debug signatures, 16 KB APK and ELF load alignment for both ABIs, and the libyuv notices in debug and unsigned release APKs.
 
