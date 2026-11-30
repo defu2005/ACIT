@@ -109,9 +109,11 @@ The soak report includes OS thermal status and battery readings at the boundarie
 On an authorized Android device with the debug app and instrumentation installed:
 
 ```sh
-adb -s TEST_SERIAL shell am instrument -w -r -e soak_seconds 86400 \
-  org.acit.test/org.acit.FrameDeliveryInstrumentation
+python3 tools/run_android_soak.py --serial TEST_SERIAL --seconds 86400 \
+  --evidence build/evidence/android-soak
 ```
+
+The runner records the device fingerprint, ABI, Android API, model, source checkout and exact instrumentation command. It streams the ACIT soak checkpoints into the evidence directory while instrumentation runs. It saves a summary only when the instrumentation reports success and the requested soak duration. Record the APK build commit alongside the evidence if the installed APK came from a different checkout.
 
 On a provisioned iOS device, run the XcodeGen-generated scheme with normal development signing. The XCTest runner accepts the duration via Xcode's `TEST_RUNNER_` environment variable forwarding:
 

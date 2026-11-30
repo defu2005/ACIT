@@ -589,3 +589,11 @@
 - **Lý do.** Apple khuyến nghị dùng định dạng gốc của bộ giải mã AVC để tránh chuyển đổi không cần thiết. Cần kiểm tra lợi ích đầu cuối và màu đầu ra trước khi đổi mặc định.
 - **Phương án khác.** Tự chuyển YUV bằng một ma trận cố định có thể xử lý sai colorimetry hoặc dải giá trị của video.
 - **Bằng chứng.** [Hướng dẫn AVAssetReader](https://developer.apple.com/documentation/AVFoundation/AVAssetReaderTrackOutput), [benchmark](BENCHMARK.md#ios-avc-playback), [XCTest](../ios/ACITTests/PlaybackBenchmarkTests.swift). Runtime chờ CI.
+
+## 2026-12-01 — Thu bằng chứng soak Android trên máy chạy ADB
+
+- **Phạm vi.** Lượt đo dài với APK kiểm thử đã cài trên thiết bị được chỉ định.
+- **Quyết định.** Ghi thông tin môi trường trước phép đo, lưu output instrumentation và thu log checkpoint trực tiếp. Chỉ ghi tóm tắt khi instrumentation trả mã thành công và báo cáo đúng thời lượng yêu cầu.
+- **Lý do.** Log dạng vòng của thiết bị có thể ghi đè checkpoint trong lượt chạy dài. Nếu ngắt kết nối, host vẫn giữ dữ liệu đã nhận.
+- **Phương án khác.** Chỉ lấy logcat cuối lượt chạy không giữ chắc được checkpoint cũ.
+- **Bằng chứng.** [Runner](../tools/run_android_soak.py), [hướng dẫn](BENCHMARK.md#continuous-playback-and-restart). Cần thiết bị để xác minh lượt chạy thực.

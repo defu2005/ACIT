@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Run the installed ACIT soak instrumentation and preserve its host evidence."""
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from check_camera_lab import property_value
+
+
+def run(serial, seconds, evidence):
+    evidence.mkdir(parents=True, exist_ok=False)
+    env = {
+        name: property_value(serial, name) for name in (
+            "ro.build.fingerprint", "ro.product.model", "ro.product.cpu.abi", "ro.build.version.sdk",
+        )
+    }
+    command = [
+        "adb", "-s", serial, "shell", "am", "instrument", "-w", "-r",
+        "-e", "soak_seconds", str(seconds), "org.acit.test/org.acit.FrameDeliveryInstrumentation",
+    ]
+    revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[1],
+        capture_output=True, text=True, check=True, timeout=10,
+    ).stdout.strip()
+    environment = {
+        "device": env, "host_checkout": revision, "command": command,
+        "started_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    (evidence / "environment.json").write_text(json.dumps(environment, indent=2) + "\n", encoding="utf-8")
+
+    log = evidence / "instrumentation.txt"
+    with log.open("wb") as stream, (evidence / "checkpoints.txt").open("wb") as checkpoints:
+        collector = subprocess.Popen(
+            ["adb", "-s", serial, "logcat", "-T", "1", "-s", "ACITSoak:I", "*:S"],
+            stdout=checkpoints, stderr=subprocess.STDOUT,
+        )
+        try:
+            result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=seconds + 180)
+        finally:
+            collector.terminate()
+            try:
+                collector.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                collector.kill()
+                collector.wait()
+
+    output = log.read_text(encoding="utf-8", errors="replace")
+    report = re.search(rf"^SOAK: android seconds={seconds} frames=[1-9][0-9]* .*$", output, re.MULTILINE)
+    if result.returncode != 0 or not re.search(r"^INSTRUMENTATION_CODE: -1$", output, re.MULTILINE) or not report:
+        raise RuntimeError(f"Android soak did not report completion. See {log}")
+    (evidence / "summary.txt").write_text(report.group(0) + "\n", encoding="utf-8")
+    print(report.group(0))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial", required=True, help="ADB serial of the authorized test device")
+    parser.add_argument("--seconds", type=int, default=86_400)
+    parser.add_argument("--evidence", required=True, type=Path, help="New evidence directory")
+    args = parser.parse_args()
+    if not 1 <= args.seconds <= 86_400:
+        parser.error("--seconds must be between 1 and 86400")
+    try:
+        run(args.serial, args.seconds, args.evidence)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as failure:
+        print(f"Soak evidence failed: {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142255717470](https://github.com/defu2005/ACIT/actions/runs/46534204213/job/142255717470) at `9c0b32d` passed Simulator XCTest and the unsigned arm64 build. Its 65-second soak delivered 1948 callbacks and reported a 121.7 ms longest gap, one checkpoint and 1395.4 ms of process CPU time for the continuous trial. Restart startup was 7.6, 4.9 and 6.5 ms. [Soak procedure](BENCHMARK.md#continuous-playback-and-restart)
+
 [iOS job 142253795669](https://github.com/defu2005/ACIT/actions/runs/46533648964/job/142253795669) at `2efb2c2` passed Simulator XCTest, including the pause/resume consumer check and the default-versus-software Core Image comparison at 1080p/30. Both renderer configurations verified output metadata and pixels. Both measured below 2 FPS. [Timing and scope](BENCHMARK.md#ios-avc-playback)
 
 [iOS job 142252301049](https://github.com/defu2005/ACIT/actions/runs/46533217186/job/142252301049) at `7aa3877` passed Simulator XCTest and the unsigned arm64 build. The 15 FPS video fixture produced 24 ordered callbacks at a 30 FPS output target, with the expected red-to-blue transition and continuous timestamps. The source retained the same image between sample timestamps. The still-image test also verified identical bytes in successive fit and fill outputs with advancing timestamps. [Benchmark details](BENCHMARK.md#ios-avc-playback)
