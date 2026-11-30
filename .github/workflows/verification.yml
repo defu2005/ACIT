@@ -263,7 +263,7 @@ jobs:
           for facing in back front; do
             red=false
             if [[ "$facing" == back ]]; then red="$expect_red"; fi
-            for api in camera2 camera1 camerax ndk; do
+            for api in camera2 camera1 camerax ndk ndk-preview; do
               log="evidence/$api-$facing.txt"
               if ! verify_camera "$api" "$facing" "$red" "$log"; then
                 echo "::error::$api $facing failed. See $log."

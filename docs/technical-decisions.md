@@ -445,3 +445,11 @@
 - **Lý do.** Phiên native điều khiển camera, dùng được kích thước video mà camera công bố và có bằng chứng từ cả timestamp lẫn file thực tế.
 - **Phương án khác.** Chép YUV sang codec sẽ thêm một đường sao chép và chuyển định dạng riêng vào bài kiểm tra ghi hình.
 - **Bằng chứng.** [Phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp), [bài kiểm thử ghi và đọc MP4](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkRecording.kt) và [MediaRecorder](https://developer.android.com/reference/android/media/MediaRecorder#setInputSurface(android.view.Surface)). Runtime chờ CI.
+
+## 2026-12-01 — Đọc pixel trực tiếp từ preview NDK
+
+- **Phạm vi.** Đầu ra preview của consumer NDK ở Activity kiểm thử độc lập.
+- **Quyết định.** Dùng `SurfaceView` hiện có và kích thước camera công bố để mở phiên preview native. Trong khi camera chạy, PixelCopy lấy pixel từ surface hiển thị. Dùng chung vòng đời phiên native cho preview, YUV/JPEG và ghi MP4.
+- **Lý do.** Callback YUV xác nhận dữ liệu phân tích. Đọc surface xác minh đường hiển thị nhận frame từ chính phiên native.
+- **Phương án khác.** Tự dựng preview từ YUV sẽ đưa thêm bước chuyển đổi và vẽ của ứng dụng vào bài kiểm tra.
+- **Bằng chứng.** [Probe preview](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkPreview.kt), [phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp) và [PixelCopy](https://developer.android.com/reference/android/view/PixelCopy). Runtime chờ CI.

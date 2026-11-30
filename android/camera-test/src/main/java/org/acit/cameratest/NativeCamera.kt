@@ -11,4 +11,5 @@ internal object NativeCamera {
 
     external fun verify(front: Boolean, expectRed: Boolean): NativeStill
     external fun record(cameraId: String, front: Boolean, input: Surface): Long
+    external fun preview(cameraId: String, input: Surface, inspect: Runnable)
 }
