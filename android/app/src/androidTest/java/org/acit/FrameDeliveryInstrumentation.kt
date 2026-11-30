@@ -39,12 +39,17 @@ class FrameDeliveryInstrumentation : Instrumentation() {
             val playback = if (playbackFixtures) PlaybackFixture.verify(targetContext, context) else null
             val activity = if (activityFixture) ActivityFixture.verify(this) else null
             val measurements = if (benchmark) PlaybackBenchmark.measure(targetContext) else emptyList()
+            val transfers = if (benchmark) listOf(
+                PlaybackBenchmark.measureTransfer(1280, 720),
+                PlaybackBenchmark.measureTransfer(1920, 1080),
+            ) else emptyList()
             val soak = soakSeconds?.let { PlaybackSoak.run(targetContext, it.toLong()) }
             finish(Activity.RESULT_OK, Bundle().apply {
                 val results = listOfNotNull("RGBA pixels, timestamps, pause/resume, restart and locked Bitmap delivery",
                     evidence, playback, activity)
                 putString("stream", results.joinToString("") { "PASS: $it\n" } +
                     measurements.joinToString("") { "BENCHMARK: $it\n" } +
+                    transfers.joinToString("") { "TRANSFER: $it\n" } +
                     (soak?.let { "SOAK: $it\n" } ?: ""))
             })
         } catch (failure: Throwable) {

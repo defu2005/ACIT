@@ -224,6 +224,7 @@ jobs:
           install_playback_test
           verify_playback evidence/instrumentation.txt -e benchmark true -e soak_seconds 8
           test "$(grep -c '^BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
+          test "$(grep -c '^TRANSFER: android' evidence/instrumentation.txt)" -eq 2
           grep -q '^SOAK: android seconds=8 ' evidence/instrumentation.txt
           install_camera_test
           failed=0

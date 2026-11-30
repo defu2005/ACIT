@@ -18,6 +18,8 @@ Playback schedules against the previous monotonic deadline to avoid accumulating
 
 Android playback now borrows the rendered software bitmap during the JNI callback instead of copying it to a second direct buffer first. This removes one full RGBA copy and one session-sized allocation from the path to the headless consumer. Preview and shared-memory IPC still make their own copies for their separate lifetimes. FPS and latency comparisons for the new path await CI. [Android NDK Bitmap API](https://developer.android.com/ndk/reference/group/bitmap)
 
+The Android `TRANSFER` probe compares both paths in the same process, at 720p and 1080p. After six warmup pairs it alternates the order of 60 measured pairs. Each path feeds the same synchronous consumer and validates RGBA, sequence and timestamp. The report gives p50, p95 and the full-frame byte count copied by the old path. These timings cover submission through callback completion. The separate playback benchmark includes source rendering and pacing.
+
 ## Mobile benchmark harness
 
 The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmarkTests` each measure 60 consecutive synthetic RGBA callbacks at 720p/30, 1080p/30 and 1080p/60. Each run checks dimensions, sequence and media timestamps, then reports delivered FPS, elapsed time to first callback and p95 absolute deviation from the nominal callback interval. The measurements use headless playback, including source draw, conversion and the native callback. CI keeps the logs and the XCTest result bundle.

@@ -389,3 +389,11 @@
 - **Lý do.** Bitmap đã chứa dữ liệu đầu ra nên buffer trực tiếp trung gian tạo thêm bản sao toàn khung.
 - **Phương án khác.** Tái sử dụng ByteBuffer vẫn cần copy mỗi khung. Preview bất đồng bộ tiếp tục dùng bitmap riêng để giữ pixel qua vòng đời callback.
 - **Bằng chứng.** [JNI bridge](../android/app/src/main/cpp/bridge.cpp), [instrumentation](../android/app/src/androidTest/java/org/acit/FrameDeliveryInstrumentation.kt) và [NDK Bitmap](https://developer.android.com/ndk/reference/group/bitmap). Chưa có kết quả benchmark cho đường mới.
+
+## 2026-12-01 — Đo chi phí chuyển Bitmap trong cùng tiến trình
+
+- **Phạm vi.** So sánh đường sao chép ByteBuffer và đường mượn Bitmap của JNI Android tại 720p và 1080p.
+- **Quyết định.** Đo 60 cặp sau warmup, luân phiên thứ tự chạy, dùng cùng Bitmap, phiên native và consumer. Báo p50 và p95 cho từng đường.
+- **Lý do.** Đo cùng runner giảm ảnh hưởng của tải khác nhau giữa các lượt CI. Tách thời gian submit giúp đo bản sao vừa bỏ khỏi đường render.
+- **Phương án khác.** So FPS giữa hai commit có thể bị chi phối bởi pacing hoặc tải máy ảo.
+- **Bằng chứng.** [Benchmark Kotlin](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt) và [phương pháp đo](BENCHMARK.md). Kết quả chờ CI.
