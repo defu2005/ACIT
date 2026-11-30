@@ -373,3 +373,11 @@
 - **Lý do.** Thông báo của SDK phụ thuộc phiên bản. Người dùng cần biết loại nguồn nào bị từ chối và có thể thử lại.
 - **Phương án khác.** Chỉ kiểm tra MIME sẽ bỏ qua dữ liệu hỏng. Kiểm tra trực tiếp decoder sẽ không xác minh callback kết thúc của phiên playback.
 - **Bằng chứng.** [Nguồn playback](../android/app/src/main/java/org/acit/FrameSource.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [ImageDecoder](https://developer.android.com/reference/android/graphics/ImageDecoder). Runtime chờ CI.
+
+## 2026-12-01 — Kiểm tra tham số JNI trước khi gọi JVM
+
+- **Phạm vi.** JNI submit RGBA và chuyển đổi YUV trên Android.
+- **Quyết định.** Từ chối buffer và consumer null tại biên JNI. Chạy bài smoke test JVM trước AVD trong CI để kiểm tra khai báo Kotlin và các trường hợp buffer sai.
+- **Lý do.** JNI yêu cầu đối tượng buffer khác null. Bài kiểm thử JVM phát hiện lỗi hợp đồng API và truyền ngoại lệ mà không cần KVM.
+- **Phương án khác.** Chỉ dựa vào kiểu Kotlin sẽ bỏ sót caller từ JVM có thể truyền null.
+- **Bằng chứng.** [Smoke test](../tests/NativeJniSmoke.java) đạt với JDK 21 và Kotlin 2.1.20 trên WSL. SHA-256 bản compiler do JetBrains phát hành là `a118197b0de55ffab2bc8d5cd03a5e39033cfb53383d6931bc761dec0784891a`. [JNI spec](https://docs.oracle.com/en/java/javase/26/docs/specs/jni/functions.html) · [Kotlin release](https://github.com/JetBrains/kotlin/releases/tag/v2.1.20)

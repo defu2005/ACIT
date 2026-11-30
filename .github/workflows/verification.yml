@@ -102,6 +102,9 @@ jobs:
           ./gradlew --no-daemon :android:camera-test:dependencies --configuration debugRuntimeClasspath > evidence/camera-test-dependencies.txt
           unzip -p gradle/wrapper/gradle-wrapper.jar META-INF/LICENSE > evidence/gradle-wrapper-license.txt
           tr -d '\r' < docs/licenses/Apache-2.0.txt | cmp - evidence/gradle-wrapper-license.txt
+      - name: Verify Kotlin and native JNI signatures on Linux
+        run: |
+          sh tools/check_jni_linux.sh 2>&1 | tee evidence/linux-jni.txt
       - name: Verify APK packaging and licenses
         run: |
           tools="$ANDROID_HOME/build-tools/35.0.0"

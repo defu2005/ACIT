@@ -19,6 +19,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_org_acit_NativeYuv_convert(JNIEnv *env, jobject, jobject y, jint y_row,
                                        jobject u, jint u_row, jobject v, jint v_row,
                                        jint uv_step, jint standard, jboolean full, jobject bitmap) {
+    if (!y || !u || !v || !bitmap) return JNI_FALSE;
     AndroidBitmapInfo info{};
     if (AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
         info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||

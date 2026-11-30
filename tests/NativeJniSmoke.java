@@ -32,6 +32,11 @@ public final class NativeJniSmoke {
             };
             require(bridge.submit(handle, ByteBuffer.allocate(16), 8, consumer) == 1,
                 "reject a heap buffer");
+            require(bridge.submit(handle, null, 8, consumer) == 1, "reject a missing buffer");
+            require(bridge.submit(handle, frames, 8, null) == 1, "reject a missing consumer");
+            require(bridge.submit(handle, frames, 0, consumer) == 1, "reject a nonpositive row stride");
+            require(bridge.submit(handle, ByteBuffer.allocateDirect(15), 8, consumer) == 1,
+                "reject an undersized direct buffer");
             require(bridge.submit(handle, frames, 8, consumer) == 0, "deliver");
             require(bridge.pause(handle) == 0, "pause");
             require(bridge.submit(handle, frames, 8, consumer) == 2, "paused delivery");

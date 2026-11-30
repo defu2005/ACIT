@@ -56,8 +56,11 @@ Java_org_acit_NativeSession_resume(JNIEnv *, jobject, jlong handle) {
 extern "C" JNIEXPORT jint JNICALL
 Java_org_acit_NativeSession_submit(JNIEnv *env, jobject, jlong handle, jobject pixels, jint stride,
                                     jobject consumer) {
+    if (!pixels || !consumer || stride <= 0) {
+        return ACIT_INVALID;
+    }
     const auto capacity = env->GetDirectBufferCapacity(pixels);
-    if (capacity < 0 || stride < 0 || !consumer) {
+    if (capacity <= 0) {
         return ACIT_INVALID;
     }
     const auto type = env->GetObjectClass(consumer);

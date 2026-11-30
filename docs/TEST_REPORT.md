@@ -63,7 +63,7 @@ Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.
 | H01 | PASS | Release native session test validates frame transforms, data/stride, drift-free timing, pause, resume, failure isolation and 100 restarts. |
 | H02 | PASS | Downstream output matched all 12 decoded 96×64 MP4 frames and one 96×64 PNG frame byte for byte. Truncated frames were rejected. |
 | H03 | PASS | Both host tests passed under ASan and UBSan. |
-| H04 | PASS | Built the same Android JNI bridge for Linux and called the actual Kotlin bytecode with JDK 21.0.11 and `-Xcheck:jni`. Verified the Android transform matrix, borrowed bytes, refusal of heap buffers, sequence, pause/resume and callback exception propagation. Android runtime behavior remains unverified. |
+| H04 | PASS | Built the Android JNI bridge for Linux and called the Kotlin declarations compiled with Kotlin 2.1.20 on JDK 21. With `-Xcheck:jni`, verified the transform, borrowed bytes, rejection of heap, null and undersized buffers, rejection of null consumer and zero stride, pause/resume, sequence and propagation of callback exceptions. [Android runtime evidence](#hosted-verification) |
 
 Decoded MP4 RGBA SHA-256 `0f1057b30c0ad8a7cbea2d8fd96e214951cd853737b6e5855fdecfcdbd76fccc`. Decoded PNG RGBA SHA-256 `a4baf174e9eb652f5b90402d643228f02e5168f352596aedeffbb167c11b4823`.
 
