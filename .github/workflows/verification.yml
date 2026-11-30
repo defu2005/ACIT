@@ -245,6 +245,7 @@ jobs:
           verify_camera camera2-switch back "$expect_red" evidence/camera2-switch.txt || failed=1
           verify_camera camera2-interrupt back "$expect_red" evidence/camera2-interruption.txt || failed=1
           verify_camera camera2-record back "$expect_red" evidence/camera2-recording.txt || failed=1
+          verify_camera camera1-record back "$expect_red" evidence/camera1-recording.txt || failed=1
           cleanup
           image_camera=emulated
           expect_image_red=false

@@ -12,6 +12,8 @@ CameraX tests silent recording by rebinding preview and VideoCapture after the s
 
 The `camera2-record` probe records a silent H.264 MP4 with a Camera2 `TEMPLATE_RECORD` session and the platform MediaRecorder surface. It waits for advancing camera timestamps, drains the capture session before finalizing, and checks duration, negotiated dimensions and decoded pixels using the same readback as CameraX. [Camera2 capture requests](https://developer.android.com/media/camera/camera2/capture-sessions-requests) · [Verification workflow](../.github/workflows/verification.yml)
 
+The `camera1-record` probe uses the public legacy Camera preview and hands that camera to MediaRecorder to write a silent H.264 MP4. It observes recorder errors during capture and decodes the finalized file to check duration, dimensions and the rear fixture's center pixel. [Camera1 recording API](https://developer.android.com/media/camera/camera-deprecated/camera-api)
+
 The NDK probe selects a YUV stream through camera2ndk, receives native image planes from AImageReader and passes borrowed planes to the shared ACIT core. It checks camera timestamps and the core's independent media timestamps and sequence. It has no visible preview or recording output.
 
 Pass `-e camera_api camera1`, `camera2`, `camera2-switch`, `camerax`, `ndk` or `unavailable`. Use `-e facing back` or `front` for single-facing probes. The CI red fixture is on the rear camera. [Verification workflow](../.github/workflows/verification.yml)

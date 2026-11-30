@@ -14,13 +14,19 @@ import java.util.concurrent.TimeUnit
 @Suppress("DEPRECATION")
 @SuppressLint("MissingPermission") // The owned test app is granted CAMERA before instrumentation.
 internal object LegacyCameraFixture {
-    fun verify(surface: SurfaceHolder, front: Boolean, rotation: Int, expectRed: Boolean): String {
+    fun cameraId(front: Boolean): Int {
         val facing = if (front) Camera.CameraInfo.CAMERA_FACING_FRONT else Camera.CameraInfo.CAMERA_FACING_BACK
         val info = Camera.CameraInfo()
-        val id = (0 until Camera.getNumberOfCameras()).firstOrNull {
+        return (0 until Camera.getNumberOfCameras()).firstOrNull {
             Camera.getCameraInfo(it, info)
             info.facing == facing
         } ?: error("Camera1 does not expose the requested camera.")
+    }
+
+    fun verify(surface: SurfaceHolder, front: Boolean, rotation: Int, expectRed: Boolean): String {
+        val id = cameraId(front)
+        val info = Camera.CameraInfo()
+        Camera.getCameraInfo(id, info)
         val degrees = when (rotation) {
             Surface.ROTATION_90 -> 90
             Surface.ROTATION_180 -> 180

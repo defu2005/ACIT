@@ -42,6 +42,10 @@ class CameraInstrumentation : Instrumentation() {
                         LegacyCameraFixture.verify(surface, facing == CameraCharacteristics.LENS_FACING_FRONT,
                             rotation, expectRed)
                     }
+                    "camera1-record" -> LegacyCameraRecording.verify(
+                        targetContext, foreground.previewSurface.get(10, TimeUnit.SECONDS),
+                        facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed,
+                    )
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
                     "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed)

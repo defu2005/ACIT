@@ -405,3 +405,11 @@
 - **Lý do.** Mốc checkpoint là 60 giây. Bài 8 giây đã đạt nhưng chưa thực thi đoạn lấy mẫu định kỳ.
 - **Phương án khác.** Hạ chu kỳ lấy mẫu sẽ chạy được nhiều checkpoint nhanh hơn nhưng thay đổi phép đo dài hạn.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn soak](BENCHMARK.md#continuous-playback-and-restart) và [cách Xcode truyền biến](https://developer.apple.com/documentation/xcode-release-notes/xcode-13-release-notes). Runtime chờ CI.
+
+## 2026-12-01 — Quay AVC bằng API Camera1
+
+- **Phạm vi.** Đầu ra file của consumer Camera1 trong APK kiểm thử độc lập.
+- **Quyết định.** Mở Camera1 cho preview rồi chuyển camera cho MediaRecorder. Dùng cấu hình kích thước được camera công bố, ghi H.264 không kèm audio và dùng lại bài kiểm tra giải mã MP4.
+- **Lý do.** Kết quả quay của Camera2 và CameraX chưa bao phủ đường Camera1.
+- **Phương án khác.** Tự mã hóa callback NV21 sẽ kiểm tra đường chuyển đổi và codec riêng thay vì đường ghi video do Camera1 hỗ trợ.
+- **Bằng chứng.** [Probe Camera1](../android/camera-test/src/androidTest/java/org/acit/cameratest/LegacyCameraRecording.kt) và [workflow](../.github/workflows/verification.yml). Runtime chờ CI.
