@@ -94,6 +94,8 @@ Rendering dominates both 1080p measurements. The 720p measurement also encounter
 
 At `7aa3877`, Simulator XCTest verified output bitmap reuse across repeated source samples. The same-rate AVC benchmarks measured 4.29, 2.02 and 3.60 FPS on a separate runner. Their render p95s were 413.51, 1176.08 and 322.10 ms. The same-rate results remain below target, with substantial variation across CI runs. [iOS job](https://github.com/defu2005/ACIT/actions/runs/46533217186/job/142252301049)
 
+At `2efb2c2`, the same Simulator runner measured 1.40 FPS and 1061.69 ms render p95 with the default renderer at 1080p/30. Requesting software rendering yielded 1.54 FPS and 935.75 ms render p95. Both cases verified 60 callbacks including pixel and timestamp checks. These results keep the default rendering configuration in app playback. The comparison records the requested configuration because the option can have no effect on some platforms. [iOS job](https://github.com/defu2005/ACIT/actions/runs/46533648964/job/142253795669)
+
 On the standard Android API 35 AVD at the same commit, AVC source acquisition and conversion measured 55.41, 20.72 and 26.20 ms p95 at the same three targets. Render preparation measured 0.01 ms p95 in each case with direct bitmap submission. Delivered rates were 28.13, 30.35 and 57.11 FPS. These measurements completed before the separate 16 KB guest ran out of memory. [Android job](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799480)
 
 ## Continuous playback and restart

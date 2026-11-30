@@ -565,3 +565,11 @@
 - **Lý do.** Chỉ so với PTS đầu phiên bỏ sót bước lùi giữa phiên và có thể chọn sai khung khi phát.
 - **Phương án khác.** Giữ hàng đợi để sắp xếp lại mẫu sẽ thêm bộ nhớ và độ trễ dù đường giải mã yêu cầu mẫu theo thứ tự phát.
 - **Bằng chứng.** [ADR Android](ADR/0003-android-sequential-video.md), [probe hai phía của mốc đổi màu](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt).
+
+## 2026-12-01 — Giữ mốc thời gian nguồn iOS ở dạng CMTime
+
+- **Phạm vi.** Chọn mẫu video iOS, phát lại và xác định hết nguồn.
+- **Quyết định.** Tạo thời điểm yêu cầu từ số thứ tự và FPS bằng CMTime. Chuẩn hóa PTS bằng CMTimeSubtract, sau đó so sánh bằng CMTimeCompare.
+- **Lý do.** Đổi PTS tuyệt đối sang Double trước khi trừ có thể làm sai phép chọn tại biên nếu nguồn bắt đầu ở thời điểm khác 0.
+- **Phương án khác.** Thêm dung sai vào phép so sánh Double có thể chọn mẫu sớm ở phía trước biên.
+- **Bằng chứng.** [API Core Media](https://developer.apple.com/documentation/coremedia/cmtime-api), [nguồn video](../ios/ACIT/FrameSource.swift), [XCTest hai phía của biên 400 ms](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.

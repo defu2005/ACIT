@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreImage
+import CoreMedia
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -145,11 +146,16 @@ final class PlaybackTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-blue", withExtension: "mp4"))
         let source = try await VideoSource(url: url)
         defer { source.close() }
-        let first = try XCTUnwrap(try source.frame(at: 0))
-        let repeatFirst = try XCTUnwrap(try source.frame(at: 1.0 / 30))
-        let second = try XCTUnwrap(try source.frame(at: 2.0 / 30))
+        let first = try XCTUnwrap(try source.frame(at: .zero))
+        let repeatFirst = try XCTUnwrap(try source.frame(at: CMTime(value: 1, timescale: 30)))
+        let second = try XCTUnwrap(try source.frame(at: CMTime(value: 2, timescale: 30)))
         XCTAssertTrue(first === repeatFirst)
         XCTAssertFalse(first === second)
+        let lastRed = try XCTUnwrap(try source.frame(at: CMTime(value: 5, timescale: 15)))
+        let immediatelyBefore = try XCTUnwrap(try source.frame(at: CMTime(value: 399_999, timescale: 1_000_000)))
+        let firstBlue = try XCTUnwrap(try source.frame(at: CMTime(value: 6, timescale: 15)))
+        XCTAssertTrue(lastRed === immediatelyBefore)
+        XCTAssertFalse(lastRed === firstBlue)
 
         let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 30,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
@@ -172,7 +178,7 @@ final class PlaybackTests: XCTestCase {
     func testSyntheticSourceKeepsItsDimensions() throws {
         let source = ColorBars(width: 64, height: 48)
         defer { source.close() }
-        let frame = try XCTUnwrap(source.frame(at: 0))
+        let frame = try XCTUnwrap(source.frame(at: .zero))
         XCTAssertEqual(frame.extent, CGRect(x: 0, y: 0, width: 64, height: 48))
     }
 

@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreImage
+import CoreMedia
 import Foundation
 import ImageIO
 
@@ -21,7 +22,7 @@ enum PlaybackError: LocalizedError {
 
 protocol FrameSource: AnyObject {
     // A previously returned CIImage may be reused only while its pixels are unchanged.
-    func frame(at seconds: Double) throws -> CIImage?
+    func frame(at time: CMTime) throws -> CIImage?
     func close()
 }
 
@@ -59,7 +60,7 @@ final class ColorBars: FrameSource {
         self.height = height
     }
 
-    func frame(at seconds: Double) -> CIImage? {
+    func frame(at time: CMTime) -> CIImage? {
         let marker = CGRect(x: nextMarkerX(), y: 12, width: 24, height: 12).intersection(image.extent)
         guard !marker.isEmpty else { return image }
         return CIImage(color: .black).cropped(to: marker).composited(over: image).cropped(to: image.extent)
@@ -113,16 +114,16 @@ final class StillSource: FrameSource {
         self.image = CIImage(cgImage: image)
     }
 
-    func frame(at seconds: Double) -> CIImage? { image }
+    func frame(at time: CMTime) -> CIImage? { image }
     func close() {}
 }
 
 final class VideoSource: FrameSource {
     private let reader: AVAssetReader
     private let output: AVAssetReaderTrackOutput
-    private let duration: Double
+    private let duration: CMTime
     private let transform: CGAffineTransform
-    private var firstPTS: Double?
+    private var firstPTS = CMTime.invalid
     private var current: CMSampleBuffer?
     private var next: CMSampleBuffer?
     private var currentImage: CIImage?
@@ -132,8 +133,8 @@ final class VideoSource: FrameSource {
         guard let track = try await asset.loadTracks(withMediaType: .video).first else {
             throw PlaybackError.invalidSource
         }
-        let duration = try await asset.load(.duration).seconds
-        guard duration.isFinite && duration > 0 else { throw PlaybackError.invalidSource }
+        let duration = try await asset.load(.duration)
+        guard duration.isNumeric, CMTimeCompare(duration, .zero) > 0 else { throw PlaybackError.invalidSource }
         self.duration = duration
         self.transform = try await track.load(.preferredTransform)
         reader = try AVAssetReader(asset: asset)
@@ -146,23 +147,25 @@ final class VideoSource: FrameSource {
         guard reader.startReading() else { throw reader.error ?? PlaybackError.decode }
         current = output.copyNextSampleBuffer()
         next = output.copyNextSampleBuffer()
-        firstPTS = current?.presentationTimeStamp.seconds
-        guard firstPTS?.isFinite == true else {
+        firstPTS = current?.presentationTimeStamp ?? .invalid
+        guard firstPTS.isNumeric else {
             reader.cancelReading()
             throw PlaybackError.decode
         }
     }
 
-    func frame(at seconds: Double) throws -> CIImage? {
+    func frame(at time: CMTime) throws -> CIImage? {
         if reader.status == .failed { throw reader.error ?? PlaybackError.decode }
-        if seconds >= duration { return nil }
-        guard let firstPTS else { throw PlaybackError.decode }
+        guard time.isNumeric, CMTimeCompare(time, .zero) >= 0 else { throw PlaybackError.decode }
+        if CMTimeCompare(time, duration) >= 0 { return nil }
         while let pending = next {
-            let pts = pending.presentationTimeStamp.seconds
-            guard pts.isFinite, let currentPTS = current?.presentationTimeStamp.seconds, pts >= currentPTS else {
+            let pts = pending.presentationTimeStamp
+            let relativePTS = CMTimeSubtract(pts, firstPTS)
+            guard let currentPTS = current?.presentationTimeStamp, relativePTS.isNumeric,
+                  CMTimeCompare(pts, currentPTS) >= 0 else {
                 throw PlaybackError.decode
             }
-            if pts - firstPTS > seconds { break }
+            if CMTimeCompare(relativePTS, time) > 0 { break }
             try Task.checkCancellation()
             current = pending
             currentImage = nil

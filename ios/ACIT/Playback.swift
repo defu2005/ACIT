@@ -1,6 +1,7 @@
 import CoreFoundation
 import CoreGraphics
 import CoreImage
+import CoreMedia
 import Foundation
 
 enum PlaybackBackend: String, CaseIterable, Identifiable {
@@ -232,13 +233,13 @@ enum Playback {
                 var output: CIImage? = nil
                 var reuseBitmap = false
                 if directBars == nil {
-                    var frame = try source.frame(at: Double(position) / Double(config.fps))
+                    var frame = try source.frame(at: CMTime(value: Int64(position), timescale: Int32(config.fps)))
                     if frame == nil && config.loop {
                         let replacement = try await config.source.open(width: config.width, height: config.height)
                         source.close()
                         source = replacement
                         position = 0
-                        frame = try source.frame(at: 0)
+                        frame = try source.frame(at: .zero)
                     }
                     guard let frame else { return }
                     if onFrameTiming != nil { sourceEnd = DispatchTime.now().uptimeNanoseconds }
