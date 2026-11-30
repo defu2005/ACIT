@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Run 46390127342](https://github.com/defu2005/ACIT/actions/runs/46390127342) checked commit `829fdad62f22b8c39cbe9247b155868ac63b0fc6`. Both Linux jobs and iOS Simulator XCTest passed. The Android APK builds, lint, dependency reports and wrapper license check passed. The Android runtime step timed out before installation. The uploaded logs show the emulator could not find the AVD and `adb` was absent from PATH.
+
 [Run 46389481662](https://github.com/defu2005/ACIT/actions/runs/46389481662) checked commit `ad2c53d0be9461bedc2ea8c2772eec9742c192de`. Linux Release and sanitizer jobs passed. Android could not find the hosted SDK command-line tools on PATH. The iOS application compiled, but the XCTest target could not resolve a header through the application module's bridging header. The workflow now finds the installed SDK tools and the XcodeGen project applies the C include path to both targets.
 
 ## Native host

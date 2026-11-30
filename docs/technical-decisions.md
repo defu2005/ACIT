@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Consumer Camera2 độc lập
+
+- **Phạm vi.** Kiểm tra khung camera của AVD qua một ứng dụng Android có package riêng.
+- **Quyết định.** Tái sử dụng Camera2 fixture của bộ kiểm thử hiện tại trong APK `org.acit.cameratest`. CI xác định AVD home và thêm Android platform-tools vào PATH trước khi chạy.
+- **Lý do.** ImageReader của consumer đọc dữ liệu YUV, kích thước và timestamp từ camera mà Android cung cấp. Log run trước cho thấy launcher thiếu AVD và `adb`.
+- **Phương án khác.** Giữ fixture duy nhất trong instrumentation của ACIT sẽ gắn đường kiểm tra với package của ACIT. Dùng một ứng dụng riêng vẫn cho phép dùng chung phần thu nhận.
+- **Bằng chứng.** [Consumer](../android/camera-test/), [workflow](../.github/workflows/verification.yml) và [run chẩn đoán](https://github.com/defu2005/ACIT/actions/runs/46390127342).
+
 ## 2026-11-30 — Đồng bộ workspace ACIT
 
 - **Phạm vi.** Cấu hình Git cục bộ cho workspace ACIT mới khởi tạo.

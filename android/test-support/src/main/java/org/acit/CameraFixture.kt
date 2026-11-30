@@ -15,9 +15,9 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 internal object CameraFixture {
-    @SuppressLint("MissingPermission") // The caller grants CAMERA to the debug APK on its dedicated AVD.
+    @SuppressLint("MissingPermission") // The lab grants CAMERA before invoking instrumentation.
     @Suppress("DEPRECATION")
-    fun verifyRed(context: Context, facing: Int): String {
+    fun verify(context: Context, facing: Int, expectRed: Boolean): String {
         val manager = context.getSystemService(CameraManager::class.java)
         val id = manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing
@@ -27,22 +27,32 @@ internal object CameraFixture {
         val size = configurations?.getOutputSizes(ImageFormat.YUV_420_888)
             ?.minByOrNull { it.width.toLong() * it.height }
             ?: error("Camera $id exposes no YUV capture sizes.")
+        val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
         val thread = HandlerThread("acit-camera-fixture").apply { start() }
         val handler = Handler(thread.looper)
         val opened = CompletableFuture<CameraDevice>()
         val configured = CompletableFuture<CameraCaptureSession>()
         val observed = CompletableFuture<String>()
-        val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
+        var previousTimestamp = 0L
+        var received = 0
         try {
             reader.setOnImageAvailableListener({ available ->
                 try {
                     available.acquireLatestImage()?.use { image ->
+                        check(image.width == size.width && image.height == size.height)
+                        check(image.format == ImageFormat.YUV_420_888 && image.planes.size == 3)
+                        check(image.timestamp > previousTimestamp) { "Camera timestamp did not advance" }
+                        previousTimestamp = image.timestamp
                         val y = center(image, 0)
                         val u = center(image, 1)
                         val v = center(image, 2)
-                        val evidence = "camera=$id ${size.width}x${size.height} center YUV=$y,$u,$v"
-                        if (y in 40..120 && u in 55..130 && v >= 185 && v - u >= 65) {
-                            observed.complete(evidence)
+                        val isRed = y in 40..120 && u in 55..130 && v >= 185 && v - u >= 65
+                        if (!expectRed || isRed) {
+                            received++
+                            if (received == 3) {
+                                observed.complete("camera=$id ${size.width}x${size.height} " +
+                                    "frames=$received timestamp_ns=${image.timestamp} center YUV=$y,$u,$v")
+                            }
                         }
                     }
                 } catch (failure: Exception) {
@@ -62,6 +72,7 @@ internal object CameraFixture {
                     device.close()
                     val failure = IllegalStateException("Camera $id $message")
                     opened.completeExceptionally(failure)
+                    configured.completeExceptionally(failure)
                     observed.completeExceptionally(failure)
                 }
             }, handler)

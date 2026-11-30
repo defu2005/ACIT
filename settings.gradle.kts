@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ACIT"
 include(":android:app")
+include(":android:camera-test")

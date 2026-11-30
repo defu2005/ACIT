@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "org.acit"
+    sourceSets["androidTest"].java.srcDir("../test-support/src/main/java")
     compileSdk = 35
     ndkVersion = "27.2.12479018"
 

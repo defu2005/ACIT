@@ -30,7 +30,7 @@ class FrameDeliveryInstrumentation : Instrumentation() {
                     "front" -> CameraCharacteristics.LENS_FACING_FRONT
                     else -> error("red_fixture_camera must be back or front")
                 }
-                CameraFixture.verifyRed(targetContext, facing)
+                CameraFixture.verify(targetContext, facing, expectRed = true)
             }
             val playback = if (playbackFixtures) PlaybackFixture.verify(targetContext, context) else null
             val activity = if (activityFixture) ActivityFixture.verify(this) else null

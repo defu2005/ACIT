@@ -76,12 +76,14 @@ jobs:
             fi
           done
           command -v sdkmanager
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           { git rev-parse HEAD; uname -a; java -version; sdkmanager --list_installed; } > evidence/environment.txt 2>&1
       - name: Assemble APKs, run lint and record dependencies
         run: |
           echo '2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c
-          ./gradlew --no-daemon :android:app:assembleDebug :android:app:assembleDebugAndroidTest :android:app:lintDebug 2>&1 | tee evidence/gradle.log
+          ./gradlew --no-daemon :android:app:assembleDebug :android:app:assembleDebugAndroidTest :android:app:lintDebug \
+            :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest 2>&1 | tee evidence/gradle.log
           ./gradlew --no-daemon :android:app:dependencies --configuration debugRuntimeClasspath > evidence/dependencies.txt
           ./gradlew --no-daemon :android:app:dependencies --configuration debugAndroidTestRuntimeClasspath > evidence/test-dependencies.txt
           unzip -p gradle/wrapper/gradle-wrapper.jar META-INF/LICENSE > evidence/gradle-wrapper-license.txt
@@ -95,16 +97,40 @@ jobs:
           fi
           sudo chown "$USER" /dev/kvm
           sdkmanager emulator 'system-images;android-35;google_apis;x86_64'
-          echo no | avdmanager create avd --force --name acit-ci --package 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/acit-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name acit-ci --path "$ANDROID_AVD_HOME/acit-ci.avd" \
+            --package 'system-images;android-35;google_apis;x86_64' <<< no
           export ANDROID_SERIAL=emulator-5554
-          "$ANDROID_HOME/emulator/emulator" -avd acit-ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > evidence/emulator.log 2>&1 &
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -list-avds | tee evidence/avds.txt
+          grep -qx acit-ci evidence/avds.txt
+          "$emulator" -help-camera-back > evidence/emulator-camera-options.txt 2>&1
+          back_camera=emulated
+          expect_red=false
+          if grep -q 'videofile:' evidence/emulator-camera-options.txt; then
+            back_camera="videofile:$PWD/android/app/src/androidTest/assets/red.mp4"
+            expect_red=true
+          else
+            echo 'SKIPPED: camera video fixture option unavailable' > evidence/camera-video-fixture.txt
+          fi
+          "$emulator" -avd acit-ci -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
+            -camera-back "$back_camera" -camera-front emulated > evidence/emulator.log 2>&1 &
           emulator_pid=$!
           cleanup() {
             timeout 15 adb logcat -d > evidence/logcat.txt 2>&1 || true
             timeout 15 adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true
           }
           trap cleanup EXIT
-          timeout 300 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 5; done'
+          deadline=$((SECONDS + 360))
+          until [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              tail -n 60 evidence/emulator.log
+              exit 1
+            fi
+            sleep 5
+          done
           adb shell getprop > evidence/device-properties.txt
           adb shell input keyevent 82
           adb install -t android/app/build/outputs/apk/debug/app-debug.apk
@@ -113,6 +139,17 @@ jobs:
             org.acit.test/org.acit.FrameDeliveryInstrumentation | tee evidence/instrumentation.txt
           grep -q 'INSTRUMENTATION_CODE: -1' evidence/instrumentation.txt
           test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' evidence/instrumentation.txt)" -eq 3
+          adb install -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk
+          adb install -t android/camera-test/build/outputs/apk/androidTest/debug/camera-test-debug-androidTest.apk
+          adb shell pm grant org.acit.cameratest android.permission.CAMERA
+          for facing in back front; do
+            red=false
+            if [[ "$facing" == back ]]; then red="$expect_red"; fi
+            timeout 150 adb shell am instrument -w -e facing "$facing" -e expect_red "$red" \
+              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camera-$facing.txt"
+            grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camera-$facing.txt"
+            grep -q 'PASS: Camera2 consumer' "evidence/camera-$facing.txt"
+          done
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
@@ -120,6 +157,7 @@ jobs:
           path: |
             evidence/
             android/app/build/outputs/apk/
+            android/camera-test/build/outputs/apk/
             android/app/build/reports/lint-results-debug.*
 
   ios:
