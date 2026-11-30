@@ -20,6 +20,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.acit.mobile
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "ACIT reads camera frames when you run a camera hardware test."
         SWIFT_VERSION: 5.0
         SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/ACIT/Bridge.h"
         CLANG_CXX_LANGUAGE_STANDARD: c++20

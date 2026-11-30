@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Kiểm thử AVCaptureSession trên iOS
+
+- **Phạm vi.** Xác nhận camera vật lý trước và sau giao frame cho consumer native.
+- **Quyết định.** Bắt đầu phiên do XCTest sở hữu, khóa CVPixelBuffer chỉ đọc trong callback và chuyển view BGRA cho core. XCTest bỏ qua bài camera thật trên simulator.
+- **Lý do.** AVCaptureVideoDataOutput quản lý định dạng và khung đến từ cảm biến. Consumer kiểm tra riêng timestamp nguồn và media time của core.
+- **Phương án khác.** Chạy playback tổng hợp trên simulator vẫn tự động hóa được kiểm thử pipeline media. Camera vật lý cần thiết bị ký và quyền camera.
+- **Bằng chứng.** [XCTest](../ios/ACITTests/HardwareCameraTests.swift), [hướng dẫn](IOS.md) và [AVFoundation](https://developer.apple.com/documentation/avfoundation/avcapturevideodataoutput).
+
 ## 2026-11-30 — Kiểm thử đầu nhận camera NDK
 
 - **Phạm vi.** Đọc khung thực qua camera2ndk ở ứng dụng Android kiểm thử.
