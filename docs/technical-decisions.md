@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Lập lịch playback theo deadline monotonic
+
+- **Phạm vi.** Pacing Android và iOS cho cả preview và đầu nhận headless.
+- **Quyết định.** Tính deadline kế tiếp từ deadline trước. Nếu xử lý đã vượt mốc, đặt lại tại thời điểm hiện tại. Pause và resume đặt lại mốc.
+- **Lý do.** Tính lại từ lúc callback tỉnh ở mọi tick cộng dồn trễ scheduler. Giữ mốc liên tục giúp bám FPS mục tiêu khi tải cho phép, còn rebase tránh bù nhiều frame sau một lần nghẽn.
+- **Bằng chứng.** [Android](../android/app/src/main/java/org/acit/Playback.kt), [iOS](../ios/ACIT/Playback.swift) và [benchmark](BENCHMARK.md#mobile-benchmark-harness).
+
 ## 2026-12-01 — Kiểm thử phiên dài và khởi động lại
 
 - **Phạm vi.** Đo độ ổn định của luồng synthetic 720p/30 tại đầu nhận Android và iOS.

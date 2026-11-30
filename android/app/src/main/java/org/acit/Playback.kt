@@ -53,6 +53,7 @@ internal class Playback(
     private var tickStartedNs = 0L
     private var firstDeliveryNs: Long? = null
     private var firstSequence = 0L
+    private var tickDeadlineNs: Long? = null
 
     fun start() = worker.execute {
         guarded {
@@ -77,6 +78,7 @@ internal class Playback(
             check(status == 0) { "Cannot change playback state." }
             paused = value
             firstDeliveryNs = null
+            tickDeadlineNs = null
         }
     }
 
@@ -108,8 +110,11 @@ internal class Playback(
                 position++
             }
             if (stopped.get()) return@guarded
-            val delay = (1_000_000_000L / config.fps - (SystemClock.elapsedRealtimeNanos() - startNs))
-                .coerceAtLeast(0)
+            val now = SystemClock.elapsedRealtimeNanos()
+            val nominal = (tickDeadlineNs ?: startNs) + 1_000_000_000L / config.fps
+            val next = nominal.coerceAtLeast(now)
+            tickDeadlineNs = next
+            val delay = next - now
             worker.schedule({ tick(buffers) }, delay, TimeUnit.NANOSECONDS)
         }
     }

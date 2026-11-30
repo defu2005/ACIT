@@ -196,15 +196,16 @@ enum Playback {
         defer { consumerContext.release() }
         var position = 0
         var paused = false
+        var tickDeadline = clock.now
 
         while !Task.isCancelled {
-            let deadline = clock.now.advanced(by: period)
             let requested = await control.paused
             if requested != paused {
                 let result = requested ? acit_pause(session) : acit_resume(session)
                 guard result == ACIT_OK else { throw PlaybackError.session }
                 paused = requested
                 consumer.resetRate()
+                tickDeadline = clock.now
             }
             if !paused {
                 consumer.beginFrame(at: clock.now)
@@ -241,7 +242,8 @@ enum Playback {
                 guard result == ACIT_OK else { throw consumer.failure ?? PlaybackError.preview }
                 position += 1
             }
-            try await clock.sleep(until: deadline)
+            tickDeadline = max(tickDeadline.advanced(by: period), clock.now)
+            try await clock.sleep(until: tickDeadline, tolerance: .zero)
         }
     }
 

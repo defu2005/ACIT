@@ -14,6 +14,8 @@ Reproduce with `python3 tools/benchmark.py build/host --size WIDTHxHEIGHT --fps 
 
 Android and iOS report measured delivery FPS from the first and latest callback arrival on a monotonic clock. The estimate restarts after pause or resume. The per-frame time to callback covers source frame acquisition, rendering and delivery to the native callback. The displayed drop count covers the preview queue. These measurements describe the app pipeline. Sensor-to-display latency and device benchmark runs remain separate acceptance items.
 
+Playback schedules against the previous monotonic deadline to avoid accumulating wake-up delay. When processing misses the next deadline, it rebases at the current time. Pause and resume reset the pacing anchor. Media sequence and timestamps still describe delivered frames.
+
 ## Mobile benchmark harness
 
 The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmarkTests` each measure 60 consecutive synthetic RGBA callbacks at 720p/30, 1080p/30 and 1080p/60. Each run checks dimensions, sequence and media timestamps, then reports delivered FPS, elapsed time to first callback and p95 absolute deviation from the nominal callback interval. The measurements use headless playback, including source draw, conversion and the native callback. CI keeps the logs and the XCTest result bundle.
