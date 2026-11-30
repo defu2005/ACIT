@@ -421,3 +421,11 @@
 - **Lý do.** Kết quả YUV chỉ chứng minh luồng phân tích. Ảnh tĩnh cần request riêng và bằng chứng nội dung từ đúng đầu ra camera.
 - **Phương án khác.** Mã hóa JPEG từ YUV sẽ kiểm tra bộ mã hóa ứng dụng và bỏ qua đầu ra JPEG do camera cấu hình.
 - **Bằng chứng.** [camera2ndk probe](../android/camera-test/src/main/cpp/ndk_camera.cpp) và [hợp đồng JNI](../android/camera-test/src/main/java/org/acit/cameratest/NativeCamera.kt). Đã kiểm tra descriptor Kotlin bằng `javap`. Runtime chờ CI.
+
+## 2026-12-01 — Đối chiếu camera gốc sau bài HAL
+
+- **Phạm vi.** Thu bằng chứng trên image AOSP/Cuttlefish đã có virtual provider.
+- **Quyết định.** Cho phép chỉ định một camera gốc khác ID. Xác minh nó thuộc provider khác trong dump và chụp YUV/JPEG sau phiên kiểm tra camera ảo, lưu hai log riêng.
+- **Lý do.** Kiểm thử riêng camera ảo chưa chứng minh camera gốc còn khả dụng sau khi dùng provider.
+- **Phương án khác.** Chỉ liệt kê ID không xác minh được mở thiết bị và nhận dữ liệu.
+- **Bằng chứng.** [Công cụ lab](../tools/check_camera_lab.py) và [kiểm thử host](../tests/camera_lab_test.py) đạt với phản hồi ADB mô phỏng. Kết quả runtime HAL vẫn cần image lab.

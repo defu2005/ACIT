@@ -16,7 +16,8 @@ Use an authorized AOSP/Cuttlefish userdebug target with the provider, its fixtur
 
 ```sh
 python3 tools/check_camera_lab.py --serial TEST_SERIAL --camera-id TEST_CAMERA_ID \
-  --require-aosp-provider --evidence build/evidence/aosp-camera
+  --require-aosp-provider --baseline-camera-id BASELINE_CAMERA_ID \
+  --evidence build/evidence/aosp-camera
 ```
 
-The tool checks for the upstream Binder provider `android.hardware.camera.provider.ICameraProvider/virtual/0` on userdebug and requires an exact ID under the virtual device namespace in the camera service dump. It records the target fingerprint, model, API level, ABI and selected ID, then opens that exact ID with Camera2 and checks the red YUV and decoded JPEG pixels. Keep the manifest, image hashes and fixture registration log alongside these results. CI exercises the same consumer checks on a red-image AVD. [Upstream dump format](https://android.googlesource.com/platform/frameworks/av/+/e2f098935447ca4945946de5cb69db843fe3f003/services/camera/libcameraservice/common/CameraProviderManager.cpp)
+The tool checks for the upstream Binder provider `android.hardware.camera.provider.ICameraProvider/virtual/0` on userdebug and requires an exact ID under the virtual device namespace in the camera service dump. It records the target fingerprint, model, API level, ABI and selected IDs, then opens the fixture ID with Camera2 and checks the red YUV and decoded JPEG pixels. If a baseline ID is supplied, the tool verifies its registration under another provider and requires it to keep delivering YUV and JPEG after the virtual camera probe. Keep the manifest, image hashes and fixture registration log alongside these results. CI exercises the fixture consumer check on a red-image AVD. [Upstream dump format](https://android.googlesource.com/platform/frameworks/av/+/e2f098935447ca4945946de5cb69db843fe3f003/services/camera/libcameraservice/common/CameraProviderManager.cpp)
