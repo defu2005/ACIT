@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142270297152](https://github.com/defu2005/ACIT/actions/runs/46538384541/job/142270297152) at `0d778e2` verified that 90° clockwise rotation moved the first and last synthetic bars to the top and bottom at the native RGBA consumer. The Simulator suite and unsigned arm64 device build passed.
+
 [Android job 142264211689](https://github.com/defu2005/ACIT/actions/runs/46536644983/job/142264211689) at `d4b0f3a` passed on API 29, API 35 and the API 35 guest with 16 KB pages. The headless RGBA consumer checked both pixel locations for the 90° clockwise synthetic bars on each guest. The playback test also verified the rotated H.264 fixture through the compatibility path.
 
 [iOS job 142264211065](https://github.com/defu2005/ACIT/actions/runs/46536644983/job/142264211065) at `d4b0f3a` passed Simulator XCTest and the unsigned arm64 build. The 1080p/30 bi-planar YUV reader passed format, pixel, alpha and timestamp checks and delivered 1.96 FPS, compared with 1.81 FPS with BGRA. The still-image preview test also passed the same-image identity check on successive callbacks. [Benchmark details](BENCHMARK.md#ios-avc-playback)
