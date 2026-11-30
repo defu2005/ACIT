@@ -8,7 +8,7 @@ import XCTest
 @testable import ACIT
 
 final class PlaybackTests: XCTestCase {
-    private enum SinkError: Error { case intentionallyRejected }
+    private enum SinkError: Error { case intentionallyRejected, verifiedLoop }
 
     func testStillImageFitAndFillReachConsumer() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
@@ -101,6 +101,38 @@ final class PlaybackTests: XCTestCase {
             }
         }
         XCTAssertEqual(count.withLock { $0 }, 15)
+    }
+
+    func testSequentialVideoReachesEOFAndLoopPreservesOutputClock() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-blue", withExtension: "mp4"))
+        for loop in [false, true] {
+            let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 15,
+                                        loop: loop, quarterTurns: 0, mirror: false, fill: false)
+            let count = OSAllocatedUnfairLock(initialState: UInt64(0))
+            do {
+                try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+                    let bytes = try XCTUnwrap(frame.rgba)
+                    XCTAssertEqual(frame.width, 64)
+                    XCTAssertEqual(frame.height, 48)
+                    let center = 24 * frame.row_stride + 32 * 4
+                    try count.withLock { sequence in
+                        XCTAssertEqual(frame.sequence, sequence)
+                        XCTAssertEqual(frame.presentation_ns, Int64(sequence) * 1_000_000_000 / 15)
+                        let red = sequence % 12 < 6
+                        XCTAssertGreaterThan(bytes[center + (red ? 0 : 2)], 190, "Frame \(sequence)")
+                        XCTAssertLessThan(bytes[center + (red ? 2 : 0)], 55, "Frame \(sequence)")
+                        XCTAssertLessThan(bytes[center + 1], 55, "Frame \(sequence)")
+                        XCTAssertEqual(bytes[center + 3], 255)
+                        sequence += 1
+                        if sequence == 13 { throw SinkError.verifiedLoop }
+                    }
+                }
+                XCTAssertFalse(loop, "Loop ended before returning to the red frames.")
+            } catch SinkError.verifiedLoop {
+                XCTAssertTrue(loop, "The non-looping source continued beyond EOF.")
+            }
+            XCTAssertEqual(count.withLock { $0 }, loop ? 13 : 12)
+        }
     }
 
     func testSyntheticSourceKeepsItsDimensions() throws {

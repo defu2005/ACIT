@@ -341,3 +341,11 @@
 - **Lý do.** Cần xác minh pixel và timestamp tại PID riêng. Một slot giới hạn bộ nhớ và giữ thứ tự khi consumer xử lý chậm.
 - **Phương án khác.** Gửi mỗi khung trực tiếp qua Binder sẽ đưa dữ liệu ảnh vào buffer giao dịch. Dùng nhiều slot sẽ cần thêm giao thức quản lý quyền sở hữu.
 - **Bằng chứng.** [Service debug](../android/app/src/debug/java/org/acit/FrameConsumerService.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt) và [SharedMemory](https://developer.android.com/reference/android/os/SharedMemory). Runtime chờ CI.
+
+## 2026-12-01 — Xác minh EOF và lặp video trên iOS
+
+- **Phạm vi.** Consumer RGBA của luồng AVAssetReader.
+- **Quyết định.** Dùng lại fixture AVC đỏ–xanh từ Android. Kiểm tra 12 khung theo sequence, màu và timestamp, rồi kiểm tra khung thứ 13 khi bật lặp.
+- **Lý do.** Video một màu không phân biệt được việc tiếp tục đọc đúng PTS với việc lặp lại cùng một khung. Kiểm tra tại consumer cũng xác minh đồng hồ đầu ra đi tiếp khi nguồn quay lại đầu.
+- **Phương án khác.** Tạo fixture riêng trên iOS sẽ làm hai bài kiểm thử phụ thuộc vào hai file khác nhau.
+- **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackTests.swift) và [nguồn fixture](CODE_PROVENANCE.md). Runtime chờ CI.
