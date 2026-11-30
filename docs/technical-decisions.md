@@ -357,3 +357,11 @@
 - **Lý do.** Kết quả CameraX không xác minh đường ghi hình của consumer Camera2. MediaRecorder cung cấp mã hóa H.264 qua SDK.
 - **Phương án khác.** Dùng MediaCodec và MediaMuxer trực tiếp cần tự điều phối thêm việc mã hóa và hoàn tất file cho bài kiểm thử.
 - **Bằng chứng.** [Probe Camera2](../android/camera-test/src/androidTest/java/org/acit/cameratest/Camera2Recording.kt), [đọc lại MP4](../android/camera-test/src/androidTest/java/org/acit/cameratest/RecordedVideo.kt) và [workflow](../.github/workflows/verification.yml). Runtime chờ CI.
+
+## 2026-12-01 — Sửa bước xác minh artifact iOS arm64
+
+- **Phạm vi.** Cập nhật mục build CI cho iPhone/iPad arm64.
+- **Quyết định.** Dùng `lipo -archs` với đường dẫn executable và lưu kết quả kiến trúc. Kiểm tra nền tảng bằng `vtool` trên slice arm64 của app, XCTest và debug dylib nếu Xcode tạo file này.
+- **Lý do.** Xcode đã link app và XCTest trên `iphoneos`, nhưng lời gọi trước khiến `lipo` đọc đường dẫn như tên kiến trúc và dừng trước khi tạo archive.
+- **Phương án khác.** Đổi thứ tự đối số của `-verify_arch` sẽ giữ kiểm tra, còn `-archs` cung cấp log kiến trúc để đối chiếu.
+- **Bằng chứng.** [Job đầu tiên](https://github.com/defu2005/ACIT/actions/runs/46519797900/job/142205151657), [workflow](../.github/workflows/verification.yml) và [tài liệu lipo](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary).

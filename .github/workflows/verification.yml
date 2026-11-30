@@ -330,12 +330,15 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$derived" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee device-evidence/xcodebuild.log
           products="$derived/Build/Products/Debug-iphoneos"
-          test_bundle=$(find "$products" -type d -name ACITTests.xctest -print)
-          for binary in "$products/ACIT.app/ACIT" "$test_bundle/ACITTests"; do
-            xcrun lipo -verify_arch arm64 "$binary"
-            report="device-evidence/$(basename "$binary")-macho.txt"
-            xcrun vtool -show-build "$binary" | tee "$report"
-            grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' "$report"
+          app="$products/ACIT.app"
+          binaries=("$app/ACIT" "$app/PlugIns/ACITTests.xctest/ACITTests")
+          if [[ -f "$app/ACIT.debug.dylib" ]]; then binaries+=("$app/ACIT.debug.dylib"); fi
+          for binary in "${binaries[@]}"; do
+            report="device-evidence/$(basename "$binary")"
+            xcrun lipo -archs "$binary" | tee "$report-archs.txt"
+            grep -Eq '(^|[[:space:]])arm64([[:space:]]|$)' "$report-archs.txt"
+            xcrun vtool -arch arm64 -show-build "$binary" | tee "$report-macho.txt"
+            grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' "$report-macho.txt"
           done
           ditto -c -k --keepParent "$products" device-evidence/ACIT-unsigned-iphoneos.zip
           (cd device-evidence && shasum -a 256 ACIT-unsigned-iphoneos.zip > sha256.txt)
