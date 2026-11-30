@@ -2,6 +2,9 @@ name: ACIT
 options:
   deploymentTarget:
     iOS: "17.0"
+settings:
+  base:
+    HEADER_SEARCH_PATHS: "$(SRCROOT)/../core/include"
 targets:
   ACIT:
     scheme:
@@ -19,7 +22,6 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: 5.0
         SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/ACIT/Bridge.h"
-        HEADER_SEARCH_PATHS: "$(SRCROOT)/../core/include"
         CLANG_CXX_LANGUAGE_STANDARD: c++20
         TARGETED_DEVICE_FAMILY: "1,2"
   ACITTests:

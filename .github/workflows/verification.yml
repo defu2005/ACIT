@@ -68,6 +68,14 @@ jobs:
       - name: Install pinned SDK packages and record environment
         run: |
           mkdir -p evidence
+          for sdk_bin in "$ANDROID_HOME"/cmdline-tools/*/bin; do
+            if [[ -x "$sdk_bin/sdkmanager" ]]; then
+              echo "$sdk_bin" >> "$GITHUB_PATH"
+              export PATH="$sdk_bin:$PATH"
+              break
+            fi
+          done
+          command -v sdkmanager
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
           { git rev-parse HEAD; uname -a; java -version; sdkmanager --list_installed; } > evidence/environment.txt 2>&1
       - name: Assemble APKs, run lint and record dependencies
