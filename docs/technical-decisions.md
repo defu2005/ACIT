@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Bằng chứng đóng gói APK
+
+- **Phạm vi.** Kiểm tra lại APK sau khi thêm libyuv, cho cả arm64-v8a và x86_64.
+- **Quyết định.** Build cả release chưa ký, dùng công cụ Android SDK kiểm tra debug signature và ZIP alignment 16 KB. Kiểm tra load segment ELF và so từng byte notice đã đóng gói.
+- **Lý do.** Kết quả đóng gói từ commit trước libyuv không chứng minh APK mới. Các bước dùng đúng NDK và build-tools đã ghim.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn Android](https://developer.android.com/guide/practices/page-sizes).
+
 ## 2026-12-01 — Lập lịch playback theo deadline monotonic
 
 - **Phạm vi.** Pacing Android và iOS cho cả preview và đầu nhận headless.

@@ -43,6 +43,8 @@ For a physical device set the development team in Xcode or pass `DEVELOPMENT_TEA
 
 ## Continuous integration
 
+The Android job also assembles an unsigned release APK. It verifies both signed debug APKs, checks APK alignment at 16 KB and checks the load segments of the app and test-harness libraries for both shipped ABIs. It compares packaged libyuv notices with the repository copies. The alignment check validates packaging. A 16 KB Android runtime remains a separate test.
+
 The [verification workflow](../.github/workflows/verification.yml) runs Linux Release and ASan/UBSan builds with both CTest cases, Android debug and instrumentation APK builds with lint, and iOS Simulator XCTest on macOS. With KVM, Android CI runs JNI, playback and activity instrumentation and installs the separate `org.acit.cameratest` consumer to read Camera2 frames from front and rear cameras. When the emulator advertises video input, the rear Camera2 test requires the red fixture to reach its YUV reader. The workflow records when KVM or the video option is unavailable.
 
 Download each job's artifact from the [workflow runs](https://github.com/defu2005/ACIT/actions/workflows/verification.yml). Artifact names include the checked-out commit SHA. The Android job checks the Gradle Wrapper JAR and its license, and saves the app and test dependency reports. The iOS job verifies the XcodeGen archive digest and saves its license. These checks cover selected build tools. A full transitive release audit is tracked separately.
