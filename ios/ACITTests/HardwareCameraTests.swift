@@ -14,9 +14,7 @@ final class HardwareCameraTests: XCTestCase {
     }
 
     private func verifyCamera(at position: AVCaptureDevice.Position) async throws {
-        #if targetEnvironment(simulator)
-        throw XCTSkip("Physical camera capture is verified on a provisioned device.")
-        #else
+        try XCTSkipIf(Self.isSimulator, "Physical camera capture is verified on a provisioned device.")
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) else {
             throw XCTSkip("A physical wide-angle camera at this position is required.")
         }
@@ -67,6 +65,13 @@ final class HardwareCameraTests: XCTestCase {
         attachment.name = "AVCaptureSession frame evidence"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    private static var isSimulator: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return false
         #endif
     }
 }

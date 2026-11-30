@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Run 46394220681](https://github.com/defu2005/ACIT/actions/runs/46394220681/job/141763995840) at `90435ca` passed Android API 35 instrumentation, including CameraX on both facings. Preview streamed, each YUV analysis probe read three 640×480 frames with advancing timestamps, and the still capture callback delivered JPEG. The rear report recorded 90° analysis rotation and a 1280×960 JPEG. The front report recorded 270° rotation and a 1920×1440 JPEG.
+
 [Run 46393696384](https://github.com/defu2005/ACIT/actions/runs/46393696384/job/141762207451) at `3bbd69b` passed Android API 35 runtime. The independent Camera2 consumer received three frames per camera and the rear video fixture produced center YUV `80,90,237`. Both Camera1 facings produced NV21 callbacks, a JPEG and another preview frame after restart. The three ACIT app probes also passed. This run predates CameraX and the NDK probe.
 
 [Run 46393237055](https://github.com/defu2005/ACIT/actions/runs/46393237055) at `b576e03` passed both Linux jobs. iOS Simulator passed all four XCTest cases, including AVC delivery, consumer error and restart. Android's API 35 x86_64 accelerated AVD reported PASS for JNI lifecycle, headless synthetic/PNG/AVC frames and the visible activity preview. The old status parser stopped the job before running the separate camera app.
