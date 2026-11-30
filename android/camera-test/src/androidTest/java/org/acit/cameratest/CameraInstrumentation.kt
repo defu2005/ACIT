@@ -6,6 +6,7 @@ import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Bundle
 import org.acit.CameraFixture
+import java.util.concurrent.TimeUnit
 
 class CameraInstrumentation : Instrumentation() {
     private var arguments: Bundle? = null
@@ -24,17 +25,26 @@ class CameraInstrumentation : Instrumentation() {
                 else -> error("facing must be front or back")
             }
             val expectRed = arguments?.getString("expect_red") == "true"
+            val api = arguments?.getString("camera_api", "camera2") ?: "camera2"
             val foreground = startActivitySync(Intent().apply {
                 setClassName(targetContext.packageName, "org.acit.cameratest.CameraTestActivity")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
+            }) as CameraTestActivity
             val evidence = try {
-                CameraFixture.verify(targetContext, facing, expectRed)
+                when (api) {
+                    "camera1" -> {
+                        val surface = foreground.previewSurface.get(10, TimeUnit.SECONDS)
+                        LegacyCameraFixture.verify(surface, facing == CameraCharacteristics.LENS_FACING_FRONT,
+                            foreground.display?.rotation ?: 0)
+                    }
+                    "camera2" -> CameraFixture.verify(targetContext, facing, expectRed)
+                    else -> error("camera_api must be camera1 or camera2")
+                }
             } finally {
                 runOnMainSync { foreground.finish() }
             }
             finish(Activity.RESULT_OK, Bundle().apply {
-                putString("stream", "PASS: Camera2 consumer $evidence\n")
+                putString("stream", "PASS: $api consumer $evidence\n")
             })
         } catch (failure: Throwable) {
             finish(Activity.RESULT_CANCELED, Bundle().apply {

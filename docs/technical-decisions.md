@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Kiểm thử Camera1
+
+- **Phạm vi.** Camera1 preview, frame callback, JPEG và phục hồi preview trên ứng dụng kiểm thử riêng.
+- **Quyết định.** Dùng Camera1 chính thức, SurfaceView và buffer callback NV21. Ghi thời điểm callback bằng đồng hồ monotonic và kiểm tra preview sau khi chụp.
+- **Lý do.** Harness cần đọc callback từ thiết bị camera thật của môi trường kiểm thử. Camera1 không cung cấp timestamp sensor trong preview callback.
+- **Phương án khác.** Camera2 ImageReader có timestamp trong frame nhưng không kiểm tra được hợp đồng của Camera1.
+- **Bằng chứng.** [Harness](../android/camera-test/src/androidTest/java/org/acit/cameratest/LegacyCameraFixture.kt), [API Android](https://developer.android.com/reference/android/hardware/Camera) và [CI](../.github/workflows/verification.yml).
+
 ## 2026-11-30 — Đầu nhận khung hình Android
 
 - **Phạm vi.** Kiểm thử luồng media JNI ở một đầu nhận không cần giao diện.

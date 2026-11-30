@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Run 46392741926](https://github.com/defu2005/ACIT/actions/runs/46392741926) at `7e58d39` booted the accelerated Android AVD and installed both ACIT APKs. The JNI, playback and activity probes each reported PASS. The CI gate failed before launching the independent camera consumer because the formatted instrumentation stream omits the terminal status code. The next workflow requests raw output and checks both the instrumentation code and evidence lines.
+
 [Run 46390127342](https://github.com/defu2005/ACIT/actions/runs/46390127342) checked commit `829fdad62f22b8c39cbe9247b155868ac63b0fc6`. Both Linux jobs and iOS Simulator XCTest passed. The Android APK builds, lint, dependency reports and wrapper license check passed. The Android runtime step timed out before installation. The uploaded logs show the emulator could not find the AVD and `adb` was absent from PATH.
 
 [Run 46389481662](https://github.com/defu2005/ACIT/actions/runs/46389481662) checked commit `ad2c53d0be9461bedc2ea8c2772eec9742c192de`. Linux Release and sanitizer jobs passed. Android could not find the hosted SDK command-line tools on PATH. The iOS application compiled, but the XCTest target could not resolve a header through the application module's bridging header. The workflow now finds the installed SDK tools and the XcodeGen project applies the C include path to both targets.

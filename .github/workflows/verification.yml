@@ -135,7 +135,7 @@ jobs:
           adb shell input keyevent 82
           adb install -t android/app/build/outputs/apk/debug/app-debug.apk
           adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 300 adb shell am instrument -w -e playback_fixtures true -e activity_fixture true \
+          timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true \
             org.acit.test/org.acit.FrameDeliveryInstrumentation | tee evidence/instrumentation.txt
           grep -q 'INSTRUMENTATION_CODE: -1' evidence/instrumentation.txt
           test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' evidence/instrumentation.txt)" -eq 3
@@ -145,10 +145,14 @@ jobs:
           for facing in back front; do
             red=false
             if [[ "$facing" == back ]]; then red="$expect_red"; fi
-            timeout 150 adb shell am instrument -w -e facing "$facing" -e expect_red "$red" \
+            timeout 150 adb shell am instrument -w -r -e facing "$facing" -e expect_red "$red" \
               org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camera-$facing.txt"
             grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camera-$facing.txt"
-            grep -q 'PASS: Camera2 consumer' "evidence/camera-$facing.txt"
+            grep -q 'PASS: camera2 consumer' "evidence/camera-$facing.txt"
+            timeout 100 adb shell am instrument -w -r -e facing "$facing" -e camera_api camera1 \
+              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camera1-$facing.txt"
+            grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camera1-$facing.txt"
+            grep -q 'PASS: camera1 consumer' "evidence/camera1-$facing.txt"
           done
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
