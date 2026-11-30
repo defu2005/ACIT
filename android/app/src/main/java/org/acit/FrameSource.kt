@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import java.io.IOException
 import java.util.concurrent.CancellationException
 import kotlin.math.roundToInt
 
@@ -22,7 +23,11 @@ internal interface FrameSource : AutoCloseable {
             requireSequentialVideo: Boolean = false, isCancelled: () -> Boolean = { false }): FrameSource {
             if (uri == null) return ColorBars(width, height)
             return when (context.contentResolver.getType(uri)?.substringBefore('/')) {
-                "image" -> StillImage(context, uri, width, height)
+                "image" -> try {
+                    StillImage(context, uri, width, height)
+                } catch (failure: IOException) {
+                    throw IllegalStateException("Cannot decode the selected image.", failure)
+                }
                 "video" -> if (requireSequentialVideo) SequentialVideoFrames.open(context, uri, isCancelled)
                     else CompatibleVideo(context, uri, width, height, isCancelled)
                 else -> error("Choose a local image or video with a recognized type.")
@@ -54,7 +59,7 @@ private class CompatibleVideo(
             VideoFrames(context, uri, width, height)
         } catch (fallbackFailure: Exception) {
             fallbackFailure.addSuppressed(failure)
-            throw fallbackFailure
+            throw IllegalStateException("Cannot open the selected video.", fallbackFailure)
         }
     }
 

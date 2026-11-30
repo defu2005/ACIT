@@ -46,11 +46,12 @@ internal object PlaybackFixture {
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
                 verifySequentialTimeline(context, assets)
                 verifyRotatedVideo(context, assets)
+                verifyInvalidMediaRecovery(context, image, video)
                 val previewDrops = verifyPreviewBackpressure(context)
                 val consumerPid = ProcessPlaybackFixture.verify(context, video)
                 return "synthetic, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
-                    "Compatibility playback delivered the rotated H.264 fixture. " +
+                    "Compatibility playback delivered the rotated H.264 fixture. Damaged PNG and MP4 reported errors and recovered. " +
                     "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
                     "Consumer process $consumerPid verified three shared-memory H.264 frames."
             } finally {
@@ -59,6 +60,30 @@ internal object PlaybackFixture {
         } finally {
             context.contentResolver.delete(image, null, null)
         }
+    }
+
+    private fun verifyInvalidMediaRecovery(context: Context, validImage: Uri, validVideo: Uri) {
+        val fixtures = listOf(
+            Triple(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/png", "Cannot decode the selected image."),
+            Triple(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video/mp4", "Cannot open the selected video."),
+        )
+        for ((collection, mime, message) in fixtures) {
+            val bad = insert(context, collection, "acit-invalid.${mime.substringAfter('/')}", mime) {
+                it.write(byteArrayOf(0, 1, 2, 3))
+            }
+            try {
+                val result = runCatching { capture(context, bad, 160, 90) }
+                val error = result.exceptionOrNull()?.cause
+                check(error is IllegalStateException && error.message == message) {
+                    "Expected $message Received ${result.exceptionOrNull()}."
+                }
+            } finally {
+                context.contentResolver.delete(bad, null, null)
+            }
+        }
+        check(capture(context, validImage, 160, 90) == Color.GREEN)
+        val pixel = capture(context, validVideo, 160, 90, requireSequential = true)
+        check(Color.red(pixel) > 190 && Color.green(pixel) < 55 && Color.blue(pixel) < 55)
     }
 
     private fun verifyPreviewBackpressure(context: Context): Long {

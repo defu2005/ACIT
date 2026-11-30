@@ -365,3 +365,11 @@
 - **Lý do.** Xcode đã link app và XCTest trên `iphoneos`, nhưng lời gọi trước khiến `lipo` đọc đường dẫn như tên kiến trúc và dừng trước khi tạo archive.
 - **Phương án khác.** Đổi thứ tự đối số của `-verify_arch` sẽ giữ kiểm tra, còn `-archs` cung cấp log kiến trúc để đối chiếu.
 - **Bằng chứng.** [Job đầu tiên](https://github.com/defu2005/ACIT/actions/runs/46519797900/job/142205151657), [workflow](../.github/workflows/verification.yml) và [tài liệu lipo](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary).
+
+## 2026-12-01 — Báo lỗi nguồn PNG và MP4 hỏng trên Android
+
+- **Phạm vi.** Mở media trên luồng playback và khởi chạy phiên mới sau lỗi.
+- **Quyết định.** Báo lỗi riêng cho ImageDecoder khi không đọc được ảnh và khi cả hai đường mở video thất bại. Giữ nguyên ngoại lệ gốc trong cause. Instrumentation thử file có MIME đúng và dữ liệu hỏng rồi mở lại PNG và AVC hợp lệ.
+- **Lý do.** Thông báo của SDK phụ thuộc phiên bản. Người dùng cần biết loại nguồn nào bị từ chối và có thể thử lại.
+- **Phương án khác.** Chỉ kiểm tra MIME sẽ bỏ qua dữ liệu hỏng. Kiểm tra trực tiếp decoder sẽ không xác minh callback kết thúc của phiên playback.
+- **Bằng chứng.** [Nguồn playback](../android/app/src/main/java/org/acit/FrameSource.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [ImageDecoder](https://developer.android.com/reference/android/graphics/ImageDecoder). Runtime chờ CI.
