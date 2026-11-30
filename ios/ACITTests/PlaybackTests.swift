@@ -223,6 +223,27 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(Array(data[redBar ..< redBar + 4]), [255, 0, 0, 255])
     }
 
+    func testClockwiseRotationMovesSyntheticBarsAtConsumer() async throws {
+        let config = PlaybackConfig(source: .synthetic, width: 64, height: 48, fps: 30,
+                                    loop: false, quarterTurns: 1, mirror: false, fill: false)
+        do {
+            try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+                let rgba = try XCTUnwrap(frame.rgba)
+                XCTAssertEqual(frame.width, 64)
+                XCTAssertEqual(frame.height, 48)
+                XCTAssertEqual(frame.sequence, 0)
+                XCTAssertEqual(frame.presentation_ns, 0)
+                let top = 4 * frame.row_stride + 38 * 4
+                let bottom = 43 * frame.row_stride + 38 * 4
+                XCTAssertEqual((0..<4).map { rgba[top + $0] }, [255, 255, 255, 255])
+                XCTAssertEqual((0..<4).map { rgba[bottom + $0] }, [0, 0, 255, 255])
+                throw SinkError.intentionallyRejected
+            }
+            XCTFail("Playback returned without a rotated frame.")
+        } catch SinkError.intentionallyRejected {
+        }
+    }
+
     func testHeadlessSinkContinuesWhenPreviewIsNotRead() async throws {
         let config = PlaybackConfig(source: .synthetic, width: 64, height: 48, fps: 30,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)

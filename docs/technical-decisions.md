@@ -572,7 +572,7 @@
 - **Quyết định.** Tạo thời điểm yêu cầu từ số thứ tự và FPS bằng CMTime. Chuẩn hóa PTS bằng CMTimeSubtract, sau đó so sánh bằng CMTimeCompare.
 - **Lý do.** Đổi PTS tuyệt đối sang Double trước khi trừ có thể làm sai phép chọn tại biên nếu nguồn bắt đầu ở thời điểm khác 0.
 - **Phương án khác.** Thêm dung sai vào phép so sánh Double có thể chọn mẫu sớm ở phía trước biên.
-- **Bằng chứng.** [API Core Media](https://developer.apple.com/documentation/coremedia/cmtime-api), [nguồn video](../ios/ACIT/FrameSource.swift), [XCTest hai phía của biên 400 ms](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+- **Bằng chứng.** [API Core Media](https://developer.apple.com/documentation/coremedia/cmtime-api), [nguồn video](../ios/ACIT/FrameSource.swift), [XCTest biên 400 ms, EOF và phát lặp đã đạt trên Simulator](https://github.com/defu2005/ACIT/actions/runs/46535462791/job/142260100505).
 
 ## 2026-12-01 — Dùng lại ảnh preview khi iOS phát lại cùng bitmap
 
@@ -613,3 +613,11 @@
 - **Lý do.** Kết quả rút ngắn hoặc kết thúc bằng lỗi không đủ làm bằng chứng nghiệm thu dù log chứa một dòng tóm tắt.
 - **Phương án khác.** Chỉ dựa vào mã thoát của ADB sẽ bỏ qua trạng thái của instrumentation.
 - **Bằng chứng.** [Kiểm thử hồi quy](../tests/android_soak_evidence_test.py) trong CTest.
+
+## 2026-12-01 — Kiểm tra chiều xoay tại đầu ra RGBA iOS
+
+- **Phạm vi.** Nhánh Core Image khi xoay nguồn tổng hợp iOS 90°.
+- **Quyết định.** Đọc hai vị trí trong cùng callback để kiểm tra thanh trắng và xanh dương đã di chuyển từ hai mép ngang tới đầu và cuối trục dọc.
+- **Lý do.** Kiểm tra transform C++ riêng chưa xác minh phép đổi hệ tọa độ và byte sau khi Core Image dựng ảnh.
+- **Phương án khác.** Kiểm tra hình đồng màu chỉ phát hiện kích thước hoặc vùng đệm, không phát hiện đúng chiều xoay.
+- **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackTests.swift) và [contract phép xoay](API_REFERENCE.md). Runtime chờ CI.
