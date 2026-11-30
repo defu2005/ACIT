@@ -1,8 +1,6 @@
 package org.acit.cameratest
 
 import android.app.Instrumentation
-import android.graphics.Color
-import android.media.MediaMetadataRetriever
 import android.os.SystemClock
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
@@ -90,7 +88,7 @@ internal object CameraXRecording {
             val event = finalized.get(20, TimeUnit.SECONDS)
             check(!event.hasError()) { "CameraX recording failed: ${event.error} ${event.cause}" }
             check(event.recordingStats.numBytesRecorded > 0 && target.length() > 0)
-            return "${inspectVideo(target, expectRed)} pause_event_ns=$pauseAt resume_event_ns=$resumeAt"
+            return "${inspectRecordedVideo(target, expectRed)} pause_event_ns=$pauseAt resume_event_ns=$resumeAt"
         } finally {
             try {
                 instrumentation.runOnMainSync {
@@ -105,27 +103,4 @@ internal object CameraXRecording {
             }
         }
     }
-
-    private fun inspectVideo(file: File, expectRed: Boolean): String =
-        MediaMetadataRetriever().use { reader ->
-            reader.setDataSource(file.absolutePath)
-            val durationMs = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                ?.toLongOrNull() ?: error("Recorded video has no duration")
-            check(durationMs >= 500) { "Recorded video is only ${durationMs}ms" }
-            val frame = checkNotNull(reader.getFrameAtTime(durationMs * 500, MediaMetadataRetriever.OPTION_CLOSEST)) {
-                "Recorded video has no decodable frame"
-            }
-            try {
-                val pixel = frame.getPixel(frame.width / 2, frame.height / 2)
-                val red = Color.red(pixel)
-                val green = Color.green(pixel)
-                val blue = Color.blue(pixel)
-                check(!expectRed || (red >= 175 && green <= 75 && blue <= 75)) {
-                    "Rear fixture is not red in recorded video: $red,$green,$blue"
-                }
-                "video=${frame.width}x${frame.height} duration_ms=$durationMs center_RGB=$red,$green,$blue"
-            } finally {
-                frame.recycle()
-            }
-        }
 }

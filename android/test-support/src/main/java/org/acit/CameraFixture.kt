@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 internal object CameraFixture {
-    private fun cameraId(manager: CameraManager, facing: Int): String? =
+    fun cameraId(manager: CameraManager, facing: Int): String? =
         manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing
         }

@@ -349,3 +349,11 @@
 - **Lý do.** Video một màu không phân biệt được việc tiếp tục đọc đúng PTS với việc lặp lại cùng một khung. Kiểm tra tại consumer cũng xác minh đồng hồ đầu ra đi tiếp khi nguồn quay lại đầu.
 - **Phương án khác.** Tạo fixture riêng trên iOS sẽ làm hai bài kiểm thử phụ thuộc vào hai file khác nhau.
 - **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackTests.swift) và [nguồn fixture](CODE_PROVENANCE.md). Runtime chờ CI.
+
+## 2026-12-01 — Quay AVC trực tiếp bằng Camera2
+
+- **Phạm vi.** Quay video từ camera sau trên APK kiểm thử độc lập.
+- **Quyết định.** Dùng `TEMPLATE_RECORD` và surface của MediaRecorder. Đợi timestamp camera tiến đủ khoảng cần thiết rồi chờ drain và giải mã file để kiểm tra kích thước, thời lượng và pixel.
+- **Lý do.** Kết quả CameraX không xác minh đường ghi hình của consumer Camera2. MediaRecorder cung cấp mã hóa H.264 qua SDK.
+- **Phương án khác.** Dùng MediaCodec và MediaMuxer trực tiếp cần tự điều phối thêm việc mã hóa và hoàn tất file cho bài kiểm thử.
+- **Bằng chứng.** [Probe Camera2](../android/camera-test/src/androidTest/java/org/acit/cameratest/Camera2Recording.kt), [đọc lại MP4](../android/camera-test/src/androidTest/java/org/acit/cameratest/RecordedVideo.kt) và [workflow](../.github/workflows/verification.yml). Runtime chờ CI.

@@ -10,6 +10,8 @@ CameraX binds PreviewView, YUV ImageAnalysis and ImageCapture to the activity li
 
 CameraX tests silent recording by rebinding preview and VideoCapture after the still/analysis checks. It waits for recorded data, pauses for 450 ms, observes Pause and Resume events, then waits for at least 400 ms of additional recorded data. The probe verifies finalization and decodes a frame from the temporary MP4. For the rear video fixture, the decoded center must be red. The test removes the MP4 after inspection. OS-driven camera interruptions and recovery are tracked separately.
 
+The `camera2-record` probe records a silent H.264 MP4 with a Camera2 `TEMPLATE_RECORD` session and the platform MediaRecorder surface. It waits for advancing camera timestamps, drains the capture session before finalizing, and checks duration, negotiated dimensions and decoded pixels using the same readback as CameraX. [Camera2 capture requests](https://developer.android.com/media/camera/camera2/capture-sessions-requests) · [Verification workflow](../.github/workflows/verification.yml)
+
 The NDK probe selects a YUV stream through camera2ndk, receives native image planes from AImageReader and passes borrowed planes to the shared ACIT core. It checks camera timestamps and the core's independent media timestamps and sequence. It has no visible preview or recording output.
 
 Pass `-e camera_api camera1`, `camera2`, `camera2-switch`, `camerax`, `ndk` or `unavailable`. Use `-e facing back` or `front` for single-facing probes. The CI red fixture is on the rear camera. [Verification workflow](../.github/workflows/verification.yml)

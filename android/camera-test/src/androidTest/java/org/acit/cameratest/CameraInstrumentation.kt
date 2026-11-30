@@ -45,6 +45,7 @@ class CameraInstrumentation : Instrumentation() {
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
                     "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed)
+                    "camera2-record" -> Camera2Recording.verify(targetContext, facing, expectRed)
                     "unavailable" -> {
                         val unavailable = CameraFixture.verifyUnavailable(targetContext, facing)
                         val remaining = if (facing == CameraCharacteristics.LENS_FACING_FRONT)
