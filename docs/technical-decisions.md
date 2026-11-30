@@ -469,3 +469,11 @@
 - **Lý do.** AOSP có thể ánh xạ ID cục bộ của ứng dụng. Danh sách camera đăng ký và kết quả pixel riêng lẻ chưa chứng minh được chúng thuộc cùng thiết bị.
 - **Phương án khác.** Dùng lại cùng ID cho provider và consumer chỉ phù hợp với cấu hình không đổi ID.
 - **Bằng chứng.** [Quy trình lab](CAMERA_HAL_INJECTION.md), [công cụ kiểm tra](../tools/check_camera_lab.py), [kiểm thử host](../tests/camera_lab_test.py). Phiên hiện tại chưa mở được KVM bằng tài khoản WSL và chưa xác minh runtime AOSP.
+
+## 2026-12-01 — Đo đường phát AVC Android bằng fixture đúng kích thước
+
+- **Phạm vi.** Đo đường giải mã 720p/30, 1080p/30 và 1080p/60 trên AVD hoặc thiết bị được cấp quyền.
+- **Quyết định.** Sinh các clip AVC đỏ rồi xanh bằng FFmpeg. Đưa chúng vào APK instrumentation và dùng cùng phép đo callback với đường tổng hợp. Xác minh pixel sau giải mã và ghi tên codec. Khi codec không công bố khả năng cho một cấu hình, ghi rõ trạng thái.
+- **Lý do.** Kích thước và nhịp khung của video nguồn tác động trực tiếp đến chi phí giải mã và chuyển định dạng.
+- **Phương án khác.** Phóng fixture AVC nhỏ lên 1080p đo được chi phí vẽ nhưng không đo được giải mã 1080p.
+- **Bằng chứng.** [Generator](../tools/generate_avc_benchmark.sh), [benchmark](BENCHMARK.md#android-avc-playback). FFprobe xác nhận đủ ba cấu hình; số đo Android chờ CI.

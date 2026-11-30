@@ -196,7 +196,7 @@ internal object PlaybackFixture {
         }
     }
 
-    private fun insert(
+    fun insert(
         context: Context,
         collection: Uri,
         name: String,

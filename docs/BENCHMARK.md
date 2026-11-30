@@ -37,6 +37,19 @@ The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmar
 
 Run the same probes on a provisioned phone or tablet to collect hardware results. The AVD and iOS Simulator measure their own runtime environments. GPU load, battery, thermal behavior, long soak and physical-device performance still need separate collection.
 
+### Android AVC playback
+
+Generate the three instrumented fixtures with `sh tools/generate_avc_benchmark.sh` before assembling the Android test APK. The script uses FFmpeg with libx264 and writes three-second H.264 clips into the Gradle build directory. Each clip changes from red to blue after half a second. The assets ship in the instrumentation APK. Record the FFmpeg version and SHA-256 hashes when comparing runs.
+
+Run the installed Android instrumentation with:
+
+```sh
+adb shell am instrument -w -r -e benchmark_avc true \
+  org.acit.test/org.acit.FrameDeliveryInstrumentation
+```
+
+The three `AVC_BENCHMARK` lines identify the platform decoder and report delivered FPS, startup and p95 callback jitter for each advertised profile. Each measured case verifies 60 RGBA callbacks, sequence and media time, and checks the red and blue pixels. The measurement includes strict MediaCodec decoding, libyuv conversion, Canvas rendering and native delivery. CI requires 720p/30 and 1080p/30 to run. The 1080p/60 case reports unsupported if the selected decoder does not advertise it. Runtime evidence for this harness awaits CI.
+
 ## Continuous playback and restart
 
 The hosted eight-second 720p/30 smoke test passed on both platforms. CI now requests 65 seconds and requires at least one minute-level checkpoint; results for that longer run are pending. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory and OS thermal status are sampled once per minute.

@@ -3,9 +3,13 @@ package org.acit
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
 import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
@@ -21,6 +25,37 @@ internal object PlaybackBenchmark {
         measure(context, 1920, 1080, 30),
         measure(context, 1920, 1080, 60),
     )
+
+    fun measureAvc(context: Context, instrumentation: Context): List<String> {
+        val mime = MediaFormat.MIMETYPE_VIDEO_AVC
+        val decoder = MediaCodec.createDecoderByType(mime)
+        val decoderName: String
+        val profiles = listOf(Triple(1280, 720, 30), Triple(1920, 1080, 30), Triple(1920, 1080, 60))
+        val supported = try {
+            decoderName = decoder.name
+            val video = decoder.codecInfo.getCapabilitiesForType(mime).videoCapabilities
+            profiles.map { (width, height, fps) -> video.areSizeAndRateSupported(width, height, fps.toDouble()) }
+        } finally {
+            decoder.release()
+        }
+        return profiles.zip(supported).map { (profile, advertised) ->
+            val (width, height, fps) = profile
+            if (!advertised) {
+                "android rgba=${width}x$height target_fps=$fps status=unsupported decoder=$decoderName"
+            } else {
+                val filename = "avc-${width}x$height-$fps.mp4"
+                val uri = PlaybackFixture.insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    filename, "video/mp4") { destination ->
+                    instrumentation.assets.open(filename).use { it.copyTo(destination) }
+                }
+                try {
+                    "${measure(context, width, height, fps, uri)} decoder=$decoderName"
+                } finally {
+                    context.contentResolver.delete(uri, null, null)
+                }
+            }
+        }
+    }
 
     fun measureTransfer(width: Int, height: Int): String {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -77,12 +112,13 @@ internal object PlaybackBenchmark {
         }
     }
 
-    private fun measure(context: Context, width: Int, height: Int, fps: Int): String {
+    private fun measure(context: Context, width: Int, height: Int, fps: Int, uri: Uri? = null): String {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val finished = CompletableFuture<Unit>()
         val arrivals = LongArray(SAMPLE_COUNT)
         var count = 0
-        val playback = Playback(context, PlaybackConfig(null, width, height, fps, false), worker,
+        val config = PlaybackConfig(uri, width, height, fps, false, requireSequentialVideo = uri != null)
+        val playback = Playback(context, config, worker,
             Handler(Looper.getMainLooper()), null, { message ->
                 finished.completeExceptionally(IllegalStateException(message))
             }, PlaybackSink { pixels, actualWidth, actualHeight, stride, sequence, timestamp ->
@@ -90,6 +126,14 @@ internal object PlaybackBenchmark {
                     check(actualWidth == width && actualHeight == height && stride >= width * 4)
                     check(pixels.remaining() == stride * height)
                     check(sequence == count.toLong() && timestamp == count * 1_000_000_000L / fps)
+                    if (uri != null && (count == 0 || count == fps * 3 / 4)) {
+                        val center = height / 2 * stride + width / 2 * 4
+                        val red = pixels.get(center).toInt() and 0xff
+                        val green = pixels.get(center + 1).toInt() and 0xff
+                        val blue = pixels.get(center + 2).toInt() and 0xff
+                        val expected = if (count == 0) red > 190 && blue < 55 else blue > 190 && red < 55
+                        check(expected && green < 55) { "AVC benchmark frame $count has RGB $red,$green,$blue" }
+                    }
                     arrivals[count++] = SystemClock.elapsedRealtimeNanos()
                     if (count == SAMPLE_COUNT) finished.complete(Unit)
                 }
