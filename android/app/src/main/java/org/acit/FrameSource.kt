@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import java.util.concurrent.CancellationException
 
 internal interface FrameSource : AutoCloseable {
     fun frame(positionUs: Long): Bitmap?
@@ -17,12 +18,12 @@ internal interface FrameSource : AutoCloseable {
 
     companion object {
         fun open(context: Context, uri: Uri?, width: Int, height: Int,
-            requireSequentialVideo: Boolean = false): FrameSource {
+            requireSequentialVideo: Boolean = false, isCancelled: () -> Boolean = { false }): FrameSource {
             if (uri == null) return ColorBars(width, height)
             return when (context.contentResolver.getType(uri)?.substringBefore('/')) {
                 "image" -> StillImage(context, uri, width, height)
-                "video" -> if (requireSequentialVideo) SequentialVideoFrames.open(context, uri)
-                    else CompatibleVideo(context, uri, width, height)
+                "video" -> if (requireSequentialVideo) SequentialVideoFrames.open(context, uri, isCancelled)
+                    else CompatibleVideo(context, uri, width, height, isCancelled)
                 else -> error("Choose a local image or video with a recognized type.")
             }
         }
@@ -34,15 +35,18 @@ private class CompatibleVideo(
     private val uri: Uri,
     private val width: Int,
     private val height: Int,
+    private val isCancelled: () -> Boolean,
 ) : FrameSource {
     private var sequential = true
     private var active: FrameSource? = try {
-        SequentialVideoFrames.open(context, uri)
+        SequentialVideoFrames.open(context, uri, isCancelled)
     } catch (failure: Exception) {
         compatibilitySource(failure)
     }
 
     private fun compatibilitySource(failure: Exception): FrameSource {
+        if (failure is CancellationException) throw failure
+        ensureVideoActive(isCancelled)
         sequential = false
         Log.w("ACIT", "Video decoder is using compatibility playback", failure)
         return try {
@@ -54,10 +58,13 @@ private class CompatibleVideo(
     }
 
     override fun frame(positionUs: Long): Bitmap? {
+        ensureVideoActive(isCancelled)
         val source = checkNotNull(active)
         if (!sequential) return source.frame(positionUs)
         try {
             return source.frame(positionUs)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (failure: Exception) {
             active = null
             runCatching { source.close() }.exceptionOrNull()?.let(failure::addSuppressed)
@@ -71,6 +78,10 @@ private class CompatibleVideo(
         active?.close()
         active = null
     }
+}
+
+internal fun ensureVideoActive(isCancelled: () -> Boolean) {
+    if (isCancelled()) throw CancellationException("Video playback stopped.")
 }
 
 private class ColorBars(width: Int, height: Int) : FrameSource {

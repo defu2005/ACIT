@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Dừng decoder tuần tự Android
+
+- **Phạm vi.** Dừng playback trong lúc mở video hoặc chờ MediaCodec trả buffer.
+- **Quyết định.** Truyền cờ dừng đến source. Decoder kiểm tra trong vòng lấy frame và trả buffer qua `finally`. Nhánh tương thích chỉ mở khi phiên còn hoạt động. Worker sở hữu việc giải phóng.
+- **Lý do.** Cờ dừng giúp thoát khỏi vòng poll mà vẫn đóng MediaCodec, extractor và bitmap trên cùng worker. Lời gọi MediaMetadataRetriever đang thực thi vẫn kết thúc theo Android.
+- **Bằng chứng.** [Decoder](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt) và [regression probe](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt).
+
 ## 2026-12-01 — Chọn backend và kiểm tra khả dụng
 
 - **Phạm vi.** Khởi chạy các backend playback và hiển thị điều kiện của backend kiểm thử trên Android và iOS.

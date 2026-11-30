@@ -57,7 +57,9 @@ internal class Playback(
     fun start() = worker.execute {
         guarded {
             require(onFrame != null || sink != null) { "Select an output for playback." }
-            source = FrameSource.open(context, config.uri, config.width, config.height, config.requireSequentialVideo)
+            source = FrameSource.open(context, config.uri, config.width, config.height,
+                config.requireSequentialVideo, stopped::get)
+            if (stopped.get()) return@guarded
             handle = NativeSession.create()
             check(NativeSession.start(handle, config.width, config.height, config.fps) == 0) {
                 "Cannot start the frame session."
@@ -88,10 +90,11 @@ internal class Playback(
             if (!paused) {
                 tickStartedNs = startNs
                 var frame = source?.frame(position * 1_000_000L / config.fps)
-                if (frame == null && config.loop) {
+                if (frame == null && config.loop && !stopped.get()) {
                     position = 0
                     frame = source?.frame(0)
                 }
+                if (stopped.get()) return@guarded
                 if (frame == null) {
                     finish("End of source")
                     return@guarded
@@ -104,6 +107,7 @@ internal class Playback(
                 }
                 position++
             }
+            if (stopped.get()) return@guarded
             val delay = (1_000_000_000L / config.fps - (SystemClock.elapsedRealtimeNanos() - startNs))
                 .coerceAtLeast(0)
             worker.schedule({ tick(buffers) }, delay, TimeUnit.NANOSECONDS)

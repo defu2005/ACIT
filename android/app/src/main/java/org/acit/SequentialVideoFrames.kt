@@ -24,6 +24,7 @@ internal class SequentialVideoFrames private constructor(
     private val codec: MediaCodec,
     private val format: MediaFormat,
     private val durationUs: Long,
+    private val isCancelled: () -> Boolean,
 ) : FrameSource {
     private data class Decoded(val bitmap: Bitmap, val timestampUs: Long)
 
@@ -37,6 +38,7 @@ internal class SequentialVideoFrames private constructor(
     private var spare: Bitmap? = null
 
     override fun frame(positionUs: Long): Bitmap? {
+        ensureVideoActive(isCancelled)
         if (positionUs >= durationUs) return null
         if (positionUs < requestedUs) {
             codec.flush()
@@ -65,12 +67,14 @@ internal class SequentialVideoFrames private constructor(
     private fun decode(): Decoded? {
         val deadline = SystemClock.elapsedRealtime() + 5_000
         while (!outputEnded) {
+            ensureVideoActive(isCancelled)
             check(SystemClock.elapsedRealtime() < deadline) { "Timed out decoding a video frame." }
             if (!inputEnded) queueInput()
             val index = codec.dequeueOutputBuffer(bufferInfo, 10_000)
             if (index < 0) continue
             try {
                 outputEnded = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                ensureVideoActive(isCancelled)
                 if (bufferInfo.size == 0) continue
                 val pts = bufferInfo.presentationTimeUs
                 val origin = firstPts ?: pts.also { firstPts = it }
@@ -151,15 +155,19 @@ internal class SequentialVideoFrames private constructor(
         try {
             codec.release()
         } finally {
-            extractor.release()
-            clearFrames()
+            try {
+                extractor.release()
+            } finally {
+                clearFrames()
+            }
         }
     }
 
     companion object {
         private const val MAX_PIXELS = 4096L * 2160L
 
-        fun open(context: Context, uri: Uri): SequentialVideoFrames {
+        fun open(context: Context, uri: Uri, isCancelled: () -> Boolean): SequentialVideoFrames {
+            ensureVideoActive(isCancelled)
             val extractor = MediaExtractor()
             var codec: MediaCodec? = null
             try {
@@ -176,12 +184,14 @@ internal class SequentialVideoFrames private constructor(
                 val duration = format.getLong(MediaFormat.KEY_DURATION)
                 check(duration > 0)
                 val mime = checkNotNull(format.getString(MediaFormat.KEY_MIME))
+                ensureVideoActive(isCancelled)
                 format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
                 val decoder = MediaCodec.createDecoderByType(mime)
                 codec = decoder
                 decoder.configure(format, null, null, 0)
                 decoder.start()
-                return SequentialVideoFrames(extractor, decoder, format, duration)
+                ensureVideoActive(isCancelled)
+                return SequentialVideoFrames(extractor, decoder, format, duration, isCancelled)
             } catch (failure: Exception) {
                 runCatching { codec?.release() }.exceptionOrNull()?.let(failure::addSuppressed)
                 runCatching { extractor.release() }.exceptionOrNull()?.let(failure::addSuppressed)

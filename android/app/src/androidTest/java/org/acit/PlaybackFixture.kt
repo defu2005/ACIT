@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -54,6 +55,13 @@ internal object PlaybackFixture {
             assets.assets.open("red-blue.mp4").use { it.copyTo(output) }
         }
         try {
+            var remainingChecks = Int.MAX_VALUE
+            FrameSource.open(context, uri, 64, 48, requireSequentialVideo = true,
+                isCancelled = { --remainingChecks == 0 }).use { source ->
+                remainingChecks = 2
+                val failure = runCatching { source.frame(0) }.exceptionOrNull()
+                check(failure is CancellationException) { "Decoder ignored cancellation during frame acquisition." }
+            }
             FrameSource.open(context, uri, 64, 48, requireSequentialVideo = true).use { source ->
                 fun center(timestampUs: Long): Int {
                     val bitmap = checkNotNull(source.frame(timestampUs))
