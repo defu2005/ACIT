@@ -1,0 +1,175 @@
+import CoreFoundation
+import CoreGraphics
+import CoreImage
+import Foundation
+
+struct PlaybackConfig: Sendable {
+    enum Source: Sendable {
+        case synthetic
+        case image(URL)
+        case video(URL)
+
+        var url: URL? {
+            switch self {
+            case .synthetic: nil
+            case .image(let url), .video(let url): url
+            }
+        }
+
+        func open(width: Int, height: Int) async throws -> any FrameSource {
+            switch self {
+            case .synthetic: ColorBars(width: width, height: height)
+            case .image(let url): try StillSource(url: url, maxDimension: max(width, height))
+            case .video(let url): try await VideoSource(url: url)
+            }
+        }
+    }
+
+    let source: Source
+    let width: Int
+    let height: Int
+    let fps: Int
+    let loop: Bool
+    let quarterTurns: UInt32
+    let mirror: Bool
+    let fill: Bool
+}
+
+struct Preview: @unchecked Sendable {
+    // CGImage and its privately owned backing bytes are immutable.
+    let image: CGImage
+    let sequence: UInt64
+    let presentationNs: Int64
+    let dropped: Int
+}
+
+actor PlaybackControl {
+    private(set) var paused = false
+    func setPaused(_ paused: Bool) { self.paused = paused }
+}
+
+private final class PreviewConsumer {
+    let continuation: AsyncThrowingStream<Preview, Error>.Continuation
+    let colorSpace: CGColorSpace
+    var dropped = 0
+
+    init(_ continuation: AsyncThrowingStream<Preview, Error>.Continuation, colorSpace: CGColorSpace) {
+        self.continuation = continuation
+        self.colorSpace = colorSpace
+    }
+
+    func accept(_ frame: acit_frame) -> Int32 {
+        guard let rgba = frame.rgba,
+              let data = CFDataCreate(nil, rgba, frame.byte_count),
+              let provider = CGDataProvider(data: data),
+              let image = CGImage(width: Int(frame.width), height: Int(frame.height),
+                                  bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: frame.row_stride,
+                                  space: colorSpace,
+                                  bitmapInfo: .init(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true,
+                                  intent: .defaultIntent) else { return 1 }
+        let result = continuation.yield(Preview(image: image, sequence: frame.sequence,
+                                                presentationNs: frame.presentation_ns, dropped: dropped))
+        if case .dropped = result { dropped += 1 }
+        return 0
+    }
+}
+
+enum Playback {
+    static func frames(
+        config: PlaybackConfig, control: PlaybackControl
+    ) -> AsyncThrowingStream<Preview, Error> {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let worker = Task.detached(priority: .userInitiated) {
+                do {
+                    try await run(config, control, continuation)
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in worker.cancel() }
+        }
+    }
+
+    private static func run(
+        _ config: PlaybackConfig, _ control: PlaybackControl,
+        _ continuation: AsyncThrowingStream<Preview, Error>.Continuation
+    ) async throws {
+        guard let session = acit_create() else { throw PlaybackError.session }
+        defer { acit_destroy(session) }
+        guard acit_start(session, UInt32(config.width), UInt32(config.height), UInt32(config.fps)) == ACIT_OK
+        else { throw PlaybackError.session }
+
+        let scoped = config.source.url?.startAccessingSecurityScopedResource() ?? false
+        defer { if scoped { config.source.url?.stopAccessingSecurityScopedResource() } }
+        var source = try await config.source.open(width: config.width, height: config.height)
+        defer { source.close() }
+
+        let clock = ContinuousClock()
+        let period = Duration.nanoseconds(1_000_000_000 / config.fps)
+        let stride = config.width * 4
+        var pixels = [UInt8](repeating: 0, count: stride * config.height)
+        let bounds = CGRect(x: 0, y: 0, width: config.width, height: config.height)
+        let pipeline = CIContext(options: [.cacheIntermediates: false])
+        guard let color = CGColorSpace(name: CGColorSpace.sRGB) else { throw PlaybackError.preview }
+        let consumer = PreviewConsumer(continuation, colorSpace: color)
+        let consumerContext = Unmanaged.passRetained(consumer)
+        defer { consumerContext.release() }
+        var position = 0
+        var paused = false
+
+        while !Task.isCancelled {
+            let deadline = clock.now.advanced(by: period)
+            let requested = await control.paused
+            if requested != paused {
+                let result = requested ? acit_pause(session) : acit_resume(session)
+                guard result == ACIT_OK else { throw PlaybackError.session }
+                paused = requested
+            }
+            if !paused {
+                var frame = try source.frame(at: Double(position) / Double(config.fps))
+                if frame == nil && config.loop {
+                    source.close()
+                    source = try await config.source.open(width: config.width, height: config.height)
+                    position = 0
+                    frame = try source.frame(at: 0)
+                }
+                guard let frame else { return }
+                let extent = frame.extent
+                var transform = acit_transform()
+                guard acit_frame_transform(Double(extent.width), Double(extent.height),
+                                            Double(bounds.width), Double(bounds.height),
+                                            config.quarterTurns, config.mirror ? 1 : 0,
+                                            config.fill ? 1 : 0, &transform) == ACIT_OK
+                else { throw PlaybackError.decode }
+                // Convert the shared top-left coordinates to Core Image's bottom-left origin.
+                let height = Double(extent.height)
+                let affine = CGAffineTransform(
+                    a: CGFloat(transform.a), b: CGFloat(-transform.b),
+                    c: CGFloat(-transform.c), d: CGFloat(transform.d),
+                    tx: CGFloat(transform.tx + transform.c * height),
+                    ty: CGFloat(Double(bounds.height) - transform.ty - transform.d * height))
+                let sourceAtOrigin = frame.transformed(by: CGAffineTransform(
+                    translationX: -extent.minX, y: -extent.minY))
+                let output = sourceAtOrigin.transformed(by: affine)
+                    .composited(over: CIImage(color: .black))
+                let result = pixels.withUnsafeMutableBytes { bytes in
+                    pipeline.render(output, toBitmap: bytes.baseAddress!, rowBytes: stride,
+                                    bounds: bounds, format: .RGBA8, colorSpace: color)
+                    return acit_deliver(session, bytes.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                                        bytes.count, stride, { context, frame in
+                        guard let context, let frame else { return 1 }
+                        return Unmanaged<PreviewConsumer>.fromOpaque(context).takeUnretainedValue()
+                            .accept(frame.pointee)
+                    }, consumerContext.toOpaque())
+                }
+                guard result == ACIT_OK else { throw PlaybackError.preview }
+                position += 1
+            }
+            try await clock.sleep(until: deadline)
+        }
+    }
+}

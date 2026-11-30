@@ -1,0 +1,40 @@
+# Test report
+
+## Native host
+
+Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.5 Debian. The workspace has no Git commit yet.
+
+| ID | Result | Observed evidence |
+| --- | --- | --- |
+| H01 | PASS | Release native session test validates frame transforms, data/stride, drift-free timing, pause, resume, failure isolation and 100 restarts. |
+| H02 | PASS | Downstream output matched all 12 decoded 96×64 MP4 frames and one 96×64 PNG frame byte for byte. Truncated frames were rejected. |
+| H03 | PASS | Both host tests passed under ASan and UBSan. |
+| H04 | PASS | Built the same Android JNI bridge for Linux and called the actual Kotlin bytecode with JDK 21.0.11 and `-Xcheck:jni`. Verified the Android transform matrix, borrowed bytes, refusal of heap buffers, sequence, pause/resume and callback exception propagation. Android runtime behavior remains unverified. |
+
+Decoded MP4 RGBA SHA-256 `0f1057b30c0ad8a7cbea2d8fd96e214951cd853737b6e5855fdecfcdbd76fccc`. Decoded PNG RGBA SHA-256 `a4baf174e9eb652f5b90402d643228f02e5168f352596aedeffbb167c11b4823`.
+
+## Mobile
+
+| ID | Result | Observed evidence |
+| --- | --- | --- |
+| Android build | PASS | JDK 21.0.11, Gradle 8.11.1, AGP 8.9.2, SDK 35, NDK 27.2.12479018. App and instrumentation debug APKs and an unsigned release APK assembled. Android lint reported 0 errors and 10 warnings. AAPT2 verified CAMERA exists only in the debug manifest. |
+| A01 JNI instrumentation | BLOCKED | APK compiled and its v2 signature verified. The software AVD restarted before completing boot or installing the app. |
+| A02 Camera2 image fixture | BLOCKED | Emulator 37.3.10 advertises the image and video options and accepted the solid-red PNG argument. The guest system watchdog killed the system process before the instrumentation could run. |
+| A03 app UI and local playback | BLOCKED | Compiled fixtures exercise synthetic, PNG and H.264 delivery plus Start/Stop in the activity. No usable Android target completed boot. |
+| I01 iOS | BLOCKED | Swift source parsed and all XcodeGen source paths exist. No macOS, Xcode, simulator or signed device is available for compilation and runtime verification. |
+| S01 AOSP provider | BLOCKED | No compatible AOSP/Cuttlefish test image or camera provider build. |
+| P01 device benchmark | UNTESTED | [Host benchmark](BENCHMARK.md) is available. |
+
+The AVD used image `system-images;android-35;default;x86_64` revision 2 and reported fingerprint `Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys`. KVM was unavailable. In the TCG trial, `sys.boot_completed` never became 1. The guest logged `WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main) for 65s` and restarted system_server. The next startup also ended in a system_server watchdog restart. ADB did not complete an app installation.
+
+The core and media commands are in [BUILD.md](BUILD.md). See [Camera emulation](CAMERA_EMULATION.md) for optional AVD capture.
+
+## APK hashes
+
+The debug and unsigned release APKs passed `zipalign -c -P 16 4`. All loadable segments in their arm64-v8a and x86_64 JNI libraries have ELF alignment `0x4000`. Both debug APK signatures verified. The app has yet to run on a 16 KB device.
+
+| APK | SHA-256 |
+| --- | --- |
+| Debug app | `3306d134e2a99cd2f7415964822623d4886891540ded04003418a81f67cf6bd9` |
+| Debug instrumentation | `e741aa9acc868ea7afc904f1ce55efbd5e3eee2f7af5a06131632d69ab676bba` |
+| Unsigned release | `3d7c7c8227333aa1521d7567fdb6437ae41c0ee179019406ec34842bf71f453e` |

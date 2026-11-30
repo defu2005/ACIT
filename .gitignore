@@ -1,0 +1,8 @@
+/build/
+/.gradle/
+/local.properties
+**/build/
+**/.cxx/
+**/xcuserdata/
+__pycache__/
+/ios/ACIT.xcodeproj/

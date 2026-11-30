@@ -1,0 +1,157 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+@main
+struct ACITApp: App {
+    var body: some Scene { WindowGroup { ControlView() } }
+}
+
+private enum Mode: String, CaseIterable, Identifiable {
+    case api = "Camera API test adapters"
+    case frames = "Frame delivery"
+    case hal = "Camera HAL"
+    case emulation = "Camera emulation"
+
+    var id: Self { self }
+    var runnable: Bool { self == .frames || self == .emulation }
+
+    var detail: String {
+        switch self {
+        case .api: "Requires an owned application with a capture test seam."
+        case .frames: "Runs in ACIT’s owned preview consumer."
+        case .hal: "iOS provides no public camera HAL provider interface."
+        case .emulation: "Runs a synthetic source inside ACIT."
+        }
+    }
+}
+
+private struct ControlView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var mode: Mode = .frames
+    @State private var source: PlaybackConfig.Source = .synthetic
+    @State private var width = 640
+    @State private var fps = 30
+    @State private var loop = false
+    @State private var quarterTurns: UInt32 = 0
+    @State private var mirror = false
+    @State private var crop = false
+    @State private var picking = false
+    @State private var task: Task<Void, Never>?
+    @State private var control: PlaybackControl?
+    @State private var preview: Preview?
+    @State private var paused = false
+    @State private var generation = 0
+    @State private var status = "Idle"
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Mode", selection: $mode) {
+                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    Text(mode.detail).foregroundStyle(.secondary)
+                    if mode == .frames {
+                        Button("Choose image or video") { picking = true }
+                        Button("Use test pattern") { source = .synthetic }
+                        Text(source.url == nil ? "Source: synthetic color bars" : "Source: selected media")
+                        Toggle("Loop video", isOn: $loop)
+                    }
+                    Picker("Resolution", selection: $width) {
+                        ForEach([320, 640, 1280], id: \.self) { Text("\($0) × \($0 * 9 / 16)") }
+                    }
+                    Picker("Target frame rate", selection: $fps) {
+                        ForEach([15, 24, 30], id: \.self) { Text("\($0) FPS") }
+                    }
+                    Picker("Rotation", selection: $quarterTurns) {
+                        Text("0°").tag(UInt32(0))
+                        Text("90° clockwise").tag(UInt32(1))
+                        Text("180°").tag(UInt32(2))
+                        Text("270° clockwise").tag(UInt32(3))
+                    }
+                    Toggle("Mirror horizontally", isOn: $mirror)
+                    Toggle("Crop to fill", isOn: $crop)
+                }.disabled(task != nil)
+                Section {
+                    HStack {
+                        Button("Start", action: start).disabled(task != nil || !mode.runnable)
+                        Button(paused ? "Resume" : "Pause", action: togglePause).disabled(task == nil)
+                        Button("Stop", role: .destructive) { stop("Stopped") }.disabled(task == nil)
+                    }.buttonStyle(.bordered)
+                    if let preview {
+                        Image(decorative: preview.image, scale: 1)
+                            .resizable().scaledToFit().accessibilityLabel("Test frame preview")
+                    }
+                    Text(status)
+                }
+            }
+            .navigationTitle("ACIT")
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.image, .movie], onCompletion: select)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background && task != nil {
+                    stop("Stopped when ACIT moved to the background")
+                }
+            }
+            .onDisappear { if task != nil { stop("Stopped") } }
+        }
+    }
+
+    private func select(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            let type = UTType(filenameExtension: url.pathExtension)
+            if type?.conforms(to: .image) == true {
+                source = .image(url)
+            } else if type?.conforms(to: .movie) == true {
+                source = .video(url)
+            } else {
+                throw PlaybackError.invalidSource
+            }
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    private func start() {
+        generation += 1
+        let token = generation
+        let control = PlaybackControl()
+        self.control = control
+        let config = PlaybackConfig(source: mode == .frames ? source : .synthetic,
+                                    width: width, height: width * 9 / 16, fps: fps, loop: loop,
+                                    quarterTurns: quarterTurns, mirror: mirror, fill: crop)
+        status = "Opening source"
+        task = Task { @MainActor in
+            do {
+                for try await frame in Playback.frames(config: config, control: control) {
+                    guard generation == token, !Task.isCancelled else { return }
+                    if !paused {
+                        preview = frame
+                        status = "Frame \(frame.sequence) · \(frame.presentationNs / 1_000_000) ms media time · \(frame.dropped) preview drops"
+                    }
+                }
+                if generation == token { stop("End of source") }
+            } catch {
+                if generation == token { stop(error.localizedDescription) }
+            }
+        }
+    }
+
+    private func togglePause() {
+        paused.toggle()
+        let requested = paused
+        status = requested ? "Paused" : "Resuming"
+        let activeControl = control
+        Task { await activeControl?.setPaused(requested) }
+    }
+
+    private func stop(_ message: String) {
+        generation += 1
+        task?.cancel()
+        task = nil
+        control = nil
+        paused = false
+        preview = nil
+        status = message
+    }
+}

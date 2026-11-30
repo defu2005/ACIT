@@ -1,0 +1,176 @@
+package org.acit
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Matrix
+import android.net.Uri
+import android.os.Handler
+import android.os.SystemClock
+import java.nio.ByteBuffer
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal data class PlaybackConfig(
+    val uri: Uri?,
+    val width: Int,
+    val height: Int,
+    val fps: Int,
+    val loop: Boolean,
+    val quarterTurns: Int = 0,
+    val mirror: Boolean = false,
+    val fill: Boolean = false,
+)
+
+internal class Playback(
+    private val context: Context,
+    private val config: PlaybackConfig,
+    private val worker: ScheduledExecutorService,
+    private val main: Handler,
+    private val onFrame: (Bitmap, String) -> Unit,
+    private val onEnd: (String) -> Unit,
+) {
+    private val stopped = AtomicBoolean()
+    private val pendingPreview = AtomicBoolean()
+    private var source: FrameSource? = null
+    private var input: Bitmap? = null
+    private var handle = 0L
+    private var paused = false
+    private var position = 0L
+    private var previewDrops = 0L
+
+    fun start() = worker.execute {
+        guarded {
+            source = FrameSource.open(context, config.uri, config.width, config.height)
+            handle = NativeSession.create()
+            check(NativeSession.start(handle, config.width, config.height, config.fps) == 0) {
+                "Cannot start the frame session."
+            }
+            val bitmap = Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888)
+            input = bitmap
+            val buffers = Buffers(bitmap)
+            tick(buffers)
+        }
+    }
+
+    fun setPaused(value: Boolean) = worker.execute {
+        guarded {
+            val status = if (value) NativeSession.pause(handle) else NativeSession.resume(handle)
+            check(status == 0) { "Cannot change playback state." }
+            paused = value
+        }
+    }
+
+    fun stop() {
+        if (stopped.compareAndSet(false, true)) worker.execute(::release)
+    }
+
+    private fun tick(buffers: Buffers) {
+        guarded {
+            val startNs = SystemClock.elapsedRealtimeNanos()
+            if (!paused) {
+                var frame = source?.frame(position * 1_000_000L / config.fps)
+                if (frame == null && config.loop) {
+                    position = 0
+                    frame = source?.frame(0)
+                }
+                if (frame == null) {
+                    finish("End of source")
+                    return@guarded
+                }
+                buffers.draw(frame, config)
+                buffers.pixels.clear()
+                buffers.bitmap.copyPixelsToBuffer(buffers.pixels)
+                check(NativeSession.submit(handle, buffers.pixels, buffers.bitmap.rowBytes, consumer) == 0) {
+                    "Frame was rejected by the session."
+                }
+                position++
+            }
+            val delay = (1_000_000_000L / config.fps - (SystemClock.elapsedRealtimeNanos() - startNs))
+                .coerceAtLeast(0)
+            worker.schedule({ tick(buffers) }, delay, TimeUnit.NANOSECONDS)
+        }
+    }
+
+    private val consumer = FrameConsumer { bytes, sequence, timestampNs ->
+        if (!stopped.get()) {
+            if (!pendingPreview.compareAndSet(false, true)) {
+                previewDrops++
+            } else {
+                val bitmap = Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888)
+                bitmap.copyPixelsFromBuffer(bytes)
+                val message = "Frame $sequence · ${timestampNs / 1_000_000} ms media time · " +
+                    "$previewDrops preview drops"
+                main.post {
+                    pendingPreview.set(false)
+                    if (!stopped.get()) onFrame(bitmap, message) else bitmap.recycle()
+                }
+            }
+        }
+    }
+
+    private fun guarded(action: () -> Unit) {
+        if (stopped.get()) return
+        try {
+            action()
+        } catch (error: Exception) {
+            finish(error.localizedMessage ?: "Playback failed.", error)
+        }
+    }
+
+    private fun finish(message: String, failure: Exception? = null) {
+        if (!stopped.compareAndSet(false, true)) return
+        val cleanup = release()
+        val report = if (failure == null && cleanup != null) {
+            "$message. Cleanup failed: ${cleanup.localizedMessage}"
+        } else {
+            message
+        }
+        main.post { onEnd(report) }
+    }
+
+    private fun release(): Exception? {
+        val currentSource = source
+        source = null
+        val error = try {
+            currentSource?.close()
+            null
+        } catch (failure: Exception) {
+            android.util.Log.w("ACIT", "Failed to close the media source", failure)
+            failure
+        } finally {
+            input?.recycle()
+            input = null
+            NativeSession.destroy(handle)
+            handle = 0
+        }
+        return error
+    }
+
+    private class Buffers(val bitmap: Bitmap) {
+        val canvas = Canvas(bitmap)
+        val pixels: ByteBuffer = ByteBuffer.allocateDirect(bitmap.byteCount)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        private val destination = Matrix()
+        private val transform = FloatArray(9)
+        private var sourceWidth = 0
+        private var sourceHeight = 0
+
+        fun draw(frame: Bitmap, config: PlaybackConfig) {
+            if (sourceWidth != frame.width || sourceHeight != frame.height) {
+                check(NativeSession.frameTransform(frame.width, frame.height, config.width,
+                    config.height, config.quarterTurns, config.mirror, config.fill, transform) == 0) {
+                    "Invalid frame transform."
+                }
+                destination.setValues(transform)
+                sourceWidth = frame.width
+                sourceHeight = frame.height
+            }
+            canvas.drawColor(Color.BLACK)
+            canvas.drawBitmap(frame, destination, paint)
+        }
+    }
+}

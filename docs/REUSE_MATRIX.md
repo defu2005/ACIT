@@ -1,0 +1,15 @@
+# Reuse matrix
+
+| Component | Disposition | Reason |
+| --- | --- | --- |
+| Android media, image decoding and Canvas | REUSED | Platform APIs already provide frame extraction, orientation-aware image input and scaling. |
+| Apple AVFoundation, ImageIO and Core Image | REUSED | Platform frameworks provide sample reading, format conversion and compositing. |
+| FFmpeg CLI | REUSED | Existing test-pattern filter, fixture encoding and pixel format conversion. |
+| Gradle wrapper | REUSED | Reproducible verified Gradle distribution. |
+| SDK media APIs | ADAPTED | Platform-owned source adapters implement the app-local frame contract. |
+| Frame validation, timestamps and callback contract | NEWLY DEVELOPED | Thin shared C ABI covering only the custom data and state contract. |
+| Android Camera Samples and AndroidX Media | REFERENCE ONLY | Neither is required for the current application path. |
+| AOSP provider | REFERENCE ONLY | Requires a separate controlled AOSP build and validation. |
+| System-wide camera replacement candidates | REJECTED | Exceeds the app-owned fixture boundary. |
+
+No forks, imported camera source refactors, or upstream patches are shipped.
