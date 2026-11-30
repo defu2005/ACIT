@@ -31,6 +31,8 @@ The same AVD delivered 16.64, 27.83 and 39.11 FPS in the separate 720p/30, 1080p
 
 Unrotated and unmirrored Android synthetic playback now submits the generated RGBA bitmap directly. This removes the extra output bitmap, full-frame clear and Canvas draw for the source used in the playback benchmark. Post-change delivered FPS awaits the hosted run. [Playback implementation](../android/app/src/main/java/org/acit/Playback.kt)
 
+The synthetic generator keeps the static upper color bars in the existing bitmap. Each frame redraws the rows behind the changing label and the antialiased band edge. The headless fixture checks that the label changes on consecutive frames and verifies the expected bar color both with and without mirroring. [Generator](../android/app/src/main/java/org/acit/FrameSource.kt) · [Pixel checks](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt)
+
 ## Mobile benchmark harness
 
 The Android instrumentation option `-e benchmark true` and iOS `PlaybackBenchmarkTests` each measure 60 consecutive synthetic RGBA callbacks at 720p/30, 1080p/30 and 1080p/60. Each run checks dimensions, sequence and media timestamps, then reports delivered FPS, elapsed time to first callback and p95 absolute deviation from the nominal callback interval. The measurements use headless playback, including source draw, conversion and the native callback. CI keeps the logs and the XCTest result bundle.

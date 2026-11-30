@@ -485,3 +485,11 @@
 - **Lý do.** Hai nền tảng có cùng nội dung, kích thước và tốc độ video nguồn. Số đo phản ánh từng pipeline phát và môi trường tương ứng.
 - **Phương án khác.** Sinh clip bằng AVAssetWriter trong XCTest sẽ cần một bộ tham số mã hóa riêng và khó đối chiếu fixture giữa hai nền tảng.
 - **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml) và [lệnh tái lập](BENCHMARK.md#ios-avc-playback). Runtime iOS chờ CI.
+
+## 2026-12-01 — Chỉ vẽ lại các hàng thay đổi của mẫu tổng hợp Android
+
+- **Phạm vi.** Nguồn thanh màu tổng hợp và nhãn số khung.
+- **Quyết định.** Khởi tạo phần tĩnh một lần trên bitmap hiện có. Mỗi khung phục hồi các hàng phía sau nhãn động và mép dải có khử răng cưa rồi vẽ nhãn tiếp theo.
+- **Lý do.** Các thanh phía trên giữ nguyên qua các khung. Giới hạn vùng ghi giảm lượng pixel cần vẽ và giữ số thứ tự thay đổi trong mỗi ảnh.
+- **Phương án khác.** Lưu bitmap nền riêng rồi chép trở lại mỗi khung sẽ dùng thêm một bitmap và truyền lại dữ liệu tĩnh.
+- **Bằng chứng.** [Nguồn mẫu](../android/app/src/main/java/org/acit/FrameSource.kt), [probe nhãn và lật ảnh](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [benchmark](BENCHMARK.md#mobile-playback-diagnostics). Số đo sau thay đổi chờ CI.

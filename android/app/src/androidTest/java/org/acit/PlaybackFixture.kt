@@ -229,6 +229,9 @@ internal object PlaybackFixture {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val received = CompletableFuture<Int>()
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        val labelRows = bitmap.height / 5
+        val label = if (uri == null) IntArray(bitmap.width * labelRows) else null
+        var previousLabel: Int? = null
         var next = 0L
         val config = PlaybackConfig(uri, 320, 180, 15, false, mirror = mirror, fill = fill,
             requireSequentialVideo = requireSequential)
@@ -240,6 +243,12 @@ internal object PlaybackFixture {
                 check(pixels.isReadOnly && pixels.remaining() == stride * height)
                 check(sequence == next && presentationNs == next * 1_000_000_000 / 15)
                 bitmap.copyPixelsFromBuffer(pixels)
+                if (label != null) {
+                    bitmap.getPixels(label, 0, width, 0, height - labelRows, width, labelRows)
+                    val hash = label.contentHashCode()
+                    check(hash != previousLabel) { "The synthetic frame label did not advance." }
+                    previousLabel = hash
+                }
                 if (++next == 3L) received.complete(bitmap.getPixel(x, y))
             })
         try {

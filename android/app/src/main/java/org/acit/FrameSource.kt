@@ -12,6 +12,7 @@ import android.os.Build
 import android.util.Log
 import java.io.IOException
 import java.util.concurrent.CancellationException
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 internal interface FrameSource : AutoCloseable {
@@ -93,25 +94,35 @@ internal fun ensureVideoActive(isCancelled: () -> Boolean) {
 private class ColorBars(width: Int, height: Int) : FrameSource {
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(bitmap)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = height * 0.12f }
     private val colors = intArrayOf(Color.WHITE, Color.YELLOW, Color.CYAN, Color.GREEN,
         Color.MAGENTA, Color.RED, Color.BLUE)
+    private val baseline = height * 0.92f
+    private val bandTop = height * 0.76f
+    // Restore whole rows behind both the antialiased band edge and the tallest glyph.
+    private val changingTop = floor(minOf(bandTop, baseline + paint.fontMetrics.top)).coerceAtLeast(0f)
     private var sequence = 0L
 
+    init {
+        drawBars(0f, changingTop)
+    }
+
     override fun frame(positionUs: Long): Bitmap {
+        drawBars(changingTop, bitmap.height.toFloat())
+        paint.color = Color.BLACK
+        canvas.drawRect(0f, bandTop, bitmap.width.toFloat(), bitmap.height.toFloat(), paint)
+        paint.color = Color.WHITE
+        canvas.drawText("Frame ${sequence++}", 12f, baseline, paint)
+        return bitmap
+    }
+
+    private fun drawBars(top: Float, bottom: Float) {
         for ((index, color) in colors.withIndex()) {
             paint.color = color
             val left = (index * bitmap.width / colors.size).toFloat()
             val right = ((index + 1) * bitmap.width / colors.size).toFloat()
-            canvas.drawRect(left, 0f, right, bitmap.height.toFloat(), paint)
+            canvas.drawRect(left, top, right, bottom, paint)
         }
-        val baseline = bitmap.height * 0.92f
-        paint.color = Color.BLACK
-        canvas.drawRect(0f, bitmap.height * 0.76f, bitmap.width.toFloat(), bitmap.height.toFloat(), paint)
-        paint.color = Color.WHITE
-        paint.textSize = bitmap.height * 0.12f
-        canvas.drawText("Frame ${sequence++}", 12f, baseline, paint)
-        return bitmap
     }
 
     override fun close() = bitmap.recycle()
