@@ -24,3 +24,11 @@
 - **Lý do.** Build và kiểm thử native đã tái lập được trên máy hiện tại. Hai nền tảng di động cần runtime phù hợp để thu bằng chứng tại consumer.
 - **Phương án khác.** Self-hosted runner có thể ghép thiết bị vật lý, nhưng hiện dự án chưa có runner thiết bị đã xác nhận. Tách yêu cầu đó khỏi CI simulator.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn](BUILD.md#continuous-integration) và [bài kiểm thử iOS](../ios/ACITTests/PlaybackTests.swift). Actionlint kiểm tra cú pháp workflow. Trạng thái build và runtime theo run trên GitHub.
+
+## 2026-11-30 — Hợp đồng khung hình nhiều plane
+
+- **Phạm vi.** Chuyển khung packed và YUV 4:2:0 từ producer đến consumer native.
+- **Quyết định.** Mở rộng C ABI bằng frame view mượn dữ liệu cùng stride riêng theo plane. Giữ API RGBA cho các bridge hiện có. Format và kích thước được chọn khi bắt đầu phiên.
+- **Lý do.** Core cần mô tả và kiểm tra vùng dữ liệu mà SDK cung cấp, kể cả U/V cùng allocation. Có thể chuyển tiếp dữ liệu trực tiếp tới consumer đồng bộ.
+- **Phương án khác.** Chuẩn hóa mọi khung qua libyuv có thể hữu ích khi cần đổi format. Mốc này xác minh hợp đồng chuyển tiếp và chưa cần thực hiện chuyển đổi.
+- **Bằng chứng.** [ADR](ADR/0002-borrowed-frame-planes.md), [API](API_REFERENCE.md), [bài kiểm tra](../tests/session_test.cpp) và [kết quả](TEST_REPORT.md#native-host).

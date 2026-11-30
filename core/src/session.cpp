@@ -1,6 +1,7 @@
 #include "acit_session.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <new>
@@ -12,8 +13,67 @@ struct acit_session {
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t fps = 0;
+    acit_pixel_format format = ACIT_RGBA8888;
     uint64_t delivered = 0;
 };
+
+namespace {
+
+struct PlaneLayout {
+    size_t sample_bytes;
+    size_t pixel_stride;
+};
+
+struct FormatLayout {
+    std::array<PlaneLayout, ACIT_MAX_PLANES> planes;
+    uint32_t plane_count;
+};
+
+// A zero layout stride allows a caller-supplied stride for flexible chroma.
+constexpr FormatLayout formats[] = {
+    {{{{4, 4}}}, 1},                  // RGBA
+    {{{{4, 4}}}, 1},                  // BGRA
+    {{{{1, 1}, {2, 2}}}, 2},          // NV12
+    {{{{1, 1}, {2, 2}}}, 2},          // NV21
+    {{{{1, 1}, {1, 1}, {1, 1}}}, 3},  // I420
+    {{{{1, 1}, {1, 0}, {1, 0}}}, 3},  // YUV_420_888
+};
+
+size_t plane_span(const acit_plane &plane, PlaneLayout layout, size_t columns, size_t rows) {
+    if (!plane.data || plane.byte_count < layout.sample_bytes ||
+        plane.pixel_stride < layout.sample_bytes ||
+        (layout.pixel_stride && plane.pixel_stride != layout.pixel_stride) ||
+        columns - 1 > (plane.byte_count - layout.sample_bytes) / plane.pixel_stride) {
+        return 0;
+    }
+    const size_t row_bytes = (columns - 1) * plane.pixel_stride + layout.sample_bytes;
+    if (plane.row_stride < row_bytes ||
+        rows - 1 > (plane.byte_count - row_bytes) / plane.row_stride) {
+        return 0;
+    }
+    return (rows - 1) * plane.row_stride + row_bytes;
+}
+
+template <typename Deliver>
+acit_result deliver_frame(acit_session &session, Deliver deliver) {
+    constexpr uint64_t ns_per_second = 1'000'000'000;
+    const uint64_t sequence = session.delivered;
+    const uint64_t seconds = sequence / session.fps;
+    const uint64_t fraction = (sequence % session.fps) * ns_per_second / session.fps;
+    if (seconds > (std::numeric_limits<int64_t>::max() - fraction) / ns_per_second) {
+        session.state = State::failed;
+        return ACIT_STATE;
+    }
+    const auto presentation_ns = static_cast<int64_t>(seconds * ns_per_second + fraction);
+    if (deliver(sequence, presentation_ns) != 0) {
+        session.state = State::failed;
+        return ACIT_CONSUMER_ERROR;
+    }
+    ++session.delivered;
+    return ACIT_OK;
+}
+
+}  // namespace
 
 acit_session *acit_create() {
     return new (std::nothrow) acit_session{};
@@ -24,14 +84,19 @@ void acit_destroy(acit_session *session) {
 }
 
 acit_result acit_start(acit_session *session, uint32_t width, uint32_t height, uint32_t fps) {
+    return acit_start_format(session, width, height, fps, ACIT_RGBA8888);
+}
+
+acit_result acit_start_format(acit_session *session, uint32_t width, uint32_t height,
+                              uint32_t fps, uint32_t format) {
     if (!session || width == 0 || height == 0 || width > 8192 || height > 8192 ||
-        fps == 0 || fps > 240) {
+        fps == 0 || fps > 240 || format >= std::size(formats)) {
         return ACIT_INVALID;
     }
     if (session->state != State::idle) {
         return ACIT_STATE;
     }
-    *session = {State::running, width, height, fps, 0};
+    *session = {State::running, width, height, fps, static_cast<acit_pixel_format>(format), 0};
     return ACIT_OK;
 }
 
@@ -63,28 +128,48 @@ acit_result acit_deliver(acit_session *session, const uint8_t *rgba, size_t byte
         return ACIT_STATE;
     }
     const size_t row_bytes = static_cast<size_t>(session->width) * 4;
-    if (!rgba || !consume || row_stride < row_bytes ||
+    if (session->format != ACIT_RGBA8888 || !rgba || !consume || row_stride < row_bytes ||
         row_stride > byte_count / session->height) {
         return ACIT_INVALID;
     }
 
-    constexpr uint64_t ns_per_second = 1'000'000'000;
-    const uint64_t sequence = session->delivered;
-    const uint64_t seconds = sequence / session->fps;
-    const uint64_t fraction = (sequence % session->fps) * ns_per_second / session->fps;
-    if (seconds > (std::numeric_limits<int64_t>::max() - fraction) / ns_per_second) {
-        session->state = State::failed;
+    return deliver_frame(*session, [&](uint64_t sequence, int64_t presentation_ns) {
+        const acit_frame frame{rgba, row_stride * session->height, row_stride, session->width,
+                               session->height, sequence, presentation_ns};
+        return consume(context, &frame);
+    });
+}
+
+acit_result acit_deliver_planes(acit_session *session, const acit_plane *planes,
+                                uint32_t plane_count, acit_frame_consumer consume, void *context) {
+    if (!session || session->state != State::running) {
         return ACIT_STATE;
     }
-    const acit_frame frame{rgba, row_stride * session->height, row_stride, session->width,
-                            session->height, sequence,
-                            static_cast<int64_t>(seconds * ns_per_second + fraction)};
-    if (consume(context, &frame) != 0) {
-        session->state = State::failed;
-        return ACIT_CONSUMER_ERROR;
+    const auto &layout = formats[static_cast<unsigned>(session->format)];
+    if (!planes || !consume || plane_count != layout.plane_count) {
+        return ACIT_INVALID;
     }
-    ++session->delivered;
-    return ACIT_OK;
+
+    acit_frame_view frame{};
+    frame.plane_count = plane_count;
+    frame.width = session->width;
+    frame.height = session->height;
+    frame.format = session->format;
+    for (uint32_t index = 0; index < plane_count; ++index) {
+        const size_t columns = index == 0 ? frame.width : (frame.width + 1) / 2;
+        const size_t rows = index == 0 ? frame.height : (frame.height + 1) / 2;
+        const size_t span = plane_span(planes[index], layout.planes[index], columns, rows);
+        if (!span) {
+            return ACIT_INVALID;
+        }
+        frame.planes[index] = planes[index];
+        frame.planes[index].byte_count = span;
+    }
+    return deliver_frame(*session, [&](uint64_t sequence, int64_t presentation_ns) {
+        frame.sequence = sequence;
+        frame.presentation_ns = presentation_ns;
+        return consume(context, &frame);
+    });
 }
 
 uint64_t acit_delivered(const acit_session *session) {

@@ -4,6 +4,17 @@
 
 `acit_deliver` accepts borrowed RGBA bytes, byte count, row stride and a synchronous consumer callback. Frame metadata includes width, height, stride, sequence and nanosecond media time. A row may have padding. The supplied storage must cover all rows. The consumer returns zero for success and must not retain the borrowed buffer or reenter the session.
 
+`acit_start_format` selects a format, resolution and output rate for a new session. The producer and consumer agree on these settings before starting. To change them, stop and start a new session. `acit_deliver_planes` accepts the following plane layouts:
+
+| Format | Planes | Bytes between adjacent samples |
+| --- | --- | --- |
+| RGBA8888, BGRA8888 | Packed | 4 |
+| NV12, NV21 | Y, interleaved UV or VU | 1 for Y, 2 for chroma |
+| I420 | Y, U, V | 1 |
+| YUV_420_888 | Y, U, V | 1 for Y, caller-supplied chroma stride |
+
+Subsampled chroma uses ceiling division by two for both dimensions. Producers provide the readable span, row stride and pixel stride for each plane. The frame view carries pointers into the original storage and limits each readable span to the last active sample, so padding after the final row is optional. Flexible U and V may be views into the same allocation. The core preserves bytes and layout metadata. Color conversion, crop metadata and colorimetry remain producer or consumer responsibilities.
+
 | Result | Value | Meaning |
 | --- | --- | --- |
 | `ACIT_OK` | 0 | Operation accepted |

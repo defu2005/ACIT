@@ -6,6 +6,8 @@
 
 ## Native host
 
+The multi-plane milestone passed both CTest cases in Release and GCC ASan/UBSan on Ubuntu 24.04 x86_64 with CMake 3.28.3, GCC 13.3.0 and FFmpeg 7.0.2. The native consumer verified all six format layouts, odd chroma dimensions, aliased chroma planes, row padding, and rejection of invalid plane counts, zero strides and truncated input. The legacy FFmpeg media test still verifies byte-for-byte RGBA delivery.
+
 Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.5 Debian. The observations below were recorded before the initial commit and are retained as baseline evidence.
 
 | ID | Result | Observed evidence |

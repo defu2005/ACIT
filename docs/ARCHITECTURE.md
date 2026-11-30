@@ -16,3 +16,5 @@ The native C ABI computes frame transforms and validates dimensions, stride and 
 The session moves from idle to running, with running/paused transitions. Consumer error marks the session failed. Stop permits a fresh start. The C ABI assumes one serial caller and callbacks must not reenter it. Android uses a scheduled executor and a main-thread callback with one pending preview. iOS uses a detached task and a one-slot async stream. Both pace ticks with a monotonic clock. Generated timestamps are media time and exclude pauses. Slow decoders can lower observed frame rate.
 
 The shared C ABI does not depend on Android or iOS. The host test runner uses FFmpeg to generate media and checks raw frames at a separate process consuming the native callback.
+
+The multi-plane native API validates packed and 4:2:0 layouts and delivers borrowed plane views with a shared sequence and timebase. The existing mobile bridges and preview pipeline still use the RGBA ABI. See [native formats](API_REFERENCE.md).
