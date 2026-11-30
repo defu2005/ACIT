@@ -277,3 +277,11 @@
 - **Lý do.** Việc gọi API thành công hoặc còn thấy khung trong hàng đợi chưa đủ để xác minh luồng mới hoạt động.
 - **Phương án khác.** Chờ theo thời gian cố định phụ thuộc tải của AVD và có thể đọc nhầm khung cũ.
 - **Bằng chứng.** [Camera2 fixture](../android/test-support/src/main/java/org/acit/CameraFixture.kt) và [workflow](../.github/workflows/verification.yml). Kiểm thử runtime chờ CI.
+
+## 2026-12-01 — Kiểm tra backpressure khi có hai đầu ra
+
+- **Phạm vi.** Phát đồng thời tới preview và consumer đồng bộ trên Android và iOS.
+- **Quyết định.** Giữ cờ preview Android cho đến khi callback giao diện hoàn tất. Thêm bài kiểm thử giữ callback Android và trì hoãn đọc stream preview iOS, đồng thời kiểm tra sequence, timestamp và số khung preview bị bỏ.
+- **Lý do.** Cần xác minh consumer tiếp tục nhận khung theo thứ tự khi giao diện xử lý chậm.
+- **Phương án khác.** Chạy hai phiên riêng chỉ kiểm tra từng đầu ra và không tạo tải giữa hai đầu ra của cùng producer.
+- **Bằng chứng.** [Kiểm thử Android](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [kiểm thử iOS](../ios/ACITTests/PlaybackTests.swift) và [hợp đồng đầu ra](CAMERA_INJECTION.md). Kết quả runtime chờ CI.

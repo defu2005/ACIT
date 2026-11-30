@@ -2,7 +2,7 @@
 
 Android and iOS source code routes synthetic, image and video frames to the owned preview through the C++ session callback. The host contract is tested with synthetic bytes, local MP4 and PNG. Mobile source time and shared output time are separate. Looping resets input time and retains output sequence and time. The shared layout applies clockwise rotation, horizontal mirroring and aspect fit or centered crop to the configured RGBA output.
 
-A stalled UI can discard preview frames. The producer has at most one queued preview and continues its own lifecycle. Android video playback prefers `MediaExtractor` and `MediaCodec` with sequential decoded PTS and two reusable RGBA bitmaps. libyuv converts the flexible YUV input. The compatibility reader uses time-based seeks for unsupported formats or decoder errors.
+A stalled UI can discard preview frames while the same producer continues sending ordered frames to its synchronous sink. Android keeps at most one preview queued or executing on the main thread. iOS keeps the newest unread preview. Both platforms report preview drops. Mobile regression tests stall preview consumption and check headless sequence, presentation timestamps and preview recovery. Android video playback prefers `MediaExtractor` and `MediaCodec` with sequential decoded PTS and two reusable RGBA bitmaps. libyuv converts the flexible YUV input. The compatibility reader uses time-based seeks for unsupported formats or decoder errors.
 
 Both still-image decoders preserve source aspect ratio before the shared fit/fill transform. The PNG fixture checks green at the center in both modes, black at the edge in fit mode and green at the same edge in fill mode.
 

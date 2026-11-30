@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -45,14 +46,65 @@ internal object PlaybackFixture {
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
                 verifySequentialTimeline(context, assets)
                 verifyRotatedVideo(context, assets)
+                val previewDrops = verifyPreviewBackpressure(context)
                 return "synthetic, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
-                    "Compatibility playback delivered the rotated H.264 fixture."
+                    "Compatibility playback delivered the rotated H.264 fixture. " +
+                    "The headless sink continued while preview dropped $previewDrops frames and recovered."
             } finally {
                 context.contentResolver.delete(video, null, null)
             }
         } finally {
             context.contentResolver.delete(image, null, null)
+        }
+    }
+
+    private fun verifyPreviewBackpressure(context: Context): Long {
+        val main = Handler(Looper.getMainLooper())
+        val worker = Executors.newSingleThreadScheduledExecutor()
+        val previewEntered = CountDownLatch(1)
+        val releasePreview = CountDownLatch(1)
+        val headlessProgress = CompletableFuture<Unit>()
+        val previewRecovered = CompletableFuture<Long>()
+        val config = PlaybackConfig(null, 320, 180, 30, false)
+        var firstPreview = true
+        var nextSequence = 0L
+        val playback = Playback(context, config, worker, main, { bitmap, message ->
+            try {
+                check(bitmap.getPixel(2, 2) == Color.WHITE)
+                if (firstPreview) {
+                    firstPreview = false
+                    previewEntered.countDown()
+                    check(releasePreview.await(15, TimeUnit.SECONDS)) { "Preview was not released." }
+                } else {
+                    val drops = message.substringBefore(" preview drops").substringAfterLast(' ').toLong()
+                    check(drops > 0) { "Preview reported no drops during a blocked UI callback." }
+                    previewRecovered.complete(drops)
+                }
+            } catch (failure: Exception) {
+                previewRecovered.completeExceptionally(failure)
+            } finally {
+                bitmap.recycle()
+            }
+        }, { message ->
+            val failure = IllegalStateException(message)
+            headlessProgress.completeExceptionally(failure)
+            previewRecovered.completeExceptionally(failure)
+        }, PlaybackSink { pixels, width, height, stride, sequence, timestamp ->
+            check(pixels.isReadOnly && width == 320 && height == 180 && stride >= width * 4)
+            check(sequence == nextSequence++ && timestamp == sequence * 1_000_000_000L / 30)
+            if (previewEntered.count == 0L && sequence >= 4L) headlessProgress.complete(Unit)
+        })
+        try {
+            playback.start()
+            headlessProgress.get(10, TimeUnit.SECONDS)
+            releasePreview.countDown()
+            return previewRecovered.get(10, TimeUnit.SECONDS)
+        } finally {
+            releasePreview.countDown()
+            playback.stop()
+            worker.shutdown()
+            check(worker.awaitTermination(10, TimeUnit.SECONDS)) { "Playback worker did not stop." }
         }
     }
 

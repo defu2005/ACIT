@@ -150,6 +150,42 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(Array(data[redBar ..< redBar + 4]), [255, 0, 0, 255])
     }
 
+    func testHeadlessSinkContinuesWhenPreviewIsNotRead() async throws {
+        let config = PlaybackConfig(source: .synthetic, width: 64, height: 48, fps: 30,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        let count = OSAllocatedUnfairLock(initialState: UInt64(0))
+        let session = Playback.open(config: config, control: PlaybackControl()) { frame in
+            let bytes = try XCTUnwrap(frame.rgba)
+            XCTAssertEqual(frame.width, 64)
+            XCTAssertEqual(frame.height, 48)
+            XCTAssertEqual(bytes[3], 255)
+            count.withLock { expected in
+                XCTAssertEqual(frame.sequence, expected)
+                XCTAssertEqual(frame.presentation_ns, Int64(expected) * 1_000_000_000 / 30)
+                expected += 1
+            }
+        }
+        defer { session.producer.cancel() }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(5))
+        while count.withLock({ $0 }) < 5 && clock.now < deadline {
+            try await clock.sleep(for: .milliseconds(20))
+        }
+        guard count.withLock({ $0 }) >= 5 else {
+            return XCTFail("The headless sink stalled while preview was unread.")
+        }
+
+        var iterator = session.frames.makeAsyncIterator()
+        let sample = try await iterator.next()
+        let preview = try XCTUnwrap(sample)
+        XCTAssertGreaterThanOrEqual(preview.sequence, 3)
+        XCTAssertGreaterThan(preview.dropped, 0)
+        XCTAssertEqual(preview.image.width, 64)
+        XCTAssertEqual(preview.presentationNs, Int64(preview.sequence) * 1_000_000_000 / 30)
+        session.producer.cancel()
+        await session.producer.value
+    }
+
     func testInvalidImageFinishesWithError() async {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let config = PlaybackConfig(source: .image(url), width: 64, height: 48, fps: 30,

@@ -145,9 +145,16 @@ internal class Playback(
                 val timing = String.format(Locale.ROOT, "%.1f ms to callback", latency)
                 val message = "Frame $sequence · RGBA ${config.width}×${config.height} · " +
                     "${timestampNs / 1_000_000} ms media time$rate · $timing · $previewDrops preview drops"
-                main.post {
+                val posted = main.post {
+                    try {
+                        if (!stopped.get()) onFrame(bitmap, message) else bitmap.recycle()
+                    } finally {
+                        pendingPreview.set(false)
+                    }
+                }
+                if (!posted) {
+                    bitmap.recycle()
                     pendingPreview.set(false)
-                    if (!stopped.get()) onFrame(bitmap, message) else bitmap.recycle()
                 }
             }
         }
