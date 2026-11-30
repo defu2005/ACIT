@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Android job 142180582929](https://github.com/defu2005/ACIT/actions/runs/46512873399/job/142180582929) at `c66c30d` passed the separate APK build, lint and packaging steps. The run verified debug signatures, 16 KB APK and ELF load alignment for both ABIs, and the libyuv notices in debug and unsigned release APKs.
+
 [Run 46512060296](https://github.com/defu2005/ACIT/actions/runs/46512060296) at `240ef78` passed all four jobs. Android delivered 238 validated frames over 8.004 seconds and restarted three times after the soak. iOS delivered 241 frames over 8.002 seconds and also restarted three times. Android sequential AVC and the two-boot camera matrix passed in the same run.
 
 [iOS job 142176746572](https://github.com/defu2005/ACIT/actions/runs/46511783395/job/142176746572) at `2556510` passed eight Simulator tests, including backend source routing and the 720p/30 continuous playback probe. Two physical-camera tests were skipped. Eight seconds delivered 226 frames, with 13.0 ms startup and three restart measurements of 8.7, 7.8 and 7.5 ms. This is short simulator coverage.

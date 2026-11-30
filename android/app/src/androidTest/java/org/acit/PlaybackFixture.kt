@@ -33,13 +33,18 @@ internal object PlaybackFixture {
             try {
                 val bars = capture(context, null, 2, 2)
                 val imagePixel = capture(context, image, 160, 90)
+                val fitEdge = capture(context, image, 8, 90)
+                val fillEdge = capture(context, image, 8, 90, fill = true)
                 val videoPixel = capture(context, video, 160, 90, requireSequential = true)
                 check(bars == Color.WHITE) { "Synthetic bars delivered 0x${bars.toUInt().toString(16)}" }
                 check(imagePixel == Color.GREEN) { "Still image was not green at center" }
+                check(fitEdge == Color.BLACK && fillEdge == Color.GREEN) {
+                    "Still image aspect fit or fill produced incorrect edge pixels."
+                }
                 check(Color.red(videoPixel) > 190 && Color.green(videoPixel) < 55 &&
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
                 verifySequentialTimeline(context, assets)
-                return "synthetic, PNG and sequential H.264 pixels reached the headless consumer with frame metadata. " +
+                return "synthetic, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red."
             } finally {
                 context.contentResolver.delete(video, null, null)
@@ -113,12 +118,15 @@ internal object PlaybackFixture {
         }
     }
 
-    private fun capture(context: Context, uri: Uri?, x: Int, y: Int, requireSequential: Boolean = false): Int {
+    private fun capture(
+        context: Context, uri: Uri?, x: Int, y: Int, requireSequential: Boolean = false, fill: Boolean = false,
+    ): Int {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val received = CompletableFuture<Int>()
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
         var next = 0L
-        val config = PlaybackConfig(uri, 320, 180, 15, false, requireSequentialVideo = requireSequential)
+        val config = PlaybackConfig(uri, 320, 180, 15, false, fill = fill,
+            requireSequentialVideo = requireSequential)
         val playback = Playback(context, config, worker,
             Handler(Looper.getMainLooper()), null, { message ->
                 received.completeExceptionally(IllegalStateException(message))

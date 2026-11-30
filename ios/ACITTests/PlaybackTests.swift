@@ -1,12 +1,48 @@
 import CoreGraphics
 import CoreImage
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import os
 import XCTest
 @testable import ACIT
 
 final class PlaybackTests: XCTestCase {
     private enum SinkError: Error { case intentionallyRejected }
+
+    func testStillImageFitAndFillReachConsumer() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let color = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8,
+                                             bytesPerRow: 64, space: color,
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+        let image = try XCTUnwrap(context.makeImage())
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+
+        let green: [UInt8] = [0, 255, 0, 255]
+        let black: [UInt8] = [0, 0, 0, 255]
+        for fill in [false, true] {
+            let config = PlaybackConfig(source: .image(file), width: 320, height: 180, fps: 15,
+                                        loop: false, quarterTurns: 0, mirror: false, fill: fill)
+            let session = Playback.open(config: config, control: PlaybackControl())
+            defer { session.producer.cancel() }
+            var iterator = session.frames.makeAsyncIterator()
+            let first = try await iterator.next()
+            let frame = try XCTUnwrap(first)
+            let data = try XCTUnwrap(frame.image.dataProvider?.data) as Data
+            let center = 90 * frame.image.bytesPerRow + 160 * 4
+            let edge = 90 * frame.image.bytesPerRow + 8 * 4
+            XCTAssertEqual(Array(data[center..<(center + 4)]), green)
+            XCTAssertEqual(Array(data[edge..<(edge + 4)]), fill ? green : black)
+            session.producer.cancel()
+            await session.producer.value
+        }
+    }
 
     func testRestartAppliesNewResolutionAndRate() async throws {
         for (width, height, fps) in [(640, 360, 30), (320, 180, 15)] {

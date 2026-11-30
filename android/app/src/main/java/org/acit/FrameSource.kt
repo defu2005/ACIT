@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import java.util.concurrent.CancellationException
+import kotlin.math.roundToInt
 
 internal interface FrameSource : AutoCloseable {
     fun frame(positionUs: Long): Bitmap?
@@ -113,9 +114,16 @@ private class ColorBars(width: Int, height: Int) : FrameSource {
 
 private class StillImage(context: Context, uri: Uri, width: Int, height: Int) : FrameSource {
     private val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) {
-        decoder, _, _ ->
+        decoder, info, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        decoder.setTargetSize(width, height)
+        val size = info.size
+        val limit = maxOf(width, height)
+        val longest = maxOf(size.width, size.height)
+        if (longest > limit) {
+            val scale = limit.toDouble() / longest
+            decoder.setTargetSize((size.width * scale).roundToInt().coerceAtLeast(1),
+                (size.height * scale).roundToInt().coerceAtLeast(1))
+        }
     }
 
     override fun frame(positionUs: Long): Bitmap = bitmap

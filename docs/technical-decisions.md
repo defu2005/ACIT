@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Giữ tỷ lệ ảnh nguồn ở bộ giải mã Android
+
+- **Phạm vi.** Chuyển ảnh tĩnh sang khung đầu ra theo fit hoặc fill.
+- **Quyết định.** Chỉ giảm kích thước ảnh Android khi cạnh dài vượt giới hạn, dùng một hệ số chung cho hai chiều. Sau đó áp dụng transform đã có. Probe Android và iOS kiểm tra pixel giữa và mép của ảnh vuông trên đầu ra 16:9.
+- **Lý do.** Resize theo cả hai chiều đầu ra làm mất tỷ lệ trước khi renderer kịp phân biệt fit với fill.
+- **Bằng chứng.** [FrameSource Android](../android/app/src/main/java/org/acit/FrameSource.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt) và [XCTest](../ios/ACITTests/PlaybackTests.swift).
+
 ## 2026-12-01 — Áp dụng độ phân giải và FPS mới
 
 - **Phạm vi.** Đổi cấu hình đầu ra trong lúc playback đang mở.
