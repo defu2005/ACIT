@@ -1,9 +1,21 @@
 package org.acit.cameratest
 
 import android.graphics.Color
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.MediaMetadataRetriever
+import android.media.MediaRecorder
 import android.util.Size
 import java.io.File
+
+internal fun recordingSize(manager: CameraManager, id: String): Size {
+    val sizes = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+        ?.getOutputSizes(MediaRecorder::class.java).orEmpty()
+    return sizes.firstOrNull { it.width == 640 && it.height == 480 }
+        ?: sizes.filter { it.width in 320..1280 && it.height in 240..720 }
+            .maxByOrNull { it.width * it.height }
+        ?: error("Camera $id exposes no supported recording size")
+}
 
 internal fun inspectRecordedVideo(file: File, expectRed: Boolean, expectedSize: Size? = null): String =
     MediaMetadataRetriever().use { reader ->

@@ -1,5 +1,6 @@
 #include "acit_session.h"
 
+#include <android/native_window_jni.h>
 #include <camera/NdkCameraManager.h>
 #include <jni.h>
 #include <media/NdkImageReader.h>
@@ -41,12 +42,13 @@ struct Mode {
     Dimensions jpeg;
 };
 
-Mode select_mode(ACameraManager *manager, bool front) {
+Mode select_mode(ACameraManager *manager, bool front, const std::string &requested_id = {}) {
     Resource<ACameraIdList, ACameraManager_deleteCameraIdList> ids;
     require_ok(ACameraManager_getCameraIdList(manager, &ids.value), "Camera ID discovery");
     const uint8_t facing = front ? ACAMERA_LENS_FACING_FRONT : ACAMERA_LENS_FACING_BACK;
     for (int index = 0; index < ids.value->numCameras; ++index) {
         const char *id = ids.value->cameraIds[index];
+        if (!requested_id.empty() && requested_id != id) continue;
         Resource<ACameraMetadata, ACameraMetadata_free> metadata;
         require_ok(ACameraManager_getCameraCharacteristics(manager, id, &metadata.value), "Camera characteristics");
         ACameraMetadata_const_entry entry{};
@@ -70,18 +72,26 @@ Mode select_mode(ACameraManager *manager, bool front) {
     throw std::runtime_error("No NDK camera with the requested facing and YUV and JPEG outputs");
 }
 
-struct ReaderOutput {
-    Resource<AImageReader, AImageReader_delete> reader;
+struct CaptureOutput {
     Resource<ACaptureSessionOutput, ACaptureSessionOutput_free> output;
     Resource<ACameraOutputTarget, ACameraOutputTarget_free> target;
+
+    void connect(ACaptureSessionOutputContainer *container, ANativeWindow *window) {
+        require_ok(ACaptureSessionOutput_create(window, &output.value), "Create session output");
+        require_ok(ACaptureSessionOutputContainer_add(container, output.value), "Add session output");
+        require_ok(ACameraOutputTarget_create(window, &target.value), "Create camera target");
+    }
+};
+
+struct ReaderOutput {
+    Resource<AImageReader, AImageReader_delete> reader;
+    CaptureOutput capture;
 
     ReaderOutput(ACaptureSessionOutputContainer *container, Dimensions size, int32_t format, int32_t buffers) {
         ANativeWindow *window = nullptr;
         require_ok(AImageReader_new(size.width, size.height, format, buffers, &reader.value), "Create image reader");
         require_ok(AImageReader_getWindow(reader.value, &window), "Image reader window");
-        require_ok(ACaptureSessionOutput_create(window, &output.value), "Create reader output");
-        require_ok(ACaptureSessionOutputContainer_add(container, output.value), "Add reader output");
-        require_ok(ACameraOutputTarget_create(window, &target.value), "Create reader target");
+        capture.connect(container, window);
     }
 };
 
@@ -120,7 +130,7 @@ jbyteArray capture_jpeg(JNIEnv *env, ACameraCaptureSession *session, ACameraDevi
                         const ReaderOutput &jpeg, Dimensions size, int64_t &timestamp) {
     Resource<ACaptureRequest, ACaptureRequest_free> request;
     require_ok(ACameraDevice_createCaptureRequest(device, TEMPLATE_STILL_CAPTURE, &request.value), "Still request");
-    require_ok(ACaptureRequest_addTarget(request.value, jpeg.target.value), "Add still target");
+    require_ok(ACaptureRequest_addTarget(request.value, jpeg.capture.target.value), "Add still target");
     require_ok(ACameraCaptureSession_capture(session, nullptr, 1, &request.value, nullptr), "Capture NDK JPEG");
     Resource<AImage, AImage_delete> image;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
@@ -165,7 +175,7 @@ CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
                                       [](void *, ACameraDevice *, int) {}};
     require_ok(ACameraManager_openCamera(manager.value, mode.id.c_str(), &state, &device.value), "Open NDK camera");
     require_ok(ACameraDevice_createCaptureRequest(device.value, TEMPLATE_PREVIEW, &request.value), "Preview request");
-    require_ok(ACaptureRequest_addTarget(request.value, preview.target.value), "Add preview target");
+    require_ok(ACaptureRequest_addTarget(request.value, preview.capture.target.value), "Add preview target");
     Resource<ACameraCaptureSession, ACameraCaptureSession_close> session;
     const auto ignore = +[](void *, ACameraCaptureSession *) {};
     ACameraCaptureSession_stateCallbacks callbacks{nullptr, ignore, ignore, ignore};
@@ -228,6 +238,60 @@ CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
            " jpeg_timestamp_ns=" + std::to_string(jpeg_timestamp), jpeg_bytes, mode.jpeg};
 }
 
+int64_t record(JNIEnv *env, const char *camera_id, bool front, jobject input) {
+    require(input != nullptr, "Missing NDK recording surface");
+    Resource<ANativeWindow, ANativeWindow_release> window;
+    window.value = ANativeWindow_fromSurface(env, input);
+    require(window.value != nullptr, "Cannot acquire NDK recording window");
+
+    Resource<ACameraManager, ACameraManager_delete> manager;
+    manager.value = ACameraManager_create();
+    require(manager.value != nullptr, "Cannot allocate a camera manager");
+    const Mode mode = select_mode(manager.value, front, camera_id);
+    Resource<ACaptureSessionOutputContainer, ACaptureSessionOutputContainer_free> outputs;
+    require_ok(ACaptureSessionOutputContainer_create(&outputs.value), "Create recording output container");
+    const ReaderOutput timestamps(outputs.value, mode.yuv, AIMAGE_FORMAT_YUV_420_888, 3);
+    CaptureOutput encoder;
+    encoder.connect(outputs.value, window.value);
+
+    Resource<ACaptureRequest, ACaptureRequest_free> request;
+    Resource<ACameraDevice, ACameraDevice_close> device;
+    ACameraDevice_StateCallbacks state{nullptr, [](void *, ACameraDevice *) {},
+                                      [](void *, ACameraDevice *, int) {}};
+    require_ok(ACameraManager_openCamera(manager.value, mode.id.c_str(), &state, &device.value), "Open NDK camera");
+    require_ok(ACameraDevice_createCaptureRequest(device.value, TEMPLATE_RECORD, &request.value), "Record request");
+    require_ok(ACaptureRequest_addTarget(request.value, timestamps.capture.target.value), "Add timestamp target");
+    require_ok(ACaptureRequest_addTarget(request.value, encoder.target.value), "Add encoder target");
+    Resource<ACameraCaptureSession, ACameraCaptureSession_close> session;
+    const auto ignore = +[](void *, ACameraCaptureSession *) {};
+    ACameraCaptureSession_stateCallbacks callbacks{nullptr, ignore, ignore, ignore};
+    require_ok(ACameraDevice_createCaptureSession(device.value, outputs.value, &callbacks, &session.value),
+               "Create NDK recording session");
+    require_ok(ACameraCaptureSession_setRepeatingRequest(session.value, nullptr, 1, &request.value, nullptr),
+               "Start NDK recording capture");
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    int64_t first_timestamp = 0;
+    int64_t last_timestamp = 0;
+    while (last_timestamp - first_timestamp < 900'000'000) {
+        require(std::chrono::steady_clock::now() < deadline, "Timed out checking NDK recording");
+        Resource<AImage, AImage_delete> image;
+        const auto status = AImageReader_acquireLatestImage(timestamps.reader.value, &image.value);
+        if (status == AMEDIA_IMGREADER_NO_BUFFER_AVAILABLE) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
+        require_ok(status, "Acquire NDK recording frame");
+        int64_t timestamp{};
+        require_ok(AImage_getTimestamp(image.value, &timestamp), "NDK recording timestamp");
+        require(timestamp > last_timestamp, "NDK recording timestamp did not advance");
+        if (first_timestamp == 0) first_timestamp = timestamp;
+        last_timestamp = timestamp;
+    }
+    require_ok(ACameraCaptureSession_stopRepeating(session.value), "Stop NDK recording capture");
+    return last_timestamp - first_timestamp;
+}
+
 }  // namespace
 
 extern "C" JNIEXPORT jobject JNICALL
@@ -248,5 +312,22 @@ Java_org_acit_cameratest_NativeCamera_verify(JNIEnv *env, jobject, jboolean fron
                 env->ThrowNew(type, failure.what());
         }
         return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_acit_cameratest_NativeCamera_record(JNIEnv *env, jobject, jstring camera_id, jboolean front, jobject input) {
+    try {
+        require(camera_id != nullptr, "Missing NDK recording camera ID");
+        const auto release = [env, camera_id](const char *value) { env->ReleaseStringUTFChars(camera_id, value); };
+        const std::unique_ptr<const char, decltype(release)> id(env->GetStringUTFChars(camera_id, nullptr), release);
+        if (!id) return 0;
+        return record(env, id.get(), front, input);
+    } catch (const std::exception &failure) {
+        if (!env->ExceptionCheck()) {
+            if (const auto type = env->FindClass("java/lang/IllegalStateException"))
+                env->ThrowNew(type, failure.what());
+        }
+        return 0;
     }
 }

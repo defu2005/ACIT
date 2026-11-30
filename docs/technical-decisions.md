@@ -437,3 +437,11 @@
 - **Lý do.** Manifest và cấu hình Gradle trong source có thể thay đổi sau khi merge; APK build là bằng chứng dùng để kiểm tra biến thể phát hành.
 - **Phương án khác.** Chỉ grep manifest source sẽ bỏ qua manifest do thư viện hoặc plugin tạo ra.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml) và [APK Analyzer](https://developer.android.com/tools/apkanalyzer). Kết quả kiểm tra APK chờ CI.
+
+## 2026-12-01 — Ghi MP4 qua phiên camera2ndk
+
+- **Phạm vi.** Đầu ra video của consumer NDK trong APK kiểm thử.
+- **Quyết định.** Dùng surface đầu vào của MediaRecorder làm một target của `TEMPLATE_RECORD`. Kiểm tra timestamp từ một AImageReader YUV trong cùng phiên rồi giải mã MP4 để đối chiếu hình ảnh.
+- **Lý do.** Phiên native điều khiển camera, dùng được kích thước video mà camera công bố và có bằng chứng từ cả timestamp lẫn file thực tế.
+- **Phương án khác.** Chép YUV sang codec sẽ thêm một đường sao chép và chuyển định dạng riêng vào bài kiểm tra ghi hình.
+- **Bằng chứng.** [Phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp), [bài kiểm thử ghi và đọc MP4](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkRecording.kt) và [MediaRecorder](https://developer.android.com/reference/android/media/MediaRecorder#setInputSurface(android.view.Surface)). Runtime chờ CI.

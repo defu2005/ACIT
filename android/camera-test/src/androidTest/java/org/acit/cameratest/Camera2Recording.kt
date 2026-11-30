@@ -3,7 +3,6 @@ package org.acit.cameratest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.camera2.CameraCaptureSession
-import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
@@ -12,7 +11,6 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
-import android.util.Size
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -24,12 +22,7 @@ internal object Camera2Recording {
     fun verify(context: Context, facing: Int, expectRed: Boolean): String {
         val manager = context.getSystemService(CameraManager::class.java)
         val id = checkNotNull(CameraFixture.cameraId(manager, facing)) { "Recording camera unavailable" }
-        val sizes = manager.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-            ?.getOutputSizes(MediaRecorder::class.java).orEmpty()
-        val size = sizes.firstOrNull { it == Size(640, 480) }
-            ?: sizes.filter { it.width in 320..1280 && it.height in 240..720 }
-                .maxByOrNull { it.width * it.height }
-            ?: error("Camera $id exposes no supported recording size")
+        val size = recordingSize(manager, id)
         val file = File.createTempFile("acit-camera2-", ".mp4", context.cacheDir)
         try {
             val recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
