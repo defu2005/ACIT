@@ -33,9 +33,14 @@ internal object CameraFixture {
 
     @SuppressLint("MissingPermission") // The lab grants CAMERA before invoking instrumentation.
     @Suppress("DEPRECATION")
-    fun verify(context: Context, facing: Int, expectRed: Boolean): String {
+    fun verify(context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null): String {
         val manager = context.getSystemService(CameraManager::class.java)
-        val id = cameraId(manager, facing) ?: error("The requested camera facing is unavailable.")
+        val id = if (requestedId != null) {
+            check(requestedId in manager.cameraIdList) { "Camera $requestedId is unavailable." }
+            requestedId
+        } else {
+            cameraId(manager, facing) ?: error("The requested camera facing is unavailable.")
+        }
         val configurations = manager.getCameraCharacteristics(id)
             .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             ?: error("Camera $id exposes no stream configurations.")

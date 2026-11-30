@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 40
     concurrency:
       group: acit-android-${{ github.ref }}
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -200,7 +200,13 @@ jobs:
           fi
           boot image "$image_camera" none
           if [[ "$image_camera" != emulated ]]; then
-            verify_camera camera2 back true evidence/camera2-image-back.txt || failed=1
+            if verify_camera camera2 back true evidence/camera2-image-back.txt; then
+              id=$(sed -nE 's/^.*PASS: camera2 consumer camera=([^ ]+) .*$/\1/p' evidence/camera2-image-back.txt)
+              python3 tools/check_camera_lab.py --serial "$ANDROID_SERIAL" --camera-id "$id" \
+                --evidence evidence/explicit-camera-id || failed=1
+            else
+              failed=1
+            fi
           fi
           verify_camera unavailable front false evidence/camera-unavailable-front.txt || failed=1
           exit "$failed"

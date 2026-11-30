@@ -1,9 +1,17 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Xác minh camera lab theo ID
+
+- **Phạm vi.** Kiểm tra độc lập camera AOSP/Cuttlefish sau khi môi trường lab đã đăng ký camera.
+- **Quyết định.** Chọn đúng Camera2 ID đã chỉ định và chạy kiểm tra đỏ ở YUV lẫn JPEG. Ghi fingerprint, ABI, loại build và output instrumentation.
+- **Lý do.** Chọn theo hướng có thể mở nhầm camera có sẵn. Kiểm tra exact ID phù hợp với yêu cầu lab đăng ký riêng.
+- **Phương án khác.** Chỉ dùng metadata sẽ xác nhận ID hiện diện nhưng thiếu bằng chứng dữ liệu đã đi qua đầu nhận.
+- **Bằng chứng.** [Collector](../tools/check_camera_lab.py), [hướng dẫn](CAMERA_HAL_INJECTION.md#verify-a-registered-lab-camera) và [workflow](../.github/workflows/verification.yml).
+
 ## 2026-11-30 — Nguồn archive libyuv và tải CI Android
 
 - **Phạm vi.** Sửa lỗi tải trước khi build Android. Mục này thay thế lựa chọn nguồn archive Gitiles trong quyết định giải mã tuần tự.
-- **Quyết định.** Giữ cùng revision libyuv và lấy tar từ mirror GitHub với SHA-256 cố định. Cache Gradle trên runner và thử lại đúng một lần khi log báo HTTP 429.
+- **Quyết định.** Giữ cùng revision libyuv và lấy tar từ mirror GitHub với SHA-256 cố định. Cache Gradle trên runner và thử lại đúng một lần khi log báo HTTP 429. Xếp hàng job Android theo nhánh để lần chạy mới không ngắt một lần đang thu bằng chứng.
 - **Lý do.** Gitiles trả nhiều hash nén cho cùng revision. Hai lượt tải mirror trả cùng hash, và 201 tệp giải nén giống với archive upstream ở từng byte. Maven Central từng trả 429 trong lúc tải thư viện.
 - **Bằng chứng.** [Pin CMake](../cmake/Libyuv.cmake), [log hash](https://github.com/defu2005/ACIT/actions/runs/46420000550/job/141852412527), [log Maven](https://github.com/defu2005/ACIT/actions/runs/46419655541/job/141851214763).
 

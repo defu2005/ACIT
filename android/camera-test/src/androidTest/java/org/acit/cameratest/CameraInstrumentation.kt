@@ -26,6 +26,8 @@ class CameraInstrumentation : Instrumentation() {
             }
             val expectRed = arguments?.getString("expect_red") == "true"
             val api = arguments?.getString("camera_api", "camera2") ?: "camera2"
+            val cameraId = arguments?.getString("camera_id")
+            check(cameraId == null || api == "camera2") { "camera_id is supported by the Camera2 probe." }
             val foreground = startActivitySync(Intent().apply {
                 setClassName(targetContext.packageName, "org.acit.cameratest.CameraTestActivity")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -40,7 +42,7 @@ class CameraInstrumentation : Instrumentation() {
                         LegacyCameraFixture.verify(surface, facing == CameraCharacteristics.LENS_FACING_FRONT,
                             rotation)
                     }
-                    "camera2" -> CameraFixture.verify(targetContext, facing, expectRed)
+                    "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
                     "unavailable" -> CameraFixture.verifyUnavailable(targetContext, facing)
                     "camerax" -> CameraXFixture.verify(this, foreground,
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
