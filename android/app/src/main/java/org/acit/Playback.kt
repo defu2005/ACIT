@@ -25,13 +25,20 @@ internal data class PlaybackConfig(
     val fill: Boolean = false,
 )
 
+internal fun interface PlaybackSink {
+    // Read-only view valid only until accept returns.
+    fun accept(pixels: ByteBuffer, width: Int, height: Int, stride: Int,
+        sequence: Long, presentationNs: Long)
+}
+
 internal class Playback(
     private val context: Context,
     private val config: PlaybackConfig,
     private val worker: ScheduledExecutorService,
     private val main: Handler,
-    private val onFrame: (Bitmap, String) -> Unit,
+    private val onFrame: ((Bitmap, String) -> Unit)?,
     private val onEnd: (String) -> Unit,
+    private val sink: PlaybackSink? = null,
 ) {
     private val stopped = AtomicBoolean()
     private val pendingPreview = AtomicBoolean()
@@ -44,6 +51,7 @@ internal class Playback(
 
     fun start() = worker.execute {
         guarded {
+            require(onFrame != null || sink != null) { "Select an output for playback." }
             source = FrameSource.open(context, config.uri, config.width, config.height)
             handle = NativeSession.create()
             check(NativeSession.start(handle, config.width, config.height, config.fps) == 0) {
@@ -97,6 +105,9 @@ internal class Playback(
 
     private val consumer = FrameConsumer { bytes, sequence, timestampNs ->
         if (!stopped.get()) {
+            val stride = checkNotNull(input).rowBytes
+            sink?.accept(bytes.asReadOnlyBuffer(), config.width, config.height, stride, sequence, timestampNs)
+            if (onFrame == null || stopped.get()) return@FrameConsumer
             if (!pendingPreview.compareAndSet(false, true)) {
                 previewDrops++
             } else {

@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Đầu nhận khung hình Android
+
+- **Phạm vi.** Kiểm thử luồng media JNI ở một đầu nhận không cần giao diện.
+- **Quyết định.** Thêm `PlaybackSink` đồng bộ với buffer chỉ đọc tại callback JNI, tái sử dụng pipeline sản xuất hiện có.
+- **Lý do.** Đo đầu ra thật trước thao tác cấp bitmap preview và cung cấp metadata cho đầu nhận.
+- **Phương án khác.** Kênh IPC sẽ thêm sao chép hoặc cơ chế chia sẻ bộ nhớ và quyền truy cập. Mốc này dùng consumer cùng tiến trình và Camera2 có ứng dụng kiểm thử riêng.
+- **Bằng chứng.** [Playback](../android/app/src/main/java/org/acit/Playback.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [giao ước](CAMERA_INJECTION.md).
+
 ## 2026-11-30 — Đầu nhận khung hình iOS
 
 - **Phạm vi.** Chuyển khung AVAssetReader đến mã kiểm thử thuộc ứng dụng.

@@ -37,7 +37,7 @@ internal object PlaybackFixture {
                 check(imagePixel == Color.GREEN) { "Still image was not green at center" }
                 check(Color.red(videoPixel) > 190 && Color.green(videoPixel) < 55 &&
                     Color.blue(videoPixel) < 55) { "Video was not red at center" }
-                return "synthetic, PNG and H.264 pixels reached the app preview callback"
+                return "synthetic, PNG and H.264 pixels reached the headless consumer with frame metadata"
             } finally {
                 context.contentResolver.delete(video, null, null)
             }
@@ -75,15 +75,17 @@ internal object PlaybackFixture {
     private fun capture(context: Context, uri: Uri?, x: Int, y: Int): Int {
         val worker = Executors.newSingleThreadScheduledExecutor()
         val received = CompletableFuture<Int>()
+        val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+        var next = 0L
         val playback = Playback(context, PlaybackConfig(uri, 320, 180, 15, false), worker,
-            Handler(Looper.getMainLooper()), { bitmap, _ ->
-                try {
-                    received.complete(bitmap.getPixel(x, y))
-                } finally {
-                    bitmap.recycle()
-                }
-            }, { message ->
+            Handler(Looper.getMainLooper()), null, { message ->
                 received.completeExceptionally(IllegalStateException(message))
+            }, PlaybackSink { pixels, width, height, stride, sequence, presentationNs ->
+                check(width == 320 && height == 180 && stride == bitmap.rowBytes)
+                check(pixels.isReadOnly && pixels.remaining() == stride * height)
+                check(sequence == next && presentationNs == next * 1_000_000_000 / 15)
+                bitmap.copyPixelsFromBuffer(pixels)
+                if (++next == 3L) received.complete(bitmap.getPixel(x, y))
             })
         try {
             playback.start()
@@ -91,7 +93,7 @@ internal object PlaybackFixture {
         } finally {
             playback.stop()
             worker.shutdown()
-            worker.awaitTermination(10, TimeUnit.SECONDS)
+            if (worker.awaitTermination(10, TimeUnit.SECONDS)) bitmap.recycle()
         }
     }
 }
