@@ -2,6 +2,10 @@
 
 ## Hosted verification
 
+[iOS job 142176746572](https://github.com/defu2005/ACIT/actions/runs/46511783395/job/142176746572) at `2556510` passed eight Simulator tests, including backend source routing and the 720p/30 continuous playback probe. Two physical-camera tests were skipped. Eight seconds delivered 226 frames, with 13.0 ms startup and three restart measurements of 8.7, 7.8 and 7.5 ms. This is short simulator coverage.
+
+[Android job 142173886101](https://github.com/defu2005/ACIT/actions/runs/46510976470/job/142173886101) at `e4baae1` passed both AVD boots. The activity probe checked backend gating and preview playback. The two APKs were installed after the PNG boot. Camera ID `10` passed the explicit red YUV and JPEG probe, and the disabled front-facing probe reported it unavailable.
+
 [Android job 141856561218](https://github.com/defu2005/ACIT/actions/runs/46421209839/job/141856561218) at `36e3481` built both Android ABIs and passed the first AVD boot probes. The strict MediaCodec/libyuv path delivered AVC to the headless sink. The red/blue fixture advanced by PTS, reached EOF and rewound to red. CameraX paused, resumed and decoded MP4 on both facings. The second boot could not find the standalone instrumentation package. The latest workflow installs the APKs and grants permission after each boot.
 
 [iOS job 141853098210](https://github.com/defu2005/ACIT/actions/runs/46420202497/job/141853098210) at `f40d5cf` passed Simulator XCTest, including color, alpha and moving-marker checks on the direct synthetic path. See [benchmark results](BENCHMARK.md#after-direct-ios-synthetic-rendering).
