@@ -8,6 +8,16 @@ import XCTest
 final class PlaybackTests: XCTestCase {
     private enum SinkError: Error { case intentionallyRejected }
 
+    func testBackendRoutesSourcesAndGatesExternalModes() {
+        let file = URL(fileURLWithPath: "/tmp/test.mp4")
+        XCTAssertEqual(PlaybackBackend.frames.source(for: .video(file))?.url, file)
+        guard case .some(.synthetic) = PlaybackBackend.emulation.source(for: .video(file)) else {
+            return XCTFail("The emulation backend must use its own pattern.")
+        }
+        XCTAssertFalse(PlaybackBackend.api.canStart)
+        XCTAssertFalse(PlaybackBackend.hal.canStart)
+    }
+
     func testVideoReachesHeadlessConsumerAndCanRestartAfterRejection() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red", withExtension: "mp4"))
         let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 15,

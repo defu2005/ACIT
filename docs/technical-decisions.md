@@ -1,5 +1,19 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Chọn backend và kiểm tra khả dụng
+
+- **Phạm vi.** Khởi chạy các backend playback và hiển thị điều kiện của backend kiểm thử trên Android và iOS.
+- **Quyết định.** Tập trung cấu hình nguồn theo kiểu backend. Android kiểm tra JNI khi xác định khả dụng và chỉ tạo phiên ở backend đã mở. iOS chỉ dựng phiên khi backend có nguồn hợp lệ. Emulator trong app luôn dùng pattern, kể cả khi người dùng đã chọn video ở chế độ khác.
+- **Lý do.** Điều kiện khởi chạy, nguồn thực tế và thông tin hiển thị dựa trên cùng lựa chọn backend. Backend lab cần test host riêng.
+- **Bằng chứng.** [Android manager](../android/app/src/main/java/org/acit/PlaybackBackends.kt), [iOS routing](../ios/ACIT/Playback.swift), [kiểm thử Android](../android/app/src/androidTest/java/org/acit/ActivityFixture.kt), [XCTest](../ios/ACITTests/PlaybackTests.swift).
+
+## 2026-12-01 — Cài lại probe sau mỗi lần boot AVD
+
+- **Phạm vi.** Khởi chạy Camera2 và kiểm tra camera vắng mặt ở lần boot PNG.
+- **Quyết định.** Cài APK và APK instrumentation, rồi cấp quyền CAMERA sau khi mỗi cấu hình AVD khởi động.
+- **Lý do.** Run đã chạy qua tất cả probe ở lần boot video nhưng Android không tìm thấy instrumentation ở lần boot tiếp theo.
+- **Bằng chứng.** [Log CI](https://github.com/defu2005/ACIT/actions/runs/46421209839/job/141856561218) và [workflow](../.github/workflows/verification.yml).
+
 ## 2026-11-30 — Kiểm tra pause và resume khi ghi hình CameraX
 
 - **Phạm vi.** Xác minh vòng đời bản ghi trên ứng dụng kiểm thử độc lập.

@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.Spinner
 import android.widget.TextView
 
 internal object ActivityFixture {
@@ -15,6 +16,20 @@ internal object ActivityFixture {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = instrumentation.startActivitySync(intent)
         try {
+            for (backend in listOf(PlaybackBackend.CAMERA_API, PlaybackBackend.HAL, PlaybackBackend.FRAMES)) {
+                instrumentation.runOnMainSync {
+                    val root = activity.findViewById<View>(android.R.id.content)
+                    val selector = checkNotNull(find(root) {
+                        it is Spinner && it.contentDescription == "Backend"
+                    }) as Spinner
+                    selector.setSelection(backend.ordinal)
+                }
+                instrumentation.waitForIdleSync()
+                instrumentation.runOnMainSync {
+                    val root = activity.findViewById<View>(android.R.id.content)
+                    check(button(root, "Start").isEnabled == (backend == PlaybackBackend.FRAMES))
+                }
+            }
             instrumentation.runOnMainSync {
                 val root = activity.findViewById<View>(android.R.id.content)
                 check(button(root, "Start").performClick())

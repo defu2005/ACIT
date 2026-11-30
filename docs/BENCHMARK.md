@@ -34,3 +34,15 @@ GitHub Actions measured the synthetic pipeline at commit `a1e55c3`. Each row is 
 | iOS 18.5 Simulator | 1080p/60 | 1.29 | 658.86 | 1188.40 |
 
 These runs did not achieve their target rates. The single short sample on each hosted profile is sensitive to runner load. [Android log](https://github.com/defu2005/ACIT/actions/runs/46418540841/job/141847391281) · [iOS log](https://github.com/defu2005/ACIT/actions/runs/46418540841/job/141847391653)
+
+### After direct iOS synthetic rendering
+
+The hosted iOS Simulator used the same headless harness at `f40d5cf`. Each profile delivered 60 callbacks.
+
+| Profile | Baseline FPS | Delivered FPS | Startup (ms) | p95 interval deviation (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 720p/30 | 2.02 | 28.10 | 27.73 | 4.63 |
+| 1080p/30 | 1.32 | 28.26 | 14.40 | 3.54 |
+| 1080p/60 | 1.29 | 53.86 | 15.91 | 3.04 |
+
+The result covers the unrotated, unmirrored synthetic path on the simulator. Media, transformed synthetic input and hardware performance require their own measurements. [CI log](https://github.com/defu2005/ACIT/actions/runs/46420202497/job/141853098210)

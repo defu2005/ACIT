@@ -5,4 +5,6 @@
 3. Select **Start**. The preview and diagnostics show the delivered image, frame sequence, media time and preview drops.
 4. Use **Pause** or **Resume** to control delivery. **Stop** clears the preview and releases the source. Moving the app to the background stops the session.
 
-The Camera API and HAL choices show their requirements. The current builds do not start a session through those choices.
+## Backend availability
+
+The backend picker shows the app's startable playback routes and the prerequisites for external test backends. Frame delivery accepts a local image, video or synthetic pattern. Camera emulation always supplies the synthetic pattern. Both app routes expose RGBA8888 and the supported resolution and frame-rate presets. The camera API adapters run in the separate Android camera-test APK or the signed iOS XCTest host. AOSP HAL checks require a registered lab provider. iOS has no public HAL provider interface.

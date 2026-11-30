@@ -3,6 +3,33 @@ import CoreGraphics
 import CoreImage
 import Foundation
 
+enum PlaybackBackend: String, CaseIterable, Identifiable {
+    case api = "Camera API test adapters"
+    case frames = "Frame delivery"
+    case hal = "Camera HAL"
+    case emulation = "Camera emulation"
+
+    var id: Self { self }
+    var canStart: Bool { source(for: .synthetic) != nil }
+
+    var detail: String {
+        switch self {
+        case .api: "External test backend. Requires the signed XCTest host, camera access and a physical device."
+        case .frames: "Available · Local media or test pattern · RGBA8888 · up to 1280 × 720 at 30 FPS target"
+        case .hal: "Unavailable. iOS provides no public camera HAL provider interface."
+        case .emulation: "Available · Test pattern · RGBA8888 · up to 1280 × 720 at 30 FPS target"
+        }
+    }
+
+    func source(for selected: PlaybackConfig.Source) -> PlaybackConfig.Source? {
+        switch self {
+        case .frames: selected
+        case .emulation: .synthetic
+        case .api, .hal: nil
+        }
+    }
+}
+
 struct PlaybackConfig: Sendable {
     enum Source: Sendable {
         case synthetic

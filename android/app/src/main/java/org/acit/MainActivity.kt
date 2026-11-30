@@ -21,18 +21,9 @@ import android.widget.TextView
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private data class Mode(val label: String, val detail: String, val runnable: Boolean = false) {
-        override fun toString() = label
-    }
-
-    private val modes = listOf(
-        Mode("Camera API test adapters", "Requires an owned application with a camera test seam."),
-        Mode("Frame delivery", "Runs in ACIT's owned preview consumer.", true),
-        Mode("Camera HAL", "Requires a separately built and verified AOSP lab provider."),
-        Mode("Camera emulation", "Runs a synthetic source inside this app when selected.", true),
-    )
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private val backends by lazy { PlaybackBackends(applicationContext, worker, main) }
     private var selected: Uri? = null
     private var playback: Playback? = null
     private var generation = 0L
@@ -41,7 +32,8 @@ class MainActivity : Activity() {
     private lateinit var detail: TextView
     private lateinit var diagnostics: TextView
     private lateinit var sourceLabel: TextView
-    private lateinit var settings: List<View>
+    private lateinit var playbackSettings: List<View>
+    private lateinit var mediaSettings: List<View>
     private lateinit var mode: Spinner
     private lateinit var resolution: Spinner
     private lateinit var frameRate: Spinner
@@ -76,7 +68,7 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
         column.addView(TextView(this).apply { text = "ACIT"; textSize = 28f })
-        mode = spinner(modes)
+        mode = spinner(PlaybackBackend.entries).apply { contentDescription = "Backend" }
         detail = TextView(this)
         sourceLabel = TextView(this)
         val picker = button("Choose image or video") {
@@ -117,10 +109,11 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.BLACK)
             contentDescription = "Test frame preview"
         }
-        settings = listOf(mode, picker, synthetic, resolution, frameRate, loop, rotation, mirror, crop)
+        mediaSettings = listOf(picker, synthetic, loop)
+        playbackSettings = listOf(resolution, frameRate, rotation, mirror, crop)
         listOf(mode, detail, sourceLabel, picker, synthetic, resolution, frameRate, loop, rotation, mirror, crop,
             start, pause, stop, preview, diagnostics).forEach { column.addView(it) }
-        mode.setSelection(1)
+        mode.setSelection(PlaybackBackend.FRAMES.ordinal)
         mode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?,
@@ -130,33 +123,34 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val current = mode.selectedItem as Mode
+        val current = mode.selectedItem as? PlaybackBackend ?: return
+        val availability = backends.availability(current)
         val idle = playback == null
-        settings.forEach { it.isEnabled = idle }
-        val localMedia = current == modes[1]
-        settings[1].isEnabled = idle && localMedia
-        settings[2].isEnabled = idle && localMedia
-        loop.isEnabled = idle && localMedia
-        detail.text = current.detail
+        val editable = idle && availability.canStart
+        val localMedia = current == PlaybackBackend.FRAMES
+        mode.isEnabled = idle
+        playbackSettings.forEach { it.isEnabled = editable }
+        mediaSettings.forEach { it.isEnabled = editable && localMedia }
+        detail.text = availability.detail
+        sourceLabel.visibility = if (availability.canStart) View.VISIBLE else View.GONE
         sourceLabel.text = if (localMedia && selected != null) "Source: selected media"
             else "Source: synthetic color bars"
-        start.isEnabled = idle && current.runnable
+        start.isEnabled = editable
         pause.isEnabled = !idle
         stop.isEnabled = !idle
         pause.text = if (paused) "Resume" else "Pause"
     }
 
     private fun startPlayback() {
-        val current = mode.selectedItem as Mode
-        if (!current.runnable || playback != null) return
+        val current = mode.selectedItem as? PlaybackBackend ?: return
+        if (!backends.availability(current).canStart || playback != null) return
         val token = ++generation
         val width = listOf(320, 640, 1280)[resolution.selectedItemPosition]
-        val media = if (current == modes[1]) selected else null
-        val config = PlaybackConfig(media, width, width * 9 / 16,
+        val config = PlaybackConfig(selected, width, width * 9 / 16,
             listOf(15, 24, 30)[frameRate.selectedItemPosition], loop.isChecked,
             quarterTurns = rotation.selectedItemPosition, mirror = mirror.isChecked, fill = crop.isChecked)
         diagnostics.text = "Opening source"
-        playback = Playback(applicationContext, config, worker, main, { bitmap, message ->
+        playback = backends.start(current, config, { bitmap, message ->
             if (generation == token && !paused) {
                 preview.setImageBitmap(bitmap)
                 diagnostics.text = message
@@ -165,7 +159,7 @@ class MainActivity : Activity() {
             }
         }, { message ->
             if (generation == token) stopPlayback(message)
-        }).also { it.start() }
+        })
         refresh()
     }
 

@@ -12,6 +12,8 @@ internal object NativeSession {
         System.loadLibrary("acit_android")
     }
 
+    fun ensureLoaded() = Unit
+
     external fun create(): Long
     external fun destroy(handle: Long)
     external fun start(handle: Long, width: Int, height: Int, fps: Int): Int

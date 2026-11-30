@@ -2,6 +2,10 @@
 
 ## Hosted verification
 
+[Android job 141856561218](https://github.com/defu2005/ACIT/actions/runs/46421209839/job/141856561218) at `36e3481` built both Android ABIs and passed the first AVD boot probes. The strict MediaCodec/libyuv path delivered AVC to the headless sink. The red/blue fixture advanced by PTS, reached EOF and rewound to red. CameraX paused, resumed and decoded MP4 on both facings. The second boot could not find the standalone instrumentation package. The latest workflow installs the APKs and grants permission after each boot.
+
+[iOS job 141853098210](https://github.com/defu2005/ACIT/actions/runs/46420202497/job/141853098210) at `f40d5cf` passed Simulator XCTest, including color, alpha and moving-marker checks on the direct synthetic path. See [benchmark results](BENCHMARK.md#after-direct-ios-synthetic-rendering).
+
 [Android job 141848498945](https://github.com/defu2005/ACIT/actions/runs/46418860904/job/141848498945) at `3081190` passed the second AVD boot with a rear PNG fixture and front camera disabled. The independent Camera2 probe reported rear center YUV `81,90,237` and decoded JPEG center RGB `234,16,14`. Camera discovery reported no front-facing camera and listed only camera ID `10`.
 
 [Android job 141844211387](https://github.com/defu2005/ACIT/actions/runs/46417613970/job/141844211387) at `fa565a4` passed Camera2 YUV plus JPEG and CameraX recording on both facings. The rear fixture decoded to center RGB `233,15,13` in both the 320×240 Camera2 JPEG and the 1,034 ms CameraX MP4. The front CameraX file also decoded successfully and recorded a duration of 953 ms.
