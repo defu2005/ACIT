@@ -524,7 +524,7 @@
 - **Quyết định.** Nguồn video giữ CIImage của mẫu hiện tại đến khi timestamp yêu cầu chuyển sang mẫu kế tiếp. Playback dùng lại bitmap đã dựng khi nguồn trả đúng đối tượng ảnh cũ. Timestamp và số thứ tự đầu ra tiếp tục tăng theo nhịp đã chọn.
 - **Lý do.** Video 15 FPS phát ở 30 FPS lặp ảnh giữa hai timestamp nguồn. Dựng lại mỗi lần lặp tốn chi phí Core Image dù nội dung và phép biến đổi giữ nguyên.
 - **Phương án khác.** So sánh byte của từng khung đã dựng vẫn phải dựng ảnh trước khi biết khung lặp.
-- **Bằng chứng.** [Nguồn video](../ios/ACIT/FrameSource.swift), [XCTest 15 FPS đến đầu ra 30 FPS](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+- **Bằng chứng.** [Nguồn video](../ios/ACIT/FrameSource.swift), [XCTest 15 FPS đến đầu ra 30 FPS](../ios/ACITTests/PlaybackTests.swift), [CI Simulator thành công ở `7aa3877`](https://github.com/defu2005/ACIT/actions/runs/46533217186/job/142252301049).
 
 ## 2026-12-01 — Kiểm tra pause/resume tại consumer iOS
 
