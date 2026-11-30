@@ -8,6 +8,25 @@ import XCTest
 final class PlaybackTests: XCTestCase {
     private enum SinkError: Error { case intentionallyRejected }
 
+    func testRestartAppliesNewResolutionAndRate() async throws {
+        for (width, height, fps) in [(640, 360, 30), (320, 180, 15)] {
+            let config = PlaybackConfig(source: .synthetic, width: width, height: height, fps: fps,
+                                        loop: false, quarterTurns: 0, mirror: false, fill: false)
+            let session = Playback.open(config: config, control: PlaybackControl())
+            defer { session.producer.cancel() }
+            var frames = session.frames.makeAsyncIterator()
+            _ = try await frames.next()
+            let sample = try await frames.next()
+            let frame = try XCTUnwrap(sample)
+            XCTAssertEqual(frame.image.width, width)
+            XCTAssertEqual(frame.image.height, height)
+            XCTAssertGreaterThan(frame.sequence, 0)
+            XCTAssertEqual(frame.presentationNs, Int64(frame.sequence) * 1_000_000_000 / Int64(fps))
+            session.producer.cancel()
+            await session.producer.value
+        }
+    }
+
     func testBackendRoutesSourcesAndGatesExternalModes() {
         let file = URL(fileURLWithPath: "/tmp/test.mp4")
         XCTAssertEqual(PlaybackBackend.frames.source(for: .video(file))?.url, file)

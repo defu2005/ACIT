@@ -18,6 +18,8 @@ private struct ControlView: View {
     @State private var crop = false
     @State private var picking = false
     @State private var task: Task<Void, Never>?
+    @State private var producer: Task<Void, Never>?
+    @State private var activeConfig: PlaybackConfig?
     @State private var control: PlaybackControl?
     @State private var preview: Preview?
     @State private var paused = false
@@ -35,17 +37,25 @@ private struct ControlView: View {
                 }.disabled(task != nil)
                 if mode.canStart {
                     Section {
-                        if mode == .frames {
-                            Button("Choose image or video") { picking = true }
-                            Button("Use test pattern") { source = .synthetic }
-                            Text(source.url == nil ? "Source: synthetic color bars" : "Source: selected media")
-                            Toggle("Loop video", isOn: $loop)
-                        }
                         Picker("Resolution", selection: $width) {
                             ForEach([320, 640, 1280], id: \.self) { Text("\($0) × \($0 * 9 / 16)") }
                         }
                         Picker("Target frame rate", selection: $fps) {
                             ForEach([15, 24, 30], id: \.self) { Text("\($0) FPS") }
+                        }
+                        if let activeConfig {
+                            Button(action: restartOutput) {
+                                Text("Restart with output settings").frame(minHeight: 44)
+                            }
+                            .disabled(activeConfig.width == width && activeConfig.fps == fps)
+                        }
+                    }
+                    Section {
+                        if mode == .frames {
+                            Button("Choose image or video") { picking = true }
+                            Button("Use test pattern") { source = .synthetic }
+                            Text(source.url == nil ? "Source: synthetic color bars" : "Source: selected media")
+                            Toggle("Loop video", isOn: $loop)
                         }
                         Picker("Rotation", selection: $quarterTurns) {
                             Text("0°").tag(UInt32(0))
@@ -59,7 +69,7 @@ private struct ControlView: View {
                 }
                 Section {
                     HStack {
-                        Button("Start", action: start).disabled(task != nil || !mode.canStart)
+                        Button("Start") { start() }.disabled(task != nil || !mode.canStart)
                         Button(paused ? "Resume" : "Pause", action: togglePause).disabled(task == nil)
                         Button("Stop", role: .destructive) { stop("Stopped") }.disabled(task == nil)
                     }.buttonStyle(.bordered)
@@ -97,7 +107,13 @@ private struct ControlView: View {
         }
     }
 
-    private func start() {
+    private func restartOutput() {
+        guard let activeConfig, activeConfig.width != width || activeConfig.fps != fps else { return }
+        stop("Restarting with new output settings")
+        start(restarting: true)
+    }
+
+    private func start(restarting: Bool = false) {
         guard task == nil, let input = mode.source(for: source) else { return }
         generation += 1
         let token = generation
@@ -106,10 +122,16 @@ private struct ControlView: View {
         let config = PlaybackConfig(source: input,
                                     width: width, height: width * 9 / 16, fps: fps, loop: mode == .frames && loop,
                                     quarterTurns: quarterTurns, mirror: mirror, fill: crop)
-        status = "Opening source"
+        activeConfig = config
+        let previous = producer
+        status = restarting ? "Restarting with new output settings" : "Opening source"
         task = Task { @MainActor in
+            await previous?.value
+            guard generation == token, !Task.isCancelled else { return }
+            let session = Playback.open(config: config, control: control)
+            producer = session.producer
             do {
-                for try await frame in Playback.frames(config: config, control: control) {
+                for try await frame in session.frames {
                     guard generation == token, !Task.isCancelled else { return }
                     if !paused {
                         preview = frame
@@ -137,7 +159,9 @@ private struct ControlView: View {
     private func stop(_ message: String) {
         generation += 1
         task?.cancel()
+        producer?.cancel()
         task = nil
+        activeConfig = nil
         control = nil
         paused = false
         preview = nil

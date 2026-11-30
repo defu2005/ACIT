@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Áp dụng độ phân giải và FPS mới
+
+- **Phạm vi.** Đổi cấu hình đầu ra trong lúc playback đang mở.
+- **Quyết định.** Cho chỉnh hai preset trước khi chọn nút restart. Đóng phiên hiện tại rồi mở nguồn từ đầu với cấu hình mới. Android dùng worker nối tiếp. iOS chờ producer cũ giải phóng tài nguyên.
+- **Lý do.** Ranh giới phiên giữ kích thước buffer, sequence và timestamp nhất quán tại consumer. Nhãn restart thể hiện việc quay về đầu nguồn.
+- **Phương án khác.** Đổi tại chỗ cần thương lượng format lại với consumer và bảo toàn vị trí decoder. ABI hiện tại cố định cấu hình mỗi phiên.
+- **Bằng chứng.** [Kiểm thử Android](../android/app/src/androidTest/java/org/acit/ActivityFixture.kt), [XCTest](../ios/ACITTests/PlaybackTests.swift), [hướng dẫn](USER_GUIDE.md).
+
 ## 2026-12-01 — Bằng chứng đóng gói APK
 
 - **Phạm vi.** Kiểm tra lại APK sau khi thêm libyuv, cho cả arm64-v8a và x86_64.

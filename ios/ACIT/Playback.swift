@@ -142,22 +142,31 @@ private final class FrameDelivery {
 }
 
 enum Playback {
+    struct Session {
+        let frames: AsyncThrowingStream<Preview, Error>
+        let producer: Task<Void, Never>
+    }
+
     static func frames(
         config: PlaybackConfig, control: PlaybackControl, sink: FrameSink? = nil
     ) -> AsyncThrowingStream<Preview, Error> {
-        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let worker = Task.detached(priority: .userInitiated) {
-                do {
-                    try await run(config, control, continuation, sink)
-                    continuation.finish()
-                } catch is CancellationError {
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
+        open(config: config, control: control, sink: sink).frames
+    }
+
+    static func open(config: PlaybackConfig, control: PlaybackControl, sink: FrameSink? = nil) -> Session {
+        let (stream, continuation) = AsyncThrowingStream<Preview, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let producer = Task.detached(priority: .userInitiated) {
+            do {
+                try await run(config, control, continuation, sink)
+                continuation.finish()
+            } catch is CancellationError {
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
             }
-            continuation.onTermination = { _ in worker.cancel() }
         }
+        continuation.onTermination = { _ in producer.cancel() }
+        return Session(frames: stream, producer: producer)
     }
 
     static func deliver(

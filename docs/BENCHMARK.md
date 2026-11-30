@@ -70,3 +70,7 @@ The hosted iOS Simulator used the same headless harness at `f40d5cf`. Each profi
 | 1080p/60 | 1.29 | 53.86 | 15.91 | 3.04 |
 
 The result covers the unrotated, unmirrored synthetic path on the simulator. Media, transformed synthetic input and hardware performance require their own measurements. [CI log](https://github.com/defu2005/ACIT/actions/runs/46420202497/job/141853098210)
+
+### After deadline-based pacing
+
+At `240ef78`, iOS Simulator delivered 29.99, 29.98 and 60.00 FPS on the three synthetic profiles. The Android API 35 AVD delivered 21.56, 25.32 and 33.28 FPS. Each sample contains 60 callbacks. The separate 720p/30 short soak delivered 241 frames on iOS and 238 on Android over just over eight seconds. Runner load varied between short samples. [CI run](https://github.com/defu2005/ACIT/actions/runs/46512060296)

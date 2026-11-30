@@ -1,6 +1,7 @@
 package org.acit
 
 import android.app.Instrumentation
+import android.app.Activity
 import android.content.Intent
 import android.os.SystemClock
 import android.view.View
@@ -34,31 +35,56 @@ internal object ActivityFixture {
                 val root = activity.findViewById<View>(android.R.id.content)
                 check(button(root, "Start").performClick())
             }
-            val deadline = SystemClock.elapsedRealtime() + 25_000
-            var showedFrame = false
-            while (!showedFrame && SystemClock.elapsedRealtime() < deadline) {
-                instrumentation.runOnMainSync {
-                    val root = activity.findViewById<View>(android.R.id.content)
-                    val image = checkNotNull(find(root) {
-                        it is ImageView && it.contentDescription == "Test frame preview"
-                    }) as ImageView
-                    showedFrame = image.drawable != null && find(root) {
-                        it is TextView && it.text.startsWith("Frame ") &&
-                            it.text.contains("delivered FPS") && it.text.contains("ms to callback")
-                    } != null
+            awaitOutput(instrumentation, activity, 640, 360, 30)
+            instrumentation.runOnMainSync {
+                val root = activity.findViewById<View>(android.R.id.content)
+                for (label in listOf("Resolution", "Target frame rate")) {
+                    val picker = checkNotNull(find(root) { it is Spinner && it.contentDescription == label }) as Spinner
+                    check(picker.isEnabled)
+                    picker.setSelection(0)
                 }
-                if (!showedFrame) SystemClock.sleep(100)
             }
-            check(showedFrame) { "Start did not produce a displayed frame." }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                val root = activity.findViewById<View>(android.R.id.content)
+                val restart = button(root, "Restart with output settings")
+                check(restart.isEnabled && restart.performClick())
+            }
+            awaitOutput(instrumentation, activity, 320, 180, 15)
             instrumentation.runOnMainSync {
                 val root = activity.findViewById<View>(android.R.id.content)
                 check(button(root, "Stop").performClick())
                 check(find(root) { it is TextView && it.text == "Stopped" } != null)
             }
-            return "control activity started and stopped a visible synthetic preview"
+            return "control activity started, changed from 640x360/30 to 320x180/15, and stopped a visible synthetic preview"
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
+    }
+
+    private fun awaitOutput(instrumentation: Instrumentation, activity: Activity, width: Int, height: Int, fps: Int) {
+        val deadline = SystemClock.elapsedRealtime() + 25_000
+        val frameInfo = Regex("""Frame (\d+) · RGBA ${width}×${height} · (\d+) ms media time.*""")
+        while (SystemClock.elapsedRealtime() < deadline) {
+            var matched = false
+            instrumentation.runOnMainSync {
+                val root = activity.findViewById<View>(android.R.id.content)
+                val image = find(root) { it is ImageView && it.contentDescription == "Test frame preview" } as? ImageView
+                matched = image?.drawable != null && find(root) {
+                    if (it !is TextView || !it.text.contains("delivered FPS") || !it.text.contains("ms to callback")) {
+                        false
+                    } else {
+                        val frame = frameInfo.matchEntire(it.text)
+                        frame != null && frame.groupValues[1].toLong().let { frameNumber ->
+                            frameNumber > 0 && frame.groupValues[2].toLong() == frameNumber * 1000 / fps
+                        }
+                    }
+                } != null
+            }
+            if (matched) return
+            SystemClock.sleep(100)
+        }
+        error("Preview did not report ${width}x${height} at $fps FPS.")
     }
 
     private fun button(root: View, label: String): Button =

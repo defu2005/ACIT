@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private var playback: Playback? = null
     private var generation = 0L
     private var paused = false
+    private var activeOutput: Pair<Int, Int>? = null
     private lateinit var preview: ImageView
     private lateinit var detail: TextView
     private lateinit var diagnostics: TextView
@@ -44,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var start: Button
     private lateinit var pause: Button
     private lateinit var stop: Button
+    private lateinit var applyOutput: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,7 +96,7 @@ class MainActivity : Activity() {
         }
         mirror = CheckBox(this).apply { text = "Mirror horizontally" }
         crop = CheckBox(this).apply { text = "Crop to fill" }
-        start = button("Start", ::startPlayback)
+        start = button("Start") { startPlayback() }
         pause = button("Pause") {
             paused = !paused
             playback?.setPaused(paused)
@@ -102,6 +104,12 @@ class MainActivity : Activity() {
             if (paused) diagnostics.text = "Paused"
         }
         stop = button("Stop") { stopPlayback("Stopped") }
+        applyOutput = button("Restart with output settings") {
+            if (playback != null && activeOutput != selectedOutput()) {
+                stopPlayback("Restarting with new output settings")
+                startPlayback(restarting = true)
+            }
+        }.apply { minimumHeight = dp(48) }
         diagnostics = TextView(this).apply { text = "Idle" }
         preview = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(240))
@@ -110,15 +118,16 @@ class MainActivity : Activity() {
             contentDescription = "Test frame preview"
         }
         mediaSettings = listOf(picker, synthetic, loop)
-        playbackSettings = listOf(resolution, frameRate, rotation, mirror, crop)
-        listOf(mode, detail, sourceLabel, picker, synthetic, resolution, frameRate, loop, rotation, mirror, crop,
+        playbackSettings = listOf(rotation, mirror, crop)
+        listOf(mode, detail, sourceLabel, picker, synthetic, resolution, frameRate, applyOutput, loop, rotation, mirror, crop,
             start, pause, stop, preview, diagnostics).forEach { column.addView(it) }
         mode.setSelection(PlaybackBackend.FRAMES.ordinal)
-        mode.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+        val settingsListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?,
                 position: Int, id: Long) = refresh()
         }
+        listOf(mode, resolution, frameRate).forEach { it.onItemSelectedListener = settingsListener }
         refresh()
     }
 
@@ -129,6 +138,8 @@ class MainActivity : Activity() {
         val editable = idle && availability.canStart
         val localMedia = current == PlaybackBackend.FRAMES
         mode.isEnabled = idle
+        resolution.isEnabled = availability.canStart
+        frameRate.isEnabled = availability.canStart
         playbackSettings.forEach { it.isEnabled = editable }
         mediaSettings.forEach { it.isEnabled = editable && localMedia }
         detail.text = availability.detail
@@ -136,20 +147,27 @@ class MainActivity : Activity() {
         sourceLabel.text = if (localMedia && selected != null) "Source: selected media"
             else "Source: synthetic color bars"
         start.isEnabled = editable
+        applyOutput.visibility = if (idle) View.GONE else View.VISIBLE
+        applyOutput.isEnabled = !idle && activeOutput != selectedOutput()
         pause.isEnabled = !idle
         stop.isEnabled = !idle
         pause.text = if (paused) "Resume" else "Pause"
     }
 
-    private fun startPlayback() {
+    private fun selectedOutput(): Pair<Int, Int> =
+        listOf(320, 640, 1280)[resolution.selectedItemPosition.coerceAtLeast(0)] to
+            listOf(15, 24, 30)[frameRate.selectedItemPosition.coerceAtLeast(0)]
+
+    private fun startPlayback(restarting: Boolean = false) {
         val current = mode.selectedItem as? PlaybackBackend ?: return
         if (!backends.availability(current).canStart || playback != null) return
         val token = ++generation
-        val width = listOf(320, 640, 1280)[resolution.selectedItemPosition]
+        val (width, fps) = selectedOutput()
         val config = PlaybackConfig(selected, width, width * 9 / 16,
-            listOf(15, 24, 30)[frameRate.selectedItemPosition], loop.isChecked,
+            fps, loop.isChecked,
             quarterTurns = rotation.selectedItemPosition, mirror = mirror.isChecked, fill = crop.isChecked)
-        diagnostics.text = "Opening source"
+        activeOutput = width to fps
+        diagnostics.text = if (restarting) "Restarting with new output settings" else "Opening source"
         playback = backends.start(current, config, { bitmap, message ->
             if (generation == token && !paused) {
                 preview.setImageBitmap(bitmap)
@@ -167,6 +185,7 @@ class MainActivity : Activity() {
         generation++
         playback?.stop()
         playback = null
+        activeOutput = null
         paused = false
         preview.setImageDrawable(null)
         diagnostics.text = message
