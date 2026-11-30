@@ -102,9 +102,7 @@ internal class Playback(
                     return@guarded
                 }
                 buffers.draw(frame, config)
-                buffers.pixels.clear()
-                buffers.bitmap.copyPixelsToBuffer(buffers.pixels)
-                check(NativeSession.submit(handle, buffers.pixels, buffers.bitmap.rowBytes, consumer) == 0) {
+                check(NativeBitmap.submit(handle, buffers.bitmap, consumer) == 0) {
                     "Frame was rejected by the session."
                 }
                 position++
@@ -200,7 +198,6 @@ internal class Playback(
 
     private class Buffers(val bitmap: Bitmap) {
         val canvas = Canvas(bitmap)
-        val pixels: ByteBuffer = ByteBuffer.allocateDirect(bitmap.byteCount)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private val destination = Matrix()
         private val transform = FloatArray(9)

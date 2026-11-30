@@ -2,6 +2,11 @@
 
 #include "acit_session.h"
 
+#ifdef __ANDROID__
+#include <android/bitmap.h>
+#include <limits>
+#endif
+
 namespace {
 acit_session *session(jlong handle) {
     return reinterpret_cast<acit_session *>(handle);
@@ -25,6 +30,21 @@ int deliver(void *context, const acit_frame *frame) {
                         static_cast<jlong>(frame->sequence), frame->presentation_ns);
     env->DeleteLocalRef(buffer);
     return env->ExceptionCheck() ? 1 : 0;
+}
+
+acit_result submit_rgba(JNIEnv *env, jlong handle, const uint8_t *pixels, size_t capacity,
+                        size_t stride, jobject consumer) {
+    const auto type = env->GetObjectClass(consumer);
+    if (!type) {
+        return ACIT_INVALID;
+    }
+    const auto accept = env->GetMethodID(type, "accept", "(Ljava/nio/ByteBuffer;JJ)V");
+    env->DeleteLocalRef(type);
+    if (!accept) {
+        return ACIT_INVALID;
+    }
+    Delivery delivery{env, consumer, accept};
+    return acit_deliver(session(handle), pixels, capacity, stride, deliver, &delivery);
 }
 }
 
@@ -63,19 +83,39 @@ Java_org_acit_NativeSession_submit(JNIEnv *env, jobject, jlong handle, jobject p
     if (capacity <= 0) {
         return ACIT_INVALID;
     }
-    const auto type = env->GetObjectClass(consumer);
-    if (!type) {
-        return ACIT_INVALID;
-    }
-    const auto accept = env->GetMethodID(type, "accept", "(Ljava/nio/ByteBuffer;JJ)V");
-    if (!accept) {
-        return ACIT_INVALID;
-    }
-    Delivery delivery{env, consumer, accept};
-    return acit_deliver(session(handle),
-                        static_cast<const uint8_t *>(env->GetDirectBufferAddress(pixels)),
-                        capacity, stride, deliver, &delivery);
+    return submit_rgba(env, handle, static_cast<const uint8_t *>(env->GetDirectBufferAddress(pixels)),
+                       capacity, stride, consumer);
 }
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT jint JNICALL
+Java_org_acit_NativeBitmap_submit(JNIEnv *env, jobject, jlong handle, jobject bitmap,
+                                  jobject consumer) {
+    AndroidBitmapInfo info{};
+    if (!bitmap || !consumer ||
+        AndroidBitmap_getInfo(env, bitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 || info.height == 0 ||
+        info.stride > std::numeric_limits<size_t>::max() / info.height) {
+        return ACIT_INVALID;
+    }
+    void *pixels = nullptr;
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        return ACIT_INVALID;
+    }
+    const auto result = submit_rgba(env, handle, static_cast<const uint8_t *>(pixels),
+                                    size_t(info.stride) * info.height, info.stride, consumer);
+    // Unlock with no pending Java exception, then restore the original callback error.
+    const auto failure = env->ExceptionOccurred();
+    if (failure) env->ExceptionClear();
+    const auto unlocked = AndroidBitmap_unlockPixels(env, bitmap);
+    if (failure) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        env->Throw(failure);
+        env->DeleteLocalRef(failure);
+    }
+    return unlocked == ANDROID_BITMAP_RESULT_SUCCESS ? result : ACIT_STATE;
+}
+#endif
 
 extern "C" JNIEXPORT jint JNICALL
 Java_org_acit_NativeSession_frameTransform(JNIEnv *env, jobject, jint source_width,

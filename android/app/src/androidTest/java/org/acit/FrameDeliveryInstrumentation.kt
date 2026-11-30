@@ -41,7 +41,7 @@ class FrameDeliveryInstrumentation : Instrumentation() {
             val measurements = if (benchmark) PlaybackBenchmark.measure(targetContext) else emptyList()
             val soak = soakSeconds?.let { PlaybackSoak.run(targetContext, it.toLong()) }
             finish(Activity.RESULT_OK, Bundle().apply {
-                val results = listOfNotNull("RGBA pixels, timestamps, pause/resume, restart",
+                val results = listOfNotNull("RGBA pixels, timestamps, pause/resume, restart and locked Bitmap delivery",
                     evidence, playback, activity)
                 putString("stream", results.joinToString("") { "PASS: $it\n" } +
                     measurements.joinToString("") { "BENCHMARK: $it\n" } +
@@ -79,7 +79,14 @@ class FrameDeliveryInstrumentation : Instrumentation() {
             check(NativeSession.submit(handle, bytes, input.rowBytes, consumer) != 0)
             check(NativeSession.resume(handle) == 0)
             check(NativeSession.submit(handle, bytes, input.rowBytes, consumer) == 0)
-            check(received == 2L)
+            check(NativeBitmap.submit(handle, input, consumer) == 0)
+            check(received == 3L)
+            val rejected = runCatching {
+                NativeBitmap.submit(handle, input, FrameConsumer { _, _, _ -> error("fixture rejected bitmap") })
+            }.exceptionOrNull()
+            check(rejected is IllegalStateException && rejected.message == "fixture rejected bitmap")
+            check(NativeBitmap.submit(handle, input, consumer) != 0)
+            check(input.getPixel(0, 0) == Color.RED)
         } finally {
             NativeSession.destroy(handle)
             input.recycle()

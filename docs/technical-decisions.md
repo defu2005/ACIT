@@ -381,3 +381,11 @@
 - **Lý do.** JNI yêu cầu đối tượng buffer khác null. Bài kiểm thử JVM phát hiện lỗi hợp đồng API và truyền ngoại lệ mà không cần KVM.
 - **Phương án khác.** Chỉ dựa vào kiểu Kotlin sẽ bỏ sót caller từ JVM có thể truyền null.
 - **Bằng chứng.** [Smoke test](../tests/NativeJniSmoke.java) đạt với JDK 21 và Kotlin 2.1.20 trên WSL. SHA-256 bản compiler do JetBrains phát hành là `a118197b0de55ffab2bc8d5cd03a5e39033cfb53383d6931bc761dec0784891a`. [JNI spec](https://docs.oracle.com/en/java/javase/26/docs/specs/jni/functions.html) · [Kotlin release](https://github.com/JetBrains/kotlin/releases/tag/v2.1.20)
+
+## 2026-12-01 — Bỏ bản sao RGBA trung gian trong playback Android
+
+- **Phạm vi.** Khung RGBA do Canvas render trước khi gửi tới consumer JNI.
+- **Quyết định.** Khóa vùng pixel Bitmap bằng Android NDK trong suốt callback đồng bộ, rồi mở khóa và chuyển tiếp ngoại lệ callback nếu có. Giữ đường ByteBuffer cho caller hiện tại.
+- **Lý do.** Bitmap đã chứa dữ liệu đầu ra nên buffer trực tiếp trung gian tạo thêm bản sao toàn khung.
+- **Phương án khác.** Tái sử dụng ByteBuffer vẫn cần copy mỗi khung. Preview bất đồng bộ tiếp tục dùng bitmap riêng để giữ pixel qua vòng đời callback.
+- **Bằng chứng.** [JNI bridge](../android/app/src/main/cpp/bridge.cpp), [instrumentation](../android/app/src/androidTest/java/org/acit/FrameDeliveryInstrumentation.kt) và [NDK Bitmap](https://developer.android.com/ndk/reference/group/bitmap). Chưa có kết quả benchmark cho đường mới.
