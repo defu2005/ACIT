@@ -110,19 +110,27 @@ jobs:
           release="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           camera="android/camera-test/build/outputs/apk/debug/camera-test-debug.apk"
           exec > >(tee evidence/apk-packaging.txt) 2>&1
+          sha256sum "$debug" "$release" "$camera" > evidence/apk-sha256.txt
           "$tools/apksigner" verify --verbose "$debug"
           "$tools/apksigner" verify --verbose "$camera"
           for apk in "$debug" "$release" "$camera"; do
             "$tools/zipalign" -v -c -P 16 4 "$apk"
             library=libacit_android.so
             if [[ "$apk" == "$camera" ]]; then library=libacit_camera_test.so; fi
+            libraries="evidence/$(basename "$apk")-libraries.txt"
+            unzip -Z1 "$apk" | grep -E '^lib/[^/]+/[^/]+\.so$' > "$libraries"
             for abi in arm64-v8a x86_64; do
-              file="$RUNNER_TEMP/$abi-$library"
-              unzip -p "$apk" "lib/$abi/$library" > "$file"
-              "$readelf" -p "$file" | tee "evidence/$(basename "$apk")-$abi-elf.txt"
-              awk '/^[[:space:]]*LOAD / { n++; split($NF, a, /\*\*/); if (a[2]+0 < 14) exit 1 }
-                   END { if (!n) exit 1 }' "evidence/$(basename "$apk")-$abi-elf.txt"
+              grep -Fxq "lib/$abi/$library" "$libraries"
             done
+            while IFS= read -r entry; do
+              if [[ "$apk" == "$camera" && "${entry##*/}" != "$library" ]]; then continue; fi
+              elf_log="evidence/$(basename "$apk")-${entry//\//-}-elf.txt"
+              file="$RUNNER_TEMP/acit-apk-library.so"
+              unzip -p "$apk" "$entry" > "$file"
+              "$readelf" -p "$file" | tee "$elf_log"
+              awk '/^[[:space:]]*LOAD / { n++; split($NF, a, /\*\*/); if (a[2]+0 < 14) exit 1 }
+                   END { if (!n) exit 1 }' "$elf_log"
+            done < "$libraries"
             if [[ "$apk" != "$camera" ]]; then
               for notice in LICENSE AUTHORS PATENTS; do
                 unzip -p "$apk" "assets/licenses/libyuv/$notice" |
@@ -130,7 +138,7 @@ jobs:
               done
             fi
           done
-      - name: Run instrumentation on accelerated API 35 and API 29 AVDs
+      - name: Run instrumentation on accelerated API 35, API 29 and 16 KB AVDs
         run: |
           if [[ ! -c /dev/kvm ]]; then
             echo '::notice::KVM is unavailable. Android instrumentation was skipped.'
@@ -262,6 +270,16 @@ jobs:
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 29
           install_playback_test
           verify_playback evidence/instrumentation-api29.txt
+          cleanup
+          page_size_image='system-images;android-35;google_apis_ps16k;x86_64'
+          sdkmanager "$page_size_image"
+          avdmanager create avd --force --name acit-16k --path "$ANDROID_AVD_HOME/acit-16k.avd" \
+            --package "$page_size_image" <<< no
+          boot page-size-16k none none acit-16k
+          adb shell getconf PAGE_SIZE | tr -d '\r' | tee evidence/page-size-16k.txt
+          grep -Fxq '16384' evidence/page-size-16k.txt
+          install_playback_test
+          verify_playback evidence/instrumentation-16k.txt
           exit "$failed"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()

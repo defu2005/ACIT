@@ -301,3 +301,11 @@
 - **Lý do.** Luma hoặc header JPEG riêng lẻ không xác minh được camera đã trả đúng nội dung fixture.
 - **Phương án khác.** Thêm bộ giải mã ngoài sẽ làm tăng phụ thuộc trong khi SDK hỗ trợ JPEG hiện dùng.
 - **Bằng chứng.** [Mô tả test](CAMERA_API_HOOKING.md), [kiểm tra JPEG](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraStill.kt) và [workflow](../.github/workflows/verification.yml). Runtime chờ CI.
+
+## 2026-12-01 — Xác minh Android với page size 16 KB
+
+- **Phạm vi.** APK phát hành unsigned, APK debug và runtime playback trên API 35 x86_64.
+- **Quyết định.** Kiểm tra mọi thư viện ELF trong APK playback, lưu SHA-256 của APK, và chạy instrumentation trên image Android 15 16 KB. Xác nhận `getconf PAGE_SIZE` trả về `16384` trước khi cài và chạy test.
+- **Lý do.** Kiểm tra APK và linker phát hiện lỗi đóng gói. Chạy trên kernel 16 KB mới có thể phát hiện giả định về kích thước trang trong JNI và playback.
+- **Phương án khác.** Chỉ chạy kiểm tra tĩnh hoặc chờ thiết bị arm64 sẽ để trống xác minh runtime x86_64 trên CI.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [ma trận hỗ trợ](COMPATIBILITY.md) và [hướng dẫn Android 16 KB](https://developer.android.com/guide/practices/page-sizes). Runtime chờ CI.
