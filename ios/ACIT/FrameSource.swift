@@ -25,28 +25,73 @@ protocol FrameSource: AnyObject {
 }
 
 final class ColorBars: FrameSource {
-    private let image: CIImage
+    private let width: Int
+    private let height: Int
+    private lazy var rgbaRow: [UInt8] = {
+        let rgb: [[UInt8]] = [
+            [255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0],
+            [255, 0, 255], [255, 0, 0], [0, 0, 255],
+        ]
+        var row = [UInt8](repeating: 255, count: width * 4)
+        for (index, color) in rgb.enumerated() {
+            for x in (index * width / rgb.count)..<((index + 1) * width / rgb.count) {
+                row[x * 4] = color[0]
+                row[x * 4 + 1] = color[1]
+                row[x * 4 + 2] = color[2]
+            }
+        }
+        return row
+    }()
+    private lazy var image: CIImage = {
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
+        // A single row is stretched vertically. Each bar already occupies its final x range.
+        return CIImage(bitmapData: Data(rgbaRow), bytesPerRow: width * 4,
+                       size: CGSize(width: width, height: 1), format: .RGBA8, colorSpace: colorSpace)
+            .clampedToExtent()
+            .transformed(by: CGAffineTransform(scaleX: 1, y: CGFloat(height)))
+            .cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
+    }()
     private var position = 0
 
     init(width: Int, height: Int) {
-        let colors: [CIColor] = [
-            .white, .yellow, .cyan, .green, .magenta, .red, .blue,
-        ]
-        var result = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
-        for (index, color) in colors.enumerated() {
-            let x = index * width / colors.count
-            let end = (index + 1) * width / colors.count
-            let bar = CIImage(color: color).cropped(to: CGRect(x: x, y: 0, width: end - x, height: height))
-            result = bar.composited(over: result)
-        }
-        image = result
+        self.width = width
+        self.height = height
     }
 
     func frame(at seconds: Double) -> CIImage? {
-        let span = max(1, Int(image.extent.width) - 24)
-        let marker = CGRect(x: (position * 3) % span, y: 12, width: 24, height: 12)
+        let marker = CGRect(x: nextMarkerX(), y: 12, width: 24, height: 12).intersection(image.extent)
+        guard !marker.isEmpty else { return image }
+        return CIImage(color: .black).cropped(to: marker).composited(over: image).cropped(to: image.extent)
+    }
+
+    func writeRGBA(into target: UnsafeMutableRawBufferPointer) {
+        let stride = width * 4
+        guard let destination = target.baseAddress, target.count == stride * height else { return }
+        let marker = nextMarkerX()
+        rgbaRow.withUnsafeBytes { row in
+            guard let source = row.baseAddress else { return }
+            for y in 0..<height {
+                destination.advanced(by: y * stride).copyMemory(from: source, byteCount: stride)
+            }
+        }
+        let top = max(0, height - 24)
+        let bottom = max(0, height - 12)
+        let right = min(width, marker + 24)
+        for y in top..<bottom {
+            for x in marker..<right {
+                let index = y * stride + x * 4
+                target[index] = 0
+                target[index + 1] = 0
+                target[index + 2] = 0
+            }
+        }
+    }
+
+    private func nextMarkerX() -> Int {
+        let span = max(1, width - 24)
+        let marker = (position * 3) % span
         position = (position + 1) % span
-        return CIImage(color: .black).cropped(to: marker).composited(over: image)
+        return marker
     }
 
     func close() {}

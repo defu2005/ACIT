@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Render trực tiếp nguồn tổng hợp iOS
+
+- **Phạm vi.** Cải thiện benchmark iOS cho nguồn color bars ở 720p và 1080p.
+- **Quyết định.** Cache một hàng RGBA rồi sao chép vào buffer callback hiện có. Vẽ marker trong cùng buffer. Tiếp tục dùng Core Image cho frame media hoặc khi có xoay, lật.
+- **Lý do.** Benchmark simulator trước thay đổi chỉ đạt 1,29–2,02 FPS với chuỗi compositing Core Image. Đường trực tiếp giữ pixel và callback contract, đồng thời bỏ công việc compositing toàn khung ở cấu hình mặc định.
+- **Phương án khác.** Tối ưu đồ thị shader vẫn phụ thuộc đường render của simulator. Đường buffer giúp thu số liệu mới trước khi tối ưu trên thiết bị thật.
+- **Bằng chứng.** [Nguồn iOS](../ios/ACIT/FrameSource.swift), [XCTest](../ios/ACITTests/PlaybackTests.swift) và [baseline](BENCHMARK.md#hosted-baseline).
+
 ## 2026-11-30 — Giải mã video Android theo thứ tự
 
 - **Phạm vi.** Luồng đọc video của playback Android từ URI người dùng chọn.

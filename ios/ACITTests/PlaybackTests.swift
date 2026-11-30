@@ -45,6 +45,23 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(frame.extent, CGRect(x: 0, y: 0, width: 64, height: 48))
     }
 
+    func testDirectSyntheticRasterMovesMarkerAndPreservesAlpha() {
+        let width = 64
+        let height = 48
+        let source = ColorBars(width: width, height: height)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes { source.writeRGBA(into: $0) }
+        let firstMarker = Array(pixels[(26 * width * 4)..<(26 * width * 4 + 4)])
+        XCTAssertEqual(firstMarker, [0, 0, 0, 255])
+
+        pixels.withUnsafeMutableBytes { source.writeRGBA(into: $0) }
+        let restored = Array(pixels[(26 * width * 4)..<(26 * width * 4 + 4)])
+        let newMarker = (26 * width + 3) * 4
+        XCTAssertEqual(restored, [255, 255, 255, 255])
+        XCTAssertEqual(Array(pixels[newMarker..<(newMarker + 4)]), [0, 0, 0, 255])
+        XCTAssertEqual(Array(pixels[(49 * 4)..<(50 * 4)]), [255, 0, 0, 255])
+    }
+
     func testSyntheticFramesReachConsumerInOrder() async throws {
         let config = PlaybackConfig(source: .synthetic, width: 64, height: 48, fps: 30,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)

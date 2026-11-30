@@ -161,7 +161,8 @@ enum Playback {
         let stride = config.width * 4
         var pixels = [UInt8](repeating: 0, count: stride * config.height)
         let bounds = CGRect(x: 0, y: 0, width: config.width, height: config.height)
-        let pipeline = CIContext(options: [.cacheIntermediates: false])
+        let directBars = config.quarterTurns == 0 && !config.mirror ? source as? ColorBars : nil
+        let pipeline = directBars == nil ? CIContext(options: [.cacheIntermediates: false]) : nil
         guard let color = CGColorSpace(name: CGColorSpace.sRGB) else { throw PlaybackError.preview }
         let consumer = FrameDelivery(continuation, colorSpace: color, sink: sink)
         let consumerContext = Unmanaged.passRetained(consumer)
@@ -180,36 +181,29 @@ enum Playback {
             }
             if !paused {
                 consumer.beginFrame(at: clock.now)
-                var frame = try source.frame(at: Double(position) / Double(config.fps))
-                if frame == nil && config.loop {
-                    let replacement = try await config.source.open(width: config.width, height: config.height)
-                    source.close()
-                    source = replacement
-                    position = 0
-                    frame = try source.frame(at: 0)
+                var output: CIImage? = nil
+                if directBars == nil {
+                    var frame = try source.frame(at: Double(position) / Double(config.fps))
+                    if frame == nil && config.loop {
+                        let replacement = try await config.source.open(width: config.width, height: config.height)
+                        source.close()
+                        source = replacement
+                        position = 0
+                        frame = try source.frame(at: 0)
+                    }
+                    guard let frame else { return }
+                    output = try renderInput(frame, bounds: bounds, config: config)
                 }
-                guard let frame else { return }
-                let extent = frame.extent
-                var transform = acit_transform()
-                guard acit_frame_transform(Double(extent.width), Double(extent.height),
-                                            Double(bounds.width), Double(bounds.height),
-                                            config.quarterTurns, config.mirror ? 1 : 0,
-                                            config.fill ? 1 : 0, &transform) == ACIT_OK
-                else { throw PlaybackError.decode }
-                // Convert the shared top-left coordinates to Core Image's bottom-left origin.
-                let height = Double(extent.height)
-                let affine = CGAffineTransform(
-                    a: CGFloat(transform.a), b: CGFloat(-transform.b),
-                    c: CGFloat(-transform.c), d: CGFloat(transform.d),
-                    tx: CGFloat(transform.tx + transform.c * height),
-                    ty: CGFloat(Double(bounds.height) - transform.ty - transform.d * height))
-                let sourceAtOrigin = frame.transformed(by: CGAffineTransform(
-                    translationX: -extent.minX, y: -extent.minY))
-                let output = sourceAtOrigin.transformed(by: affine)
-                    .composited(over: CIImage(color: .black))
                 let result = pixels.withUnsafeMutableBytes { bytes in
-                    pipeline.render(output, toBitmap: bytes.baseAddress!, rowBytes: stride,
-                                    bounds: bounds, format: .RGBA8, colorSpace: color)
+                    guard let base = bytes.baseAddress else { return ACIT_INVALID }
+                    if let directBars {
+                        directBars.writeRGBA(into: bytes)
+                    } else if let pipeline, let output {
+                        pipeline.render(output, toBitmap: base, rowBytes: stride,
+                                        bounds: bounds, format: .RGBA8, colorSpace: color)
+                    } else {
+                        return ACIT_INVALID
+                    }
                     return acit_deliver(session, bytes.baseAddress?.assumingMemoryBound(to: UInt8.self),
                                         bytes.count, stride, { context, frame in
                         guard let context, let frame else { return 1 }
@@ -222,5 +216,25 @@ enum Playback {
             }
             try await clock.sleep(until: deadline)
         }
+    }
+
+    private static func renderInput(_ frame: CIImage, bounds: CGRect, config: PlaybackConfig) throws -> CIImage {
+        let extent = frame.extent
+        var transform = acit_transform()
+        guard acit_frame_transform(Double(extent.width), Double(extent.height),
+                                    Double(bounds.width), Double(bounds.height),
+                                    config.quarterTurns, config.mirror ? 1 : 0,
+                                    config.fill ? 1 : 0, &transform) == ACIT_OK
+        else { throw PlaybackError.decode }
+        // Convert the shared top-left coordinates to Core Image's bottom-left origin.
+        let height = Double(extent.height)
+        let affine = CGAffineTransform(
+            a: CGFloat(transform.a), b: CGFloat(-transform.b),
+            c: CGFloat(-transform.c), d: CGFloat(transform.d),
+            tx: CGFloat(transform.tx + transform.c * height),
+            ty: CGFloat(Double(bounds.height) - transform.ty - transform.d * height))
+        let sourceAtOrigin = frame.transformed(by: CGAffineTransform(
+            translationX: -extent.minX, y: -extent.minY))
+        return sourceAtOrigin.transformed(by: affine).composited(over: CIImage(color: .black))
     }
 }
