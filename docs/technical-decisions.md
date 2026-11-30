@@ -557,3 +557,11 @@
 - **Lý do.** FPS trung bình có thể che một khoảng gián đoạn dài. Lấy mẫu trước restart tránh gộp chi phí của ba phiên mới vào phiên soak.
 - **Phương án khác.** Lưu thời gian từng callback suốt 24 giờ làm tăng lượng dữ liệu và tác động lên phép đo.
 - **Bằng chứng.** [Android](../android/app/src/androidTest/java/org/acit/PlaybackSoak.kt), [iOS](../ios/ACITTests/PlaybackSoakTests.swift), [hướng dẫn đo](BENCHMARK.md#continuous-playback-and-restart).
+
+## 2026-12-01 — Kiểm tra thứ tự PTS theo từng mẫu giải mã Android
+
+- **Phạm vi.** Đường giải mã MediaCodec tuần tự.
+- **Quyết định.** Kiểm tra PTS với mẫu ngay trước đó, cho phép PTS trùng và đặt lại khi tua về đầu. Phép trừ PTS tương đối phát hiện giá trị tràn.
+- **Lý do.** Chỉ so với PTS đầu phiên bỏ sót bước lùi giữa phiên và có thể chọn sai khung khi phát.
+- **Phương án khác.** Giữ hàng đợi để sắp xếp lại mẫu sẽ thêm bộ nhớ và độ trễ dù đường giải mã yêu cầu mẫu theo thứ tự phát.
+- **Bằng chứng.** [ADR Android](ADR/0003-android-sequential-video.md), [probe hai phía của mốc đổi màu](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt).

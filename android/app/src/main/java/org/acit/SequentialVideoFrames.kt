@@ -34,6 +34,7 @@ internal class SequentialVideoFrames private constructor(
     private var inputEnded = false
     private var outputEnded = false
     private var firstPts: Long? = null
+    private var lastPts = Long.MIN_VALUE
     private var requestedUs = 0L
     private var current: Decoded? = null
     private var next: Decoded? = null
@@ -48,6 +49,7 @@ internal class SequentialVideoFrames private constructor(
             inputEnded = false
             outputEnded = false
             firstPts = null
+            lastPts = Long.MIN_VALUE
             clearFrames()
         }
         requestedUs = positionUs
@@ -79,8 +81,10 @@ internal class SequentialVideoFrames private constructor(
                 ensureVideoActive(isCancelled)
                 if (bufferInfo.size == 0) continue
                 val pts = bufferInfo.presentationTimeUs
+                check(pts >= lastPts) { "The decoder returned unordered presentation timestamps." }
+                lastPts = pts
                 val origin = firstPts ?: pts.also { firstPts = it }
-                check(pts >= origin) { "The decoder returned unordered presentation timestamps." }
+                val relativePts = Math.subtractExact(pts, origin)
                 val output = codec.getOutputFormat(index)
                 val transfer = output.integerOr(MediaFormat.KEY_COLOR_TRANSFER,
                     format.integerOr(MediaFormat.KEY_COLOR_TRANSFER, 0))
@@ -93,7 +97,7 @@ internal class SequentialVideoFrames private constructor(
                         format.integerOr(MediaFormat.KEY_COLOR_STANDARD, 0))
                     val range = output.integerOr(MediaFormat.KEY_COLOR_RANGE,
                         format.integerOr(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED))
-                    Decoded(convert(frame, standard, range == MediaFormat.COLOR_RANGE_FULL), pts - origin)
+                    Decoded(convert(frame, standard, range == MediaFormat.COLOR_RANGE_FULL), relativePts)
                 }
             } finally {
                 codec.releaseOutputBuffer(index, false)

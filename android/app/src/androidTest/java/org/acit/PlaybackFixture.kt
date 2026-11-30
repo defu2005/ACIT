@@ -168,7 +168,8 @@ internal object PlaybackFixture {
                 }
                 checkRed(center(0))
                 checkRed(center(200_000))
-                val blue = center(500_000)
+                checkRed(center(399_999))
+                val blue = center(400_000)
                 check(Color.blue(blue) > 190 && Color.green(blue) < 55 && Color.red(blue) < 55) {
                     "Expected blue after advancing the sequential fixture."
                 }
