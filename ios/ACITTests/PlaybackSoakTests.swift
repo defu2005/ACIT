@@ -27,6 +27,7 @@ final class PlaybackSoakTests: XCTestCase {
         var first: UInt64 = 0
         var last: UInt64 = 0
         var checkpoint: UInt64 = 0
+        var checkpointCount = 0
     }
 
     @MainActor
@@ -54,7 +55,8 @@ final class PlaybackSoakTests: XCTestCase {
         let restarts = restartTimes.map { String(format: "%.1f", $0) }.joined(separator: ",")
         let cpu = after.cpuMilliseconds - before.cpuMilliseconds
         let timing = String(format: "elapsed_ms=%.1f startup_ms=%.1f cpu_ms=%.1f", elapsedMs, startup, cpu)
-        let report = "ios seconds=\(seconds) frames=\(main.count) \(timing) restart_startup_ms=\(restarts) " +
+        let report = "ios seconds=\(seconds) frames=\(main.count) \(timing) checkpoints=\(main.checkpointCount) " +
+            "restart_startup_ms=\(restarts) " +
             "peak_rss_bytes_before=\(before.peakResidentBytes) peak_rss_bytes_after=\(after.peakResidentBytes) " +
             "conditions_before=[\(conditionsBefore)] conditions_after=[\(conditionsAfter)]"
         print("SOAK: \(report)")
@@ -100,9 +102,12 @@ final class PlaybackSoakTests: XCTestCase {
                     state.count += 1
                     state.last = time
                     if time >= state.checkpoint {
+                        state.checkpointCount += 1
                         let sample = try Sample.read()
                         let thermal = ProcessInfo.processInfo.thermalState.rawValue
-                        print("SOAK checkpoint: frames=\(state.count) peak_rss_bytes=\(sample.peakResidentBytes) thermal_state=\(thermal)")
+                        let cpu = String(format: "%.1f", sample.cpuMilliseconds)
+                        print("SOAK checkpoint: frames=\(state.count) cpu_ms=\(cpu) " +
+                              "peak_rss_bytes=\(sample.peakResidentBytes) thermal_state=\(thermal)")
                         state.checkpoint = time + 60_000_000_000
                     }
                     if state.count >= 3 && time - state.first >= durationNs { throw ProbeError.finished }

@@ -397,3 +397,11 @@
 - **Lý do.** Đo cùng runner giảm ảnh hưởng của tải khác nhau giữa các lượt CI. Tách thời gian submit giúp đo bản sao vừa bỏ khỏi đường render.
 - **Phương án khác.** So FPS giữa hai commit có thể bị chi phối bởi pacing hoặc tải máy ảo.
 - **Bằng chứng.** [Benchmark Kotlin](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt) và [phương pháp đo](BENCHMARK.md). Kết quả chờ CI.
+
+## 2026-12-01 — Xác minh checkpoint soak trong CI
+
+- **Phạm vi.** Soak headless 720p/30 trên Android AVD và iOS Simulator.
+- **Quyết định.** Chạy liên tục 65 giây trong CI và yêu cầu log có ít nhất một checkpoint CPU, bộ nhớ và nhiệt. Giữ thời lượng cục bộ có thể cấu hình tới 24 giờ.
+- **Lý do.** Mốc checkpoint là 60 giây. Bài 8 giây đã đạt nhưng chưa thực thi đoạn lấy mẫu định kỳ.
+- **Phương án khác.** Hạ chu kỳ lấy mẫu sẽ chạy được nhiều checkpoint nhanh hơn nhưng thay đổi phép đo dài hạn.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hướng dẫn soak](BENCHMARK.md#continuous-playback-and-restart) và [cách Xcode truyền biến](https://developer.apple.com/documentation/xcode-release-notes/xcode-13-release-notes). Runtime chờ CI.

@@ -31,10 +31,11 @@ internal object PlaybackSoak {
         val restartTimes = List(3) { measure(context, durationNs = 0L).startupMs }
         val after = sample()
         return String.format(Locale.ROOT,
-            "android seconds=%d frames=%d elapsed_ms=%.1f startup_ms=%.1f " +
+            "android seconds=%d frames=%d elapsed_ms=%.1f startup_ms=%.1f checkpoints=%d " +
                 "restart_startup_ms=%s cpu_ms=%d pss_kib_before=%d pss_kib_after=%d peak_sampled_pss_kib=%d " +
                 "model=%s api=%d abi=%s conditions_before=[%s] conditions_after=[%s]",
             seconds, continuous.frameCount, continuous.elapsedNs / 1_000_000.0, continuous.startupMs,
+            continuous.checkpointCount,
             restartTimes.joinToString(",") { String.format(Locale.ROOT, "%.1f", it) },
             after.cpuMs - before.cpuMs, before.pssKiB, after.pssKiB,
             maxOf(before.pssKiB, after.pssKiB, continuous.peakPssKiB),
@@ -61,6 +62,7 @@ internal object PlaybackSoak {
 
     private data class Measurement(
         val frameCount: Long, val elapsedNs: Long, val startupMs: Double, val peakPssKiB: Int,
+        val checkpointCount: Int,
     )
 
     private fun measure(context: Context, durationNs: Long): Measurement {
@@ -72,6 +74,7 @@ internal object PlaybackSoak {
         var first = 0L
         var last = 0L
         var checkpoint = start + CHECKPOINT_NS
+        var checkpointCount = 0
         var peakPss = 0
         val playback = Playback(context, PlaybackConfig(null, WIDTH, HEIGHT, FPS, false),
             executor, Handler(Looper.getMainLooper()), null,
@@ -89,6 +92,7 @@ internal object PlaybackSoak {
                     if (count++ == 0L) first = now
                     last = now
                     if (now >= checkpoint) {
+                        checkpointCount++
                         val state = sample()
                         peakPss = maxOf(peakPss, state.pssKiB)
                         Log.i("ACITSoak", "frames=$count pss_kib=${state.pssKiB} cpu_ms=${state.cpuMs} " +
@@ -96,7 +100,8 @@ internal object PlaybackSoak {
                         checkpoint = now + CHECKPOINT_NS
                     }
                     if (count >= 3 && now - first >= durationNs) {
-                        result.complete(Measurement(count, now - first, (first - start) / 1_000_000.0, peakPss))
+                        result.complete(Measurement(count, now - first, (first - start) / 1_000_000.0,
+                            peakPss, checkpointCount))
                     }
                 }
             })

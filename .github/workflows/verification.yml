@@ -12,6 +12,9 @@ defaults:
   run:
     shell: bash
 
+env:
+  ACIT_CI_SOAK_SECONDS: '65'
+
 jobs:
   host:
     name: Linux / ${{ matrix.mode }}
@@ -222,10 +225,10 @@ jobs:
           }
           boot video "$back_camera" emulated
           install_playback_test
-          verify_playback evidence/instrumentation.txt -e benchmark true -e soak_seconds 8
+          verify_playback evidence/instrumentation.txt -e benchmark true -e soak_seconds "$ACIT_CI_SOAK_SECONDS"
           test "$(grep -c '^BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
           test "$(grep -c '^TRANSFER: android' evidence/instrumentation.txt)" -eq 2
-          grep -q '^SOAK: android seconds=8 ' evidence/instrumentation.txt
+          grep -Eq "^SOAK: android seconds=$ACIT_CI_SOAK_SECONDS .* checkpoints=[1-9][0-9]* " evidence/instrumentation.txt
           install_camera_test
           failed=0
           for facing in back front; do
@@ -321,9 +324,11 @@ jobs:
           udid=$(python3 -c 'import json; d=json.load(open("evidence/simulators.json"))["devices"]; print(next(x["udid"] for k in sorted(d, key=lambda key: tuple(int(p) for p in key.split(".iOS-")[-1].split("-")) if ".iOS-" in key else (), reverse=True) if ".iOS-" in k for x in d[k] if x["name"].startswith("iPhone")))')
           printf '%s\n' "$udid" > evidence/simulator-udid.txt
           (cd ios && xcodegen generate)
-          xcodebuild test -project ios/ACIT.xcodeproj -scheme ACIT -configuration Debug \
+          TEST_RUNNER_ACIT_SOAK_SECONDS="$ACIT_CI_SOAK_SECONDS" \
+            xcodebuild test -project ios/ACIT.xcodeproj -scheme ACIT -configuration Debug \
             -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
             -resultBundlePath "$PWD/evidence/ACIT.xcresult" CODE_SIGNING_ALLOWED=NO 2>&1 | tee evidence/xcodebuild.log
+          grep -Eq "^SOAK: ios seconds=$ACIT_CI_SOAK_SECONDS .* checkpoints=[1-9][0-9]* " evidence/xcodebuild.log
       - name: Build unsigned iOS device app and XCTest bundle
         run: |
           mkdir -p device-evidence
