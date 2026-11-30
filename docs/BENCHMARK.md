@@ -27,7 +27,7 @@ The API 35 x86_64 AVD at `a931ba7` measured the following times for 60 pairs per
 | 1280×720 | 3,686,400 bytes | 267.832 | 546.845 | 4.308 | 8.987 |
 | 1920×1080 | 8,294,400 bytes | 705.936 | 5,994.833 | 6.077 | 12.669 |
 
-The same AVD delivered 16.64, 27.83 and 39.11 FPS in the separate 720p/30, 1080p/30 and 1080p/60 playback cases. Those results remain below their respective targets. Physical-device timing remains pending. [Android job](https://github.com/defu2005/ACIT/actions/runs/46523299629/job/142217563544)
+The same AVD delivered 16.64, 27.83 and 39.11 FPS in the separate 720p/30, 1080p/30 and 1080p/60 playback cases. A second pre-optimization run at `621d407` recorded 19.93, 20.97 and 40.36 FPS at those settings. The variation between runners limits comparisons across individual runs. Both results were below their respective targets. [First run](https://github.com/defu2005/ACIT/actions/runs/46523299629/job/142217563544) · [Second run](https://github.com/defu2005/ACIT/actions/runs/46526663162/job/142229383435)
 
 Unrotated and unmirrored Android synthetic playback now submits the generated RGBA bitmap directly. This removes the extra output bitmap, full-frame clear and Canvas draw for the source used in the playback benchmark. Post-change delivered FPS awaits the hosted run. [Playback implementation](../android/app/src/main/java/org/acit/Playback.kt)
 
@@ -49,6 +49,10 @@ adb shell am instrument -w -r -e benchmark_avc true \
 ```
 
 The three `AVC_BENCHMARK` lines identify the platform decoder and report delivered FPS, startup and p95 callback jitter for each advertised profile. Each measured case verifies 60 RGBA callbacks, sequence and media time, and checks the red and blue pixels. The measurement includes strict MediaCodec decoding, libyuv conversion, Canvas rendering and native delivery. CI requires 720p/30 and 1080p/30 to run. The 1080p/60 case reports unsupported if the selected decoder does not advertise it. Runtime evidence for this harness awaits CI.
+
+### iOS AVC playback
+
+Run `sh tools/generate_avc_benchmark.sh ios/build/benchmark-assets` from the repository root, then generate the Xcode project. Run `ACITTests/PlaybackBenchmarkTests/testAVCDeliveryProfiles` on the selected Simulator or provisioned device. XcodeGen includes these optional files in the XCTest bundle. The test measures 60 consecutive callbacks through AVAssetReader, Core Image and native delivery for each profile and checks resolution, media time, sequence, center color and alpha. It publishes `AVC_BENCHMARK` lines and XCTest attachments. Hosted CI requires three reports and retains FFmpeg version, fixture checksums and the result bundle. The 1080p profiles exercise the headless test configuration.
 
 ## Continuous playback and restart
 

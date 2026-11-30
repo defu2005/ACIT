@@ -436,7 +436,7 @@
 - **Quyết định.** Đọc manifest từ APK bằng `apkanalyzer`, kiểm tra consumer chỉ nằm trong debug và release giữ đúng package, cờ debuggable và quyền media. Lưu thêm graph runtime release và instrumentation để phát hiện module không resolve.
 - **Lý do.** Manifest và cấu hình Gradle trong source có thể thay đổi sau khi merge; APK build là bằng chứng dùng để kiểm tra biến thể phát hành.
 - **Phương án khác.** Chỉ grep manifest source sẽ bỏ qua manifest do thư viện hoặc plugin tạo ra.
-- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml) và [APK Analyzer](https://developer.android.com/tools/apkanalyzer). Kết quả kiểm tra APK chờ CI.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml) và [APK Analyzer](https://developer.android.com/tools/apkanalyzer). CI xác nhận manifest gói debug và release tại `621d407`. [Kết quả](TEST_REPORT.md#hosted-verification)
 
 ## 2026-12-01 — Ghi MP4 qua phiên camera2ndk
 
@@ -444,7 +444,7 @@
 - **Quyết định.** Dùng surface đầu vào của MediaRecorder làm một target của `TEMPLATE_RECORD`. Kiểm tra timestamp từ một AImageReader YUV trong cùng phiên rồi giải mã MP4 để đối chiếu hình ảnh.
 - **Lý do.** Phiên native điều khiển camera, dùng được kích thước video mà camera công bố và có bằng chứng từ cả timestamp lẫn file thực tế.
 - **Phương án khác.** Chép YUV sang codec sẽ thêm một đường sao chép và chuyển định dạng riêng vào bài kiểm tra ghi hình.
-- **Bằng chứng.** [Phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp), [bài kiểm thử ghi và đọc MP4](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkRecording.kt) và [MediaRecorder](https://developer.android.com/reference/android/media/MediaRecorder#setInputSurface(android.view.Surface)). Runtime chờ CI.
+- **Bằng chứng.** [Phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp), [bài kiểm thử ghi và đọc MP4](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkRecording.kt) và [MediaRecorder](https://developer.android.com/reference/android/media/MediaRecorder#setInputSurface(android.view.Surface)). Camera sau đạt trên AVD API 35 tại `621d407`. [Kết quả](TEST_REPORT.md#hosted-verification)
 
 ## 2026-12-01 — Đọc pixel trực tiếp từ preview NDK
 
@@ -452,7 +452,7 @@
 - **Quyết định.** Dùng `SurfaceView` hiện có và kích thước camera công bố để mở phiên preview native. Trong khi camera chạy, PixelCopy lấy pixel từ surface hiển thị. Dùng chung vòng đời phiên native cho preview, YUV/JPEG và ghi MP4.
 - **Lý do.** Callback YUV xác nhận dữ liệu phân tích. Đọc surface xác minh đường hiển thị nhận frame từ chính phiên native.
 - **Phương án khác.** Tự dựng preview từ YUV sẽ đưa thêm bước chuyển đổi và vẽ của ứng dụng vào bài kiểm tra.
-- **Bằng chứng.** [Probe preview](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkPreview.kt), [phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp) và [PixelCopy](https://developer.android.com/reference/android/view/PixelCopy). Runtime chờ CI.
+- **Bằng chứng.** [Probe preview](../android/camera-test/src/androidTest/java/org/acit/cameratest/NdkPreview.kt), [phiên native](../android/camera-test/src/main/cpp/ndk_camera.cpp) và [PixelCopy](https://developer.android.com/reference/android/view/PixelCopy). Cả hai camera đạt trên AVD API 35 tại `621d407`. [Kết quả](TEST_REPORT.md#hosted-verification)
 
 ## 2026-12-01 — Gửi bitmap tổng hợp trực tiếp khi không có phép biến đổi
 
@@ -477,3 +477,11 @@
 - **Lý do.** Kích thước và nhịp khung của video nguồn tác động trực tiếp đến chi phí giải mã và chuyển định dạng.
 - **Phương án khác.** Phóng fixture AVC nhỏ lên 1080p đo được chi phí vẽ nhưng không đo được giải mã 1080p.
 - **Bằng chứng.** [Generator](../tools/generate_avc_benchmark.sh), [benchmark](BENCHMARK.md#android-avc-playback). FFprobe xác nhận đủ ba cấu hình; số đo Android chờ CI.
+
+## 2026-12-01 — Dùng cùng nguồn fixture AVC trên iOS
+
+- **Phạm vi.** Đo hiệu năng AVAssetReader và đầu ra RGBA trên Simulator hoặc iOS đã cấp quyền kiểm thử.
+- **Quyết định.** Tái sử dụng generator FFmpeg của Android, đưa clip vào bundle XCTest và dùng lại phép đo callback tổng hợp của iOS. CI yêu cầu đủ ba dòng đo và lưu checksum của clip.
+- **Lý do.** Hai nền tảng có cùng nội dung, kích thước và tốc độ video nguồn. Số đo phản ánh từng pipeline phát và môi trường tương ứng.
+- **Phương án khác.** Sinh clip bằng AVAssetWriter trong XCTest sẽ cần một bộ tham số mã hóa riêng và khó đối chiếu fixture giữa hai nền tảng.
+- **Bằng chứng.** [XCTest](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml) và [lệnh tái lập](BENCHMARK.md#ios-avc-playback). Runtime iOS chờ CI.

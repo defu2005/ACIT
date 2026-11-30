@@ -356,6 +356,9 @@ jobs:
         run: |
           { git rev-parse HEAD; sw_vers; xcodebuild -version; xcodegen --version; } > evidence/environment.txt
           cp "$RUNNER_TEMP/xcodegen/LICENSE" evidence/xcodegen-license.txt
+          if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
+          sh tools/generate_avc_benchmark.sh ios/build/benchmark-assets
+          { ffmpeg -version | sed -n '1p'; shasum -a 256 ios/build/benchmark-assets/*.mp4; } > evidence/avc-benchmark-fixtures.txt
           xcrun simctl list devices available --json > evidence/simulators.json
           udid=$(python3 -c 'import json; d=json.load(open("evidence/simulators.json"))["devices"]; print(next(x["udid"] for k in sorted(d, key=lambda key: tuple(int(p) for p in key.split(".iOS-")[-1].split("-")) if ".iOS-" in key else (), reverse=True) if ".iOS-" in k for x in d[k] if x["name"].startswith("iPhone")))')
           printf '%s\n' "$udid" > evidence/simulator-udid.txt
@@ -365,6 +368,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
             -resultBundlePath "$PWD/evidence/ACIT.xcresult" CODE_SIGNING_ALLOWED=NO 2>&1 | tee evidence/xcodebuild.log
           grep -Eq "^SOAK: ios seconds=$ACIT_CI_SOAK_SECONDS .* checkpoints=[1-9][0-9]* " evidence/xcodebuild.log
+          test "$(grep -c '^AVC_BENCHMARK: ios' evidence/xcodebuild.log)" -eq 3
       - name: Build unsigned iOS device app and XCTest bundle
         run: |
           mkdir -p device-evidence

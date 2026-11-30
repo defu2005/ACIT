@@ -34,6 +34,9 @@ targets:
         buildPhase: resources
       - path: ../android/app/src/androidTest/assets/red-blue.mp4
         buildPhase: resources
+      - path: build/benchmark-assets
+        optional: true
+        buildPhase: resources
     dependencies:
       - target: ACIT
     settings:

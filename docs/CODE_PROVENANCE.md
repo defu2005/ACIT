@@ -10,7 +10,7 @@
 | FFmpeg | Debian package `7:7.1.5-0+deb13u1` | Installed externally, invoked by Python subprocess in tests and benchmarks |
 | AOSP VirtualCameraDemo | Apache-2.0 at [30f7e6b62cd79fa98d242b162fb689e2db46477a](https://android.googlesource.com/platform/development/+/30f7e6b62cd79fa98d242b162fb689e2db46477a/samples/VirtualDeviceManager/) | Lab producer evaluated from Soong, service, Canvas and MediaPlayer source. No imported code. |
 | Media samples | Generated locally from FFmpeg `testsrc2` | Temporary fixtures in `tests/media_delivery.py` and the generated solid-red AVC fixture in `android/app/src/androidTest/assets/red.mp4` |
-| Android AVC benchmark clips | FFmpeg with libx264, generated red and blue inputs | Three transient APK test assets at 720p/30, 1080p/30 and 1080p/60. [Generator](../tools/generate_avc_benchmark.sh) |
+| Mobile AVC benchmark clips | FFmpeg with libx264, generated red and blue inputs | Three generated test assets for Android instrumentation and iOS XCTest at 720p/30, 1080p/30 and 1080p/60. [Generator](../tools/generate_avc_benchmark.sh) |
 
 The [research register](OPEN_SOURCE_RESEARCH.md) lists exact inspected repository revisions. No upstream app, camera hook or HAL source was copied or patched.
 

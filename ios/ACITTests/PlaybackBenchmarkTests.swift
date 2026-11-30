@@ -6,31 +6,59 @@ import XCTest
 final class PlaybackBenchmarkTests: XCTestCase {
     private enum BenchmarkEnd: Error { case complete, incomplete }
     private static let sampleCount = 60
+    private let profiles = [(1280, 720, 30), (1920, 1080, 30), (1920, 1080, 60)]
 
     func testSyntheticDeliveryProfiles() async throws {
-        for (width, height, fps) in [(1280, 720, 30), (1920, 1080, 30), (1920, 1080, 60)] {
+        for (width, height, fps) in profiles {
             let report = try await measure(width: width, height: height, fps: fps)
             print("BENCHMARK: \(report)")
-            let attachment = XCTAttachment(string: report)
-            attachment.name = "Playback \(width)x\(height) at \(fps) FPS"
-            attachment.lifetime = .keepAlways
-            add(attachment)
+            attach(report, name: "Synthetic playback \(width)x\(height) at \(fps) FPS")
         }
     }
 
-    private func measure(width: Int, height: Int, fps: Int) async throws -> String {
-        let config = PlaybackConfig(source: .synthetic, width: width, height: height, fps: fps,
+    func testAVCDeliveryProfiles() async throws {
+        let bundle = Bundle(for: Self.self)
+        for (width, height, fps) in profiles {
+            let name = "avc-\(width)x\(height)-\(fps)"
+            guard let url = bundle.url(forResource: name, withExtension: "mp4") else {
+                throw XCTSkip("Generate iOS AVC benchmark fixtures before running XcodeGen.")
+            }
+            let report = try await measure(width: width, height: height, fps: fps, source: .video(url))
+            print("AVC_BENCHMARK: \(report)")
+            attach(report, name: "AVC playback \(width)x\(height) at \(fps) FPS")
+        }
+    }
+
+    private func attach(_ report: String, name: String) {
+        let attachment = XCTAttachment(string: report)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func measure(width: Int, height: Int, fps: Int,
+                         source: PlaybackConfig.Source = .synthetic) async throws -> String {
+        let config = PlaybackConfig(source: source, width: width, height: height, fps: fps,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
         let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
         let start = DispatchTime.now().uptimeNanoseconds
         do {
             try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
                 let arrival = DispatchTime.now().uptimeNanoseconds
-                let complete = samples.withLock { times in
+                let complete = try samples.withLock { times in
                     XCTAssertEqual(frame.width, UInt32(width))
                     XCTAssertEqual(frame.height, UInt32(height))
                     XCTAssertEqual(frame.sequence, UInt64(times.count))
                     XCTAssertEqual(frame.presentation_ns, Int64(times.count) * 1_000_000_000 / Int64(fps))
+                    if source.url != nil && (times.isEmpty || times.count == fps * 3 / 4) {
+                        let rgba = try XCTUnwrap(frame.rgba)
+                        let center = height / 2 * frame.row_stride + width / 2 * 4
+                        let redFrame = times.isEmpty
+                        XCTAssertGreaterThan(rgba[center + (redFrame ? 0 : 2)], 190)
+                        XCTAssertLessThan(rgba[center + (redFrame ? 2 : 0)], 55)
+                        XCTAssertLessThan(rgba[center + 1], 55)
+                        XCTAssertEqual(rgba[center + 3], 255)
+                    }
                     times.append(arrival)
                     return times.count == Self.sampleCount
                 }
