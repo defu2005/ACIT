@@ -7,6 +7,8 @@
 
 During playback, change **Resolution** or **Target frame rate** and tap **Restart with output settings**. The new session opens the same source from the beginning. Its frame sequence and media time reset to zero.
 
+When Android recreates the control activity, it restores your selected source, backend and output settings. Tap **Start** to open a new session with those settings.
+
 ## Backend availability
 
 The backend picker shows the app's startable playback routes and the prerequisites for external test backends. Frame delivery accepts a local image, video or synthetic pattern. Camera emulation always supplies the synthetic pattern. Both app routes expose RGBA8888 and the supported resolution and frame-rate presets. The camera API adapters run in the separate Android camera-test APK or the signed iOS XCTest host. AOSP HAL checks require a registered lab provider. iOS has no public HAL provider interface.

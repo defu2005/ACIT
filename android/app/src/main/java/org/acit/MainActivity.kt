@@ -86,8 +86,8 @@ class MainActivity : Activity() {
             selected = null
             refresh()
         }
-        resolution = spinner(listOf("320 × 180", "640 × 360", "1280 × 720")).apply { setSelection(1) }
-        frameRate = spinner(listOf("15 FPS", "24 FPS", "30 FPS")).apply { setSelection(2) }
+        resolution = spinner(listOf("320 × 180", "640 × 360", "1280 × 720"))
+        frameRate = spinner(listOf("15 FPS", "24 FPS", "30 FPS"))
         resolution.contentDescription = "Resolution"
         frameRate.contentDescription = "Target frame rate"
         loop = CheckBox(this).apply { text = "Loop video" }
@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         playbackSettings = listOf(rotation, mirror, crop)
         listOf(mode, detail, sourceLabel, picker, synthetic, resolution, frameRate, applyOutput, loop, rotation, mirror, crop,
             start, pause, stop, preview, diagnostics).forEach { column.addView(it) }
-        mode.setSelection(PlaybackBackend.FRAMES.ordinal)
+        restoreSettings(savedInstanceState)
         val settingsListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?,
@@ -129,6 +129,30 @@ class MainActivity : Activity() {
         }
         listOf(mode, resolution, frameRate).forEach { it.onItemSelectedListener = settingsListener }
         refresh()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("source_uri", selected?.toString())
+        outState.putInt("backend", mode.selectedItemPosition)
+        outState.putInt("resolution", resolution.selectedItemPosition)
+        outState.putInt("frame_rate", frameRate.selectedItemPosition)
+        outState.putInt("rotation", rotation.selectedItemPosition)
+        outState.putBoolean("loop", loop.isChecked)
+        outState.putBoolean("mirror", mirror.isChecked)
+        outState.putBoolean("crop", crop.isChecked)
+    }
+
+    private fun restoreSettings(state: Bundle?) {
+        selected = state?.getString("source_uri")?.let(Uri::parse)
+        val defaultBackend = PlaybackBackend.FRAMES.ordinal
+        mode.setSelection(state?.getInt("backend", defaultBackend) ?: defaultBackend)
+        resolution.setSelection(state?.getInt("resolution", 1) ?: 1)
+        frameRate.setSelection(state?.getInt("frame_rate", 2) ?: 2)
+        rotation.setSelection(state?.getInt("rotation", 0) ?: 0)
+        loop.isChecked = state?.getBoolean("loop") == true
+        mirror.isChecked = state?.getBoolean("mirror") == true
+        crop.isChecked = state?.getBoolean("crop") == true
     }
 
     private fun refresh() {

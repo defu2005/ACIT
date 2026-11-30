@@ -317,3 +317,11 @@
 - **Lý do.** CameraManager công bố hành vi mất kết nối khi cùng ứng dụng mở lại ID. Cách này tạo lỗi thật ở mức API trên AVD có fixture.
 - **Phương án khác.** Mô phỏng callback chỉ kiểm tra xử lý nội bộ. Rút camera vật lý cần thiết bị ngoài.
 - **Bằng chứng.** [Camera2 fixture](../android/test-support/src/main/java/org/acit/CameraFixture.kt), [workflow](../.github/workflows/verification.yml) và [CameraManager](https://developer.android.com/reference/android/hardware/camera2/CameraManager). Runtime chờ CI.
+
+## 2026-12-01 — Khôi phục cấu hình khi Android tạo lại activity
+
+- **Phạm vi.** Nguồn media và cấu hình playback ở màn hình điều khiển Android.
+- **Quyết định.** Dùng saved instance state của Android để khôi phục URI, backend, đầu ra và phép biến đổi. Phiên cũ dừng khi activity mất foreground. Người dùng bấm Start để mở phiên mới.
+- **Lý do.** Xoay màn hình hoặc thay đổi cấu hình có thể tạo lại activity. Giữ thông số giúp người dùng tiếp tục thử nghiệm đến cùng đầu ra.
+- **Phương án khác.** Lưu dài hạn trong preferences sẽ thay đổi hành vi giữa các lần mở ứng dụng.
+- **Bằng chứng.** [Activity](../android/app/src/main/java/org/acit/MainActivity.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/ActivityFixture.kt) và [hướng dẫn](USER_GUIDE.md). Runtime chờ CI.

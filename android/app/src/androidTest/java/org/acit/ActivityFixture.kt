@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
@@ -15,7 +16,7 @@ internal object ActivityFixture {
     fun verify(instrumentation: Instrumentation): String {
         val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val activity = instrumentation.startActivitySync(intent)
+        var activity = instrumentation.startActivitySync(intent)
         try {
             for (backend in listOf(PlaybackBackend.CAMERA_API, PlaybackBackend.HAL, PlaybackBackend.FRAMES)) {
                 instrumentation.runOnMainSync {
@@ -31,8 +32,15 @@ internal object ActivityFixture {
                     check(button(root, "Start").isEnabled == (backend == PlaybackBackend.FRAMES))
                 }
             }
+            val toggles = listOf("Loop video", "Mirror horizontally", "Crop to fill")
             instrumentation.runOnMainSync {
                 val root = activity.findViewById<View>(android.R.id.content)
+                for (label in toggles) {
+                    val option = checkNotNull(find(root) { it is CheckBox && it.text == label }) as CheckBox
+                    option.isChecked = true
+                }
+                val rotation = checkNotNull(find(root) { it is Spinner && it.contentDescription == "Rotation" }) as Spinner
+                rotation.setSelection(3)
                 check(button(root, "Start").performClick())
             }
             awaitOutput(instrumentation, activity, 640, 360, 30)
@@ -51,12 +59,39 @@ internal object ActivityFixture {
                 check(restart.isEnabled && restart.performClick())
             }
             awaitOutput(instrumentation, activity, 320, 180, 15)
+            val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+            try {
+                val previous = activity
+                instrumentation.runOnMainSync { previous.recreate() }
+                activity = checkNotNull(instrumentation.waitForMonitorWithTimeout(monitor, 10_000)) {
+                    "The recreated activity did not start."
+                }
+                check(activity !== previous)
+                instrumentation.waitForIdleSync()
+            } finally {
+                instrumentation.removeMonitor(monitor)
+            }
+            instrumentation.runOnMainSync {
+                val root = activity.findViewById<View>(android.R.id.content)
+                check(find(root) { it is TextView && it.text == "Idle" } != null)
+                for (label in toggles) {
+                    val option = checkNotNull(find(root) { it is CheckBox && it.text == label }) as CheckBox
+                    check(option.isChecked) { "$label was lost on recreation." }
+                }
+                val rotation = checkNotNull(find(root) { it is Spinner && it.contentDescription == "Rotation" }) as Spinner
+                check(rotation.selectedItemPosition == 3)
+                check(button(root, "Start").isEnabled)
+                check(!button(root, "Stop").isEnabled)
+                check(button(root, "Start").performClick())
+            }
+            awaitOutput(instrumentation, activity, 320, 180, 15)
             instrumentation.runOnMainSync {
                 val root = activity.findViewById<View>(android.R.id.content)
                 check(button(root, "Stop").performClick())
                 check(find(root) { it is TextView && it.text == "Stopped" } != null)
             }
-            return "control activity started, changed from 640x360/30 to 320x180/15, and stopped a visible synthetic preview"
+            return "control activity changed from 640x360/30 to 320x180/15, preserved settings on recreation, " +
+                "and started and stopped a visible synthetic preview"
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
