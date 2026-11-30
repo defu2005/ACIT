@@ -637,3 +637,11 @@
 - **Lý do.** Đích GPU có thể giảm sao chép, nhưng chưa có số đo cho toàn đường đến dữ liệu RGBA mà CPU đọc được, gồm cả chờ render và chuyển màu.
 - **Phương án khác.** Dùng MTIContext để dựng vào pixel buffer tái sử dụng rồi đo tại cùng consumer. Cần đo trên macOS và thiết bị trước khi chọn thư viện.
 - **Bằng chứng.** [Đối chiếu mã nguồn và license](OPEN_SOURCE_RESEARCH.md), [bảng reuse](REUSE_MATRIX.md).
+
+## 2026-12-01 — Xác thực UID của phản hồi truyền khung
+
+- **Phạm vi.** Lượt instrumentation Android truyền RGBA qua Messenger.
+- **Quyết định.** Chỉ đọc phản hồi khi `sendingUid` do hệ thống ghi trùng với UID của APK receiver. Log success ghi UID producer và consumer bên cạnh PID.
+- **Lý do.** Dữ liệu UID trong Bundle do bên gửi cung cấp. UID của Messenger bổ sung kiểm tra danh tính trước khi producer dùng metadata và pixel trả về.
+- **Phương án khác.** Chỉ kiểm tra UID nằm trong Bundle không xác minh được nguồn của tin nhắn phản hồi.
+- **Bằng chứng.** [Instrumentation producer](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt), [workflow](../.github/workflows/verification.yml), [Messenger UID](https://developer.android.com/reference/android/os/Message#sendingUid).

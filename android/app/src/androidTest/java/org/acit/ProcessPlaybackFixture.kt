@@ -20,7 +20,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal object ProcessPlaybackFixture {
-    fun verify(context: Context, redVideo: Uri, consumerPackage: String = context.packageName): Int {
+    data class Consumer(val pid: Int, val uid: Int)
+
+    fun verify(context: Context, redVideo: Uri, consumerPackage: String = context.packageName): Consumer {
         val consumerUid = context.packageManager.getPackageUid(consumerPackage, 0)
         check((consumerUid == Process.myUid()) == (consumerPackage == context.packageName)) {
             "Unexpected UID for consumer package $consumerPackage."
@@ -39,7 +41,8 @@ internal object ProcessPlaybackFixture {
         val service = Intent().setClassName(consumerPackage, FrameConsumerService::class.java.name)
         check(context.bindService(service, connection, Context.BIND_AUTO_CREATE))
         try {
-            return deliver(context, redVideo, bound.get(10, TimeUnit.SECONDS), received, consumerUid)
+            val pid = deliver(context, redVideo, bound.get(10, TimeUnit.SECONDS), received, consumerUid)
+            return Consumer(pid, consumerUid)
         } finally {
             context.unbindService(connection)
         }
@@ -56,7 +59,11 @@ internal object ProcessPlaybackFixture {
                 val main = Handler(Looper.getMainLooper())
                 val replies = ArrayBlockingQueue<Bundle>(1)
                 val callback = Messenger(Handler(main.looper) { response ->
-                    replies.offer(response.data)
+                    if (response.sendingUid == consumerUid) {
+                        replies.offer(response.data)
+                    } else {
+                        received.completeExceptionally(IllegalStateException("Unexpected IPC reply sender UID."))
+                    }
                     true
                 })
                 var expected = 0L

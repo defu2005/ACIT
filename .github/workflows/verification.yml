@@ -271,7 +271,7 @@ jobs:
               org.acit.test/org.acit.FrameDeliveryInstrumentation | tee "$log"
             grep -q 'INSTRUMENTATION_CODE: -1' "$log"
             test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' "$log")" -eq 3
-            grep -Eq 'Separate camera-test APK process [1-9][0-9]* verified three shared-memory H.264 frames\.' "$log"
+            grep -Eq 'Separate camera-test APK process [1-9][0-9]* verified three shared-memory H.264 frames\. producer_uid=[1-9][0-9]* consumer_uid=[1-9][0-9]*\.' "$log"
           }
           boot video "$back_camera" emulated
           install_playback_test

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.provider.MediaStore
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CancellationException
@@ -60,16 +61,17 @@ internal object PlaybackFixture {
                 verifyRotatedVideo(context, assets)
                 verifyInvalidMediaRecovery(context, image, video)
                 val previewDrops = verifyPreviewBackpressure(context)
-                val consumerPid = ProcessPlaybackFixture.verify(context, video)
+                val consumer = ProcessPlaybackFixture.verify(context, video)
                 val external = if (independentConsumer) {
-                    val pid = ProcessPlaybackFixture.verify(context, video, FrameConsumerService.CAMERA_TEST_PACKAGE)
-                    " Separate camera-test APK process $pid verified three shared-memory H.264 frames."
+                    val independent = ProcessPlaybackFixture.verify(context, video, FrameConsumerService.CAMERA_TEST_PACKAGE)
+                    " Separate camera-test APK process ${independent.pid} verified three shared-memory H.264 frames. " +
+                        "producer_uid=${Process.myUid()} consumer_uid=${independent.uid}."
                 } else ""
                 return "synthetic, mirrored and rotated bars, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
                     "Compatibility playback delivered the rotated H.264 fixture. Damaged PNG and MP4 reported errors and recovered. " +
                     "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
-                    "Consumer process $consumerPid verified three shared-memory H.264 frames.$external"
+                    "Consumer process ${consumer.pid} verified three shared-memory H.264 frames.$external"
             } finally {
                 context.contentResolver.delete(video, null, null)
             }
