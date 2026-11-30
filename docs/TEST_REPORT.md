@@ -2,6 +2,8 @@
 
 ## Hosted verification
 
+[Run 46393696384](https://github.com/defu2005/ACIT/actions/runs/46393696384/job/141762207451) at `3bbd69b` passed Android API 35 runtime. The independent Camera2 consumer received three frames per camera and the rear video fixture produced center YUV `80,90,237`. Both Camera1 facings produced NV21 callbacks, a JPEG and another preview frame after restart. The three ACIT app probes also passed. This run predates CameraX and the NDK probe.
+
 [Run 46393237055](https://github.com/defu2005/ACIT/actions/runs/46393237055) at `b576e03` passed both Linux jobs. iOS Simulator passed all four XCTest cases, including AVC delivery, consumer error and restart. Android's API 35 x86_64 accelerated AVD reported PASS for JNI lifecycle, headless synthetic/PNG/AVC frames and the visible activity preview. The old status parser stopped the job before running the separate camera app.
 
 [Run 46392741926](https://github.com/defu2005/ACIT/actions/runs/46392741926) at `7e58d39` booted the accelerated Android AVD and installed both ACIT APKs. The JNI, playback and activity probes each reported PASS. The CI gate failed before launching the independent camera consumer because the formatted instrumentation stream omits the terminal status code. The next workflow requests raw output and checks both the instrumentation code and evidence lines.

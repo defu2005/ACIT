@@ -143,22 +143,22 @@ jobs:
           adb install -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk
           adb install -t android/camera-test/build/outputs/apk/androidTest/debug/camera-test-debug-androidTest.apk
           adb shell pm grant org.acit.cameratest android.permission.CAMERA
+          failed=0
           for facing in back front; do
             red=false
             if [[ "$facing" == back ]]; then red="$expect_red"; fi
-            timeout 150 adb shell am instrument -w -r -e facing "$facing" -e expect_red "$red" \
-              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camera-$facing.txt"
-            grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camera-$facing.txt"
-            grep -q 'PASS: camera2 consumer' "evidence/camera-$facing.txt"
-            timeout 100 adb shell am instrument -w -r -e facing "$facing" -e camera_api camera1 \
-              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camera1-$facing.txt"
-            grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camera1-$facing.txt"
-            grep -q 'PASS: camera1 consumer' "evidence/camera1-$facing.txt"
-            timeout 120 adb shell am instrument -w -r -e facing "$facing" -e camera_api camerax \
-              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camerax-$facing.txt"
-            grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camerax-$facing.txt"
-            grep -q 'PASS: camerax consumer' "evidence/camerax-$facing.txt"
+            for api in camera2 camera1 camerax ndk; do
+              log="evidence/$api-$facing.txt"
+              if ! timeout 150 adb shell am instrument -w -r -e facing "$facing" -e expect_red "$red" -e camera_api "$api" \
+                org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "$log" ||
+                ! grep -q 'INSTRUMENTATION_CODE: -1' "$log" ||
+                ! grep -q "PASS: $api consumer" "$log"; then
+                echo "::error::$api $facing failed. See $log."
+                failed=1
+              fi
+            done
           done
+          exit "$failed"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:

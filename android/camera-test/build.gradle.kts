@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "org.acit.cameratest"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
     sourceSets["androidTest"].java.srcDir("../test-support/src/main/java")
 
     compileOptions {
@@ -19,6 +20,20 @@ android {
         minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "org.acit.cameratest.CameraInstrumentation"
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                targets += "acit_camera_test"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 }
 

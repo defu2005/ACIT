@@ -35,13 +35,16 @@ class CameraInstrumentation : Instrumentation() {
                 when (api) {
                     "camera1" -> {
                         val surface = foreground.previewSurface.get(10, TimeUnit.SECONDS)
+                        @Suppress("DEPRECATION")
+                        val rotation = foreground.windowManager.defaultDisplay.rotation
                         LegacyCameraFixture.verify(surface, facing == CameraCharacteristics.LENS_FACING_FRONT,
-                            foreground.display?.rotation ?: 0)
+                            rotation)
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed)
                     "camerax" -> CameraXFixture.verify(this, foreground,
                         facing == CameraCharacteristics.LENS_FACING_FRONT)
-                    else -> error("camera_api must be camera1, camera2 or camerax")
+                    "ndk" -> NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
+                    else -> error("camera_api must be camera1, camera2, camerax or ndk")
                 }
             } finally {
                 runOnMainSync { foreground.finish() }

@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Kiểm thử đầu nhận camera NDK
+
+- **Phạm vi.** Đọc khung thực qua camera2ndk ở ứng dụng Android kiểm thử.
+- **Quyết định.** Dùng AImageReader, chuyển ba plane mượn bộ nhớ vào core và kiểm tra timestamp cảm biến riêng với media time.
+- **Lý do.** Cùng một phép kiểm thử xác minh NDK camera, pixel tại consumer và đường giao YUV thật của core.
+- **Phương án khác.** Copy sang packed RGBA sẽ thay đổi format và thêm chi phí trước điểm kiểm tra.
+- **Bằng chứng.** [NDK probe](../android/camera-test/src/main/cpp/ndk_camera.cpp), [API Android](https://developer.android.com/ndk/reference/group/camera) và [workflow](../.github/workflows/verification.yml).
+
 ## 2026-11-30 — Tích hợp CameraX
 
 - **Phạm vi.** Preview, phân tích YUV và chụp JPEG trong ứng dụng kiểm thử riêng.
