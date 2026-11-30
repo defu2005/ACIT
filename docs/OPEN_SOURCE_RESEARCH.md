@@ -2,6 +2,8 @@
 
 The first release slice uses platform decoders and an externally installed FFmpeg executable for tests. No application source files were copied from a candidate repository.
 
+For the standalone test APK, reviewed `CameraXLuminosityController.kt` and `CameraXPreview.kt` from the pinned samples revision, including their Apache-2.0 headers. ACIT reuses CameraX lifecycle binding, ImageAnalysis backpressure and PreviewView with project-specific assertions and a still-capture probe. CI builds the integration and tests it on the AVD. [CameraX release](https://developer.android.com/jetpack/androidx/releases/camera#1.5.3)
+
 | Candidate | Evidence examined | Decision and gaps |
 | --- | --- | --- |
 | [Android Camera Samples](https://github.com/android/camera-samples/tree/154c954abc5c80dddf07d264319cf89a3e1ccda9) | Cloned revision `154c954abc5c80dddf07d264319cf89a3e1ccda9`. Kotlin sample modules and Apache-2.0 file headers reviewed. Latest commit in clone dated 2026-11-03. | Reference for owned Camera2/CameraX harnesses. Sample builds and full dependency audit pending. |

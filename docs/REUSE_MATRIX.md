@@ -9,6 +9,7 @@
 | SDK media APIs | ADAPTED | Platform-owned source adapters implement the app-local frame contract. |
 | Frame validation, timestamps and callback contract | NEWLY DEVELOPED | Thin shared C ABI covering only the custom data and state contract. |
 | Android Camera Samples and AndroidX Media | REFERENCE ONLY | Neither is required for the current application path. |
+| AndroidX CameraX 1.5.3 | REUSED | Camera2, Lifecycle and View artifacts support preview, analysis and still capture in the standalone test app. |
 | AOSP provider | REFERENCE ONLY | Requires a separate controlled AOSP build and validation. |
 | System-wide camera replacement candidates | REJECTED | Exceeds the app-owned fixture boundary. |
 

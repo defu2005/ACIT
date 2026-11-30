@@ -76,7 +76,7 @@ jobs:
             fi
           done
           command -v sdkmanager
-          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sdkmanager 'platform-tools' 'platforms;android-35' 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           { git rev-parse HEAD; uname -a; java -version; sdkmanager --list_installed; } > evidence/environment.txt 2>&1
       - name: Assemble APKs, run lint and record dependencies
@@ -86,6 +86,7 @@ jobs:
             :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest 2>&1 | tee evidence/gradle.log
           ./gradlew --no-daemon :android:app:dependencies --configuration debugRuntimeClasspath > evidence/dependencies.txt
           ./gradlew --no-daemon :android:app:dependencies --configuration debugAndroidTestRuntimeClasspath > evidence/test-dependencies.txt
+          ./gradlew --no-daemon :android:camera-test:dependencies --configuration debugRuntimeClasspath > evidence/camera-test-dependencies.txt
           unzip -p gradle/wrapper/gradle-wrapper.jar META-INF/LICENSE > evidence/gradle-wrapper-license.txt
           tr -d '\r' < docs/licenses/Apache-2.0.txt | cmp - evidence/gradle-wrapper-license.txt
       - name: Run instrumentation on an accelerated API 35 AVD
@@ -153,6 +154,10 @@ jobs:
               org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camera1-$facing.txt"
             grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camera1-$facing.txt"
             grep -q 'PASS: camera1 consumer' "evidence/camera1-$facing.txt"
+            timeout 120 adb shell am instrument -w -r -e facing "$facing" -e camera_api camerax \
+              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "evidence/camerax-$facing.txt"
+            grep -q 'INSTRUMENTATION_CODE: -1' "evidence/camerax-$facing.txt"
+            grep -q 'PASS: camerax consumer' "evidence/camerax-$facing.txt"
           done
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()

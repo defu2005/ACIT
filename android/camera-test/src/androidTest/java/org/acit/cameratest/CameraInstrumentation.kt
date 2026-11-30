@@ -29,6 +29,7 @@ class CameraInstrumentation : Instrumentation() {
             val foreground = startActivitySync(Intent().apply {
                 setClassName(targetContext.packageName, "org.acit.cameratest.CameraTestActivity")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("camera_api", api)
             }) as CameraTestActivity
             val evidence = try {
                 when (api) {
@@ -38,7 +39,9 @@ class CameraInstrumentation : Instrumentation() {
                             foreground.display?.rotation ?: 0)
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed)
-                    else -> error("camera_api must be camera1 or camera2")
+                    "camerax" -> CameraXFixture.verify(this, foreground,
+                        facing == CameraCharacteristics.LENS_FACING_FRONT)
+                    else -> error("camera_api must be camera1, camera2 or camerax")
                 }
             } finally {
                 runOnMainSync { foreground.finish() }

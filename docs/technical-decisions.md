@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-11-30 — Tích hợp CameraX
+
+- **Phạm vi.** Preview, phân tích YUV và chụp JPEG trong ứng dụng kiểm thử riêng.
+- **Quyết định.** Dùng CameraX 1.5.3 qua Google Maven. Kiểm tra trên Activity có lifecycle với PreviewView, ImageAnalysis và ImageCapture.
+- **Lý do.** CameraX quản lý phiên theo lifecycle và backpressure. Harness xác minh dữ liệu qua API thực.
+- **Phương án khác.** Fork sample Compose sẽ kéo thêm UI và logic đo sáng. Dùng riêng Camera2 sẽ thiếu đường chạy CameraX.
+- **Bằng chứng.** [Nghiên cứu](OPEN_SOURCE_RESEARCH.md), [xuất xứ](CODE_PROVENANCE.md) và [harness](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraXFixture.kt).
+
 ## 2026-11-30 — Kiểm thử Camera1
 
 - **Phạm vi.** Camera1 preview, frame callback, JPEG và phục hồi preview trên ứng dụng kiểm thử riêng.
