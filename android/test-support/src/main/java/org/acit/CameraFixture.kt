@@ -31,6 +31,19 @@ internal object CameraFixture {
         return "facing unavailable, visible camera IDs=${manager.cameraIdList.joinToString(",")}"
     }
 
+    fun verifySwitching(context: Context, expectRed: Boolean): String {
+        val manager = context.getSystemService(CameraManager::class.java)
+        val back = CameraCharacteristics.LENS_FACING_BACK
+        val front = CameraCharacteristics.LENS_FACING_FRONT
+        val backId = checkNotNull(cameraId(manager, back)) { "Rear camera unavailable" }
+        val frontId = checkNotNull(cameraId(manager, front)) { "Front camera unavailable" }
+        check(backId != frontId)
+        val first = verify(context, back, expectRed, backId)
+        val switched = verify(context, front, false, frontId)
+        val reopened = verify(context, back, expectRed, backId)
+        return "back=$backId front=$frontId reopened=$backId first=[$first] switched=[$switched] reopened_capture=[$reopened]"
+    }
+
     @SuppressLint("MissingPermission") // The lab grants CAMERA before invoking instrumentation.
     @Suppress("DEPRECATION")
     fun verify(context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null): String {
@@ -60,9 +73,14 @@ internal object CameraFixture {
         val thread = HandlerThread("acit-camera-fixture").apply { start() }
         val handler = Handler(thread.looper)
         val opened = CompletableFuture<CameraDevice>()
+        val closed = CompletableFuture<Unit>()
         val configured = CompletableFuture<CameraCaptureSession>()
         val observed = CompletableFuture<String>()
+        val drained = CompletableFuture<Unit>()
+        val resumed = CompletableFuture<Long>()
         val captured = CompletableFuture<String>()
+        var sessionActive = false
+        var resumedStart = Long.MAX_VALUE
         var previousTimestamp = 0L
         var received = 0
         try {
@@ -78,6 +96,7 @@ internal object CameraFixture {
                         val v = center(image, 2)
                         val isRed = y in 40..120 && u in 55..130 && v >= 185 && v - u >= 65
                         if (!expectRed || isRed) {
+                            if (image.timestamp >= resumedStart) resumed.complete(image.timestamp)
                             received++
                             if (received == 3) {
                                 observed.complete("camera=$id ${size.width}x${size.height} " +
@@ -87,6 +106,7 @@ internal object CameraFixture {
                     }
                 } catch (failure: Exception) {
                     observed.completeExceptionally(failure)
+                    resumed.completeExceptionally(failure)
                 }
             }, handler)
             stillReader.setOnImageAvailableListener({ available ->
@@ -109,16 +129,22 @@ internal object CameraFixture {
 
                 override fun onError(device: CameraDevice, code: Int) = fail(device, "error $code")
 
+                override fun onClosed(device: CameraDevice) {
+                    closed.complete(Unit)
+                }
+
                 private fun fail(device: CameraDevice, message: String) {
                     device.close()
                     val failure = IllegalStateException("Camera $id $message")
                     opened.completeExceptionally(failure)
                     configured.completeExceptionally(failure)
                     observed.completeExceptionally(failure)
+                    drained.completeExceptionally(failure)
+                    resumed.completeExceptionally(failure)
                     captured.completeExceptionally(failure)
                 }
             }, handler)
-            opened.get(25, TimeUnit.SECONDS).use { device ->
+            val evidence = opened.get(25, TimeUnit.SECONDS).use { device ->
                 device.createCaptureSession(listOf(reader.surface, stillReader.surface),
                     object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(session: CameraCaptureSession) {
@@ -129,6 +155,14 @@ internal object CameraFixture {
                             session.close()
                             configured.completeExceptionally(IllegalStateException("YUV/JPEG streams rejected"))
                         }
+
+                        override fun onActive(session: CameraCaptureSession) {
+                            sessionActive = true
+                        }
+
+                        override fun onReady(session: CameraCaptureSession) {
+                            if (sessionActive) drained.complete(Unit)
+                        }
                     }, handler)
                 configured.get(25, TimeUnit.SECONDS).use { stream ->
                     val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
@@ -136,6 +170,16 @@ internal object CameraFixture {
                     }.build()
                     stream.setRepeatingRequest(request, null, handler)
                     val preview = observed.get(20, TimeUnit.SECONDS)
+                    stream.stopRepeating()
+                    drained.get(10, TimeUnit.SECONDS)
+                    stream.setRepeatingRequest(request, object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureStarted(
+                            session: CameraCaptureSession, request: CaptureRequest, timestamp: Long, frameNumber: Long,
+                        ) {
+                            if (resumedStart == Long.MAX_VALUE) resumedStart = timestamp
+                        }
+                    }, handler)
+                    val resumedTimestamp = resumed.get(20, TimeUnit.SECONDS)
                     val still = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(stillReader.surface)
                     }.build()
@@ -146,9 +190,11 @@ internal object CameraFixture {
                             captured.completeExceptionally(IllegalStateException("JPEG capture failed: ${failure.reason}"))
                         }
                     }, handler)
-                    return "$preview ${captured.get(20, TimeUnit.SECONDS)}"
+                    "$preview preview_resumed_ns=$resumedTimestamp ${captured.get(20, TimeUnit.SECONDS)}"
                 }
             }
+            closed.get(10, TimeUnit.SECONDS)
+            return evidence
         } finally {
             opened.cancel(false)
             configured.cancel(false)

@@ -43,11 +43,18 @@ class CameraInstrumentation : Instrumentation() {
                             rotation)
                     }
                     "camera2" -> CameraFixture.verify(targetContext, facing, expectRed, cameraId)
-                    "unavailable" -> CameraFixture.verifyUnavailable(targetContext, facing)
+                    "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
+                    "unavailable" -> {
+                        val unavailable = CameraFixture.verifyUnavailable(targetContext, facing)
+                        val remaining = if (facing == CameraCharacteristics.LENS_FACING_FRONT)
+                            CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
+                        val recovered = CameraFixture.verify(targetContext, remaining, expectRed)
+                        "$unavailable recovered=[$recovered]"
+                    }
                     "camerax" -> CameraXFixture.verify(this, foreground,
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
                     "ndk" -> NativeCamera.verify(facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed)
-                    else -> error("camera_api must be camera1, camera2, camerax, ndk or unavailable")
+                    else -> error("camera_api must be camera1, camera2, camera2-switch, camerax, ndk or unavailable")
                 }
             } finally {
                 runOnMainSync { foreground.finish() }

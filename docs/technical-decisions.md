@@ -269,3 +269,11 @@
 - **Lý do.** Pixel đúng tại consumer chỉ xác minh nguồn được mở. Kết quả HAL còn cần bằng chứng provider và ánh xạ ID từ bản dựng lab.
 - **Phương án khác.** Tự tạo HAL hoặc sửa service upstream sẽ tăng phạm vi tích hợp và kiểm thử.
 - **Bằng chứng.** [Quy trình lab](CAMERA_HAL_INJECTION.md), [công cụ thu log](../tools/check_camera_lab.py) và [init upstream](https://android.googlesource.com/platform/frameworks/av/+/e2f098935447ca4945946de5cb69db843fe3f003/services/camera/virtualcamera/virtual_camera.hal.rc). Chưa có artifact hoặc log runtime HAL.
+
+## 2026-12-01 — Vòng đời Camera2 tại consumer Android
+
+- **Phạm vi.** Tạm dừng và tiếp tục yêu cầu YUV, chuyển camera sau–trước–sau và thử camera còn khả dụng sau khi phát hiện một hướng bị tắt.
+- **Quyết định.** Dùng `onReady` để chờ xử lý xong yêu cầu cũ và timestamp của `onCaptureStarted` để nhận diện khung phát sinh sau khi chạy lại. Chờ `onClosed` trước khi mở camera tiếp theo.
+- **Lý do.** Việc gọi API thành công hoặc còn thấy khung trong hàng đợi chưa đủ để xác minh luồng mới hoạt động.
+- **Phương án khác.** Chờ theo thời gian cố định phụ thuộc tải của AVD và có thể đọc nhầm khung cũ.
+- **Bằng chứng.** [Camera2 fixture](../android/test-support/src/main/java/org/acit/CameraFixture.kt) và [workflow](../.github/workflows/verification.yml). Kiểm thử runtime chờ CI.

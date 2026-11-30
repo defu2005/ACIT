@@ -227,8 +227,10 @@ jobs:
               fi
             done
           done
+          verify_camera camera2-switch back "$expect_red" evidence/camera2-switch.txt || failed=1
           cleanup
           image_camera=emulated
+          expect_image_red=false
           if grep -q 'imagefile:' evidence/emulator-camera-options.txt; then
             if ! command -v ffmpeg >/dev/null; then
               sudo apt-get update
@@ -236,6 +238,7 @@ jobs:
             fi
             ffmpeg -hide_banner -loglevel error -f lavfi -i color=red:s=640x480 -frames:v 1 -threads 1 evidence/red.png
             image_camera="imagefile:$PWD/evidence/red.png"
+            expect_image_red=true
           else
             echo 'SKIPPED: camera image fixture option unavailable' > evidence/camera-image-fixture.txt
           fi
@@ -250,7 +253,7 @@ jobs:
               failed=1
             fi
           fi
-          verify_camera unavailable front false evidence/camera-unavailable-front.txt || failed=1
+          verify_camera unavailable front "$expect_image_red" evidence/camera-unavailable-front.txt || failed=1
           cleanup
           sdkmanager 'system-images;android-29;google_apis;x86_64'
           avdmanager create avd --force --name acit-api29 --path "$ANDROID_AVD_HOME/acit-api29.avd" \
