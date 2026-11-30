@@ -5,8 +5,8 @@ ACIT is an Android and iOS camera QA toolkit for feeding synthetic patterns and 
 | Target | Current scope |
 | --- | --- |
 | Linux x86_64 | Headless RGBA consumer, native lifecycle tests, and FFmpeg media integration tests |
-| Android API 29+ | Kotlin control app, local media and synthetic frame sources, JNI delivery, and an instrumentation test APK |
-| iOS/iPadOS 17+ | SwiftUI control app with AVFoundation and Core Image integration. Requires build and verification on macOS |
+| Android API 29+ | Kotlin playback app, JNI sink, private debug consumer in a separate process, and a standalone Camera1, Camera2, CameraX and NDK test APK |
+| iOS/iPadOS 17+ | SwiftUI playback app with AVFoundation and Core Image. Hosted CI verifies Simulator operation and an unsigned arm64 device build. |
 
 ## Quick start
 
@@ -23,7 +23,7 @@ See the [build guide](docs/BUILD.md), [installation guide](docs/INSTALLATION.md)
 
 ## Current limits
 
-Frame delivery and synthetic emulation operate inside ACIT’s own consumer. Camera1, Camera2, CameraX, NDK and AVCaptureSession interception and a custom AOSP provider remain pending. Public iOS APIs do not expose a camera HAL provider. Mobile frame-rate settings are targets. See [compatibility](docs/COMPATIBILITY.md) and [limitations](docs/LIMITATIONS.md).
+Frame delivery and synthetic emulation use ACIT-owned consumers. The standalone Android camera adapters passed the hosted API 35 emulator tests. The AVCaptureSession test needs a signed iOS device run. AOSP Virtual Camera needs a compatible lab image, and system HAL registration is unsupported through the public iOS SDK. Mobile frame-rate settings are targets. [Compatibility](docs/COMPATIBILITY.md) · [Limitations](docs/LIMITATIONS.md)
 
 ## Engineering documentation
 

@@ -4,7 +4,7 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
-[Android at `7065ede`](https://github.com/defu2005/ACIT/actions/runs/46530021324/job/142241174969) passed on API 29, API 35 and the API 35 16 KB guest, including native-size AVC, the scaled comparison and synthetic label progression through original and mirrored output. The standard API 35 run measured 29.82, 30.42 and 58.89 FPS for AVC at 720p/30, 1080p/30 and 1080p/60. The 65-second synthetic soak received 1951 callbacks and completed three restarts. [Benchmark table](BENCHMARK.md#android-after-direct-avc-bitmap-submission)
+[Run 46530021324](https://github.com/defu2005/ACIT/actions/runs/46530021324) at `7065ede` passed all four jobs. Android passed on API 29, API 35 and the API 35 16 KB guest, including native-size AVC, the scaled comparison and synthetic label progression through original and mirrored output. The standard API 35 run measured 29.82, 30.42 and 58.89 FPS for AVC at 720p/30, 1080p/30 and 1080p/60. The 65-second synthetic soak received 1951 callbacks and completed three restarts. On iOS Simulator, synthetic delivery measured 29.98, 29.98 and 59.93 FPS, while AVC measured 1.73, 1.22 and 1.60 FPS on the same profiles. [Android job](https://github.com/defu2005/ACIT/actions/runs/46530021324/job/142241174969) · [iOS job](https://github.com/defu2005/ACIT/actions/runs/46530021324/job/142241173839)
 
 [Android at `7b363a8`](https://github.com/defu2005/ACIT/actions/runs/46528479215/job/142235792947) and [iOS at `fd787d1`](https://github.com/defu2005/ACIT/actions/runs/46529012577/job/142237621370) verified 60 callbacks at each of three AVC profiles. The tests checked dimensions, timestamps, sequence and red-to-blue pixel progression. Delivered FPS remained below target in both guest environments. [Numbers and scope](BENCHMARK.md#first-hosted-avc-results)
 
@@ -83,7 +83,9 @@ Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.
 
 Decoded MP4 RGBA SHA-256 `0f1057b30c0ad8a7cbea2d8fd96e214951cd853737b6e5855fdecfcdbd76fccc`. Decoded PNG RGBA SHA-256 `a4baf174e9eb652f5b90402d643228f02e5168f352596aedeffbb167c11b4823`.
 
-## Mobile
+## Local mobile trial
+
+This table records the earlier local trial. See hosted verification above for subsequent Android and iOS results.
 
 | ID | Result | Observed evidence |
 | --- | --- | --- |
@@ -101,7 +103,7 @@ The core and media commands are in [BUILD.md](BUILD.md). See [Camera emulation](
 
 ## APK hashes
 
-The debug and unsigned release APKs passed `zipalign -c -P 16 4`. All loadable segments in their arm64-v8a and x86_64 JNI libraries have ELF alignment `0x4000`. Both debug APK signatures verified. The app has yet to run on a 16 KB device.
+The APKs from the local trial passed `zipalign -c -P 16 4`. All loadable segments in their arm64-v8a and x86_64 JNI libraries had ELF alignment `0x4000`. Both debug APK signatures verified. Later hosted builds passed runtime on the x86_64 16 KB guest. A physical arm64 16 KB device run remains pending. [Hosted verification](#hosted-verification)
 
 | APK | SHA-256 |
 | --- | --- |
