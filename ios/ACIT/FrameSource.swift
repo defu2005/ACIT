@@ -20,6 +20,7 @@ enum PlaybackError: LocalizedError {
 }
 
 protocol FrameSource: AnyObject {
+    // A previously returned CIImage may be reused only while its pixels are unchanged.
     func frame(at seconds: Double) throws -> CIImage?
     func close()
 }
@@ -124,6 +125,7 @@ final class VideoSource: FrameSource {
     private var firstPTS: Double?
     private var current: CMSampleBuffer?
     private var next: CMSampleBuffer?
+    private var currentImage: CIImage?
 
     init(url: URL) async throws {
         let asset = AVURLAsset(url: url)
@@ -155,14 +157,23 @@ final class VideoSource: FrameSource {
         if reader.status == .failed { throw reader.error ?? PlaybackError.decode }
         if seconds >= duration { return nil }
         guard let firstPTS else { throw PlaybackError.decode }
-        while let pending = next, pending.presentationTimeStamp.seconds - firstPTS <= seconds {
+        while let pending = next {
+            let pts = pending.presentationTimeStamp.seconds
+            guard pts.isFinite, let currentPTS = current?.presentationTimeStamp.seconds, pts >= currentPTS else {
+                throw PlaybackError.decode
+            }
+            if pts - firstPTS > seconds { break }
             try Task.checkCancellation()
             current = pending
+            currentImage = nil
             next = output.copyNextSampleBuffer()
         }
         if reader.status == .failed { throw reader.error ?? PlaybackError.decode }
+        if let currentImage { return currentImage }
         guard let buffer = current?.imageBuffer else { throw PlaybackError.decode }
-        return CIImage(cvPixelBuffer: buffer).transformed(by: transform)
+        let image = CIImage(cvPixelBuffer: buffer).transformed(by: transform)
+        currentImage = image
+        return image
     }
 
     func close() { reader.cancelReading() }

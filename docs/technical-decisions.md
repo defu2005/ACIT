@@ -517,3 +517,11 @@
 - **Lý do.** Ảnh nguồn và phép biến đổi giữ nguyên trong một phiên. Dựng lại bằng Core Image cho mỗi khung tốn công việc mà không đổi dữ liệu.
 - **Phương án khác.** Giữ thêm một buffer cache riêng sẽ tăng bộ nhớ, trong khi vùng RGBA đã có thuộc riêng phiên hiện tại.
 - **Bằng chứng.** [Playback](../ios/ACIT/Playback.swift), [XCTest đối chiếu dữ liệu fit/fill qua hai khung](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+
+## 2026-12-01 — Tái sử dụng bitmap khi iOS giữ nguyên mẫu video
+
+- **Phạm vi.** Nguồn ảnh tĩnh và video mà một mẫu đầu vào có thể phục vụ nhiều khung đầu ra.
+- **Quyết định.** Nguồn video giữ CIImage của mẫu hiện tại đến khi timestamp yêu cầu chuyển sang mẫu kế tiếp. Playback dùng lại bitmap đã dựng khi nguồn trả đúng đối tượng ảnh cũ. Timestamp và số thứ tự đầu ra tiếp tục tăng theo nhịp đã chọn.
+- **Lý do.** Video 15 FPS phát ở 30 FPS lặp ảnh giữa hai timestamp nguồn. Dựng lại mỗi lần lặp tốn chi phí Core Image dù nội dung và phép biến đổi giữ nguyên.
+- **Phương án khác.** So sánh byte của từng khung đã dựng vẫn phải dựng ảnh trước khi biết khung lặp.
+- **Bằng chứng.** [Nguồn video](../ios/ACIT/FrameSource.swift), [XCTest 15 FPS đến đầu ra 30 FPS](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.

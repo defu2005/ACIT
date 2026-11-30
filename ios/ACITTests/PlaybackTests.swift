@@ -141,6 +141,34 @@ final class PlaybackTests: XCTestCase {
         }
     }
 
+    func testVideoReusesTheDecodedSampleBetweenSourceTimestamps() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-blue", withExtension: "mp4"))
+        let source = try await VideoSource(url: url)
+        defer { source.close() }
+        let first = try XCTUnwrap(try source.frame(at: 0))
+        let repeatFirst = try XCTUnwrap(try source.frame(at: 1.0 / 30))
+        let second = try XCTUnwrap(try source.frame(at: 2.0 / 30))
+        XCTAssertTrue(first === repeatFirst)
+        XCTAssertFalse(first === second)
+
+        let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 30,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        let count = OSAllocatedUnfairLock(initialState: 0)
+        try await Playback.deliver(config: config, control: PlaybackControl()) { frame in
+            let rgba = try XCTUnwrap(frame.rgba)
+            let center = 24 * frame.row_stride + 32 * 4
+            count.withLock { index in
+                XCTAssertEqual(frame.sequence, UInt64(index))
+                XCTAssertEqual(frame.presentation_ns, Int64(index) * 1_000_000_000 / 30)
+                let red = index < 12
+                XCTAssertGreaterThan(rgba[center + (red ? 0 : 2)], 190)
+                XCTAssertLessThan(rgba[center + (red ? 2 : 0)], 55)
+                index += 1
+            }
+        }
+        XCTAssertEqual(count.withLock { $0 }, 24)
+    }
+
     func testSyntheticSourceKeepsItsDimensions() throws {
         let source = ColorBars(width: 64, height: 48)
         defer { source.close() }

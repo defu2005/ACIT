@@ -202,13 +202,14 @@ enum Playback {
         let bounds = CGRect(x: 0, y: 0, width: config.width, height: config.height)
         let directBars = config.quarterTurns == 0 && !config.mirror ? source as? ColorBars : nil
         let pipeline = directBars == nil ? CIContext(options: [.cacheIntermediates: false]) : nil
-        let stillImage = source is StillSource
         guard let color = CGColorSpace(name: CGColorSpace.sRGB) else { throw PlaybackError.preview }
         let consumer = FrameDelivery(continuation, colorSpace: color, sink: sink)
         let consumerContext = Unmanaged.passRetained(consumer)
         defer { consumerContext.release() }
         var position = 0
         var paused = false
+        // The source owns the image for the current sample.
+        weak var renderedFrame: CIImage?
         var tickDeadline = clock.now
 
         while !Task.isCancelled {
@@ -225,8 +226,8 @@ enum Playback {
                 let sourceStart = onFrameTiming == nil ? 0 : DispatchTime.now().uptimeNanoseconds
                 var sourceEnd = sourceStart
                 var output: CIImage? = nil
-                let reuseBitmap = stillImage && position > 0
-                if directBars == nil && !reuseBitmap {
+                var reuseBitmap = false
+                if directBars == nil {
                     var frame = try source.frame(at: Double(position) / Double(config.fps))
                     if frame == nil && config.loop {
                         let replacement = try await config.source.open(width: config.width, height: config.height)
@@ -237,7 +238,11 @@ enum Playback {
                     }
                     guard let frame else { return }
                     if onFrameTiming != nil { sourceEnd = DispatchTime.now().uptimeNanoseconds }
-                    output = try renderInput(frame, bounds: bounds, config: config)
+                    reuseBitmap = renderedFrame === frame
+                    if !reuseBitmap {
+                        output = try renderInput(frame, bounds: bounds, config: config)
+                        renderedFrame = frame
+                    }
                 }
                 let result = pixels.withUnsafeMutableBytes { bytes in
                     guard let base = bytes.baseAddress else { return ACIT_INVALID }
