@@ -573,3 +573,11 @@
 - **Lý do.** Đổi PTS tuyệt đối sang Double trước khi trừ có thể làm sai phép chọn tại biên nếu nguồn bắt đầu ở thời điểm khác 0.
 - **Phương án khác.** Thêm dung sai vào phép so sánh Double có thể chọn mẫu sớm ở phía trước biên.
 - **Bằng chứng.** [API Core Media](https://developer.apple.com/documentation/coremedia/cmtime-api), [nguồn video](../ios/ACIT/FrameSource.swift), [XCTest hai phía của biên 400 ms](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.
+
+## 2026-12-01 — Dùng lại ảnh preview khi iOS phát lại cùng bitmap
+
+- **Phạm vi.** Preview iOS cho ảnh tĩnh và mẫu video lặp giữa hai timestamp nguồn.
+- **Quyết định.** Giữ một CGImage bất biến đã tạo cho bitmap hiện tại. Xóa tham chiếu cache khi phải dựng bitmap mới. Mỗi lần gửi vẫn tạo metadata preview mới và gọi consumer theo contract.
+- **Lý do.** Dựng lại CGImage cho cùng bitmap sao chép đủ một khung RGBA mà không thay đổi nội dung hiển thị.
+- **Phương án khác.** Giữ nhiều ảnh đã dựng theo timeline sẽ tốn thêm RAM và không cần cho trường hợp hai khung liên tiếp dùng cùng mẫu.
+- **Bằng chứng.** [Playback](../ios/ACIT/Playback.swift), [XCTest kiểm tra cùng đối tượng ảnh và timestamp mới](../ios/ACITTests/PlaybackTests.swift). Runtime chờ CI.

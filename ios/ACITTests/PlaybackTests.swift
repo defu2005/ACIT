@@ -43,6 +43,7 @@ final class PlaybackTests: XCTestCase {
             let next = try await iterator.next()
             let repeated = try XCTUnwrap(next)
             let repeatedData = try XCTUnwrap(repeated.image.dataProvider?.data) as Data
+            XCTAssertTrue(repeated.image === frame.image)
             XCTAssertEqual(repeatedData, data)
             XCTAssertGreaterThan(repeated.sequence, frame.sequence)
             XCTAssertEqual(repeated.presentationNs, Int64(repeated.sequence) * 1_000_000_000 / 15)

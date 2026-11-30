@@ -89,6 +89,7 @@ private final class FrameDelivery {
     private let clock = ContinuousClock()
     private var tickStart: ContinuousClock.Instant?
     private var firstDelivery: (time: ContinuousClock.Instant, sequence: UInt64)?
+    var previewImage: CGImage?
     private(set) var failure: Error?
 
     init(_ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
@@ -124,15 +125,19 @@ private final class FrameDelivery {
         } else {
             firstDelivery = (arrival, frame.sequence)
         }
-        guard let rgba = frame.rgba,
-              let data = CFDataCreate(nil, rgba, frame.byte_count),
-              let provider = CGDataProvider(data: data),
-              let image = CGImage(width: Int(frame.width), height: Int(frame.height),
-                                  bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: frame.row_stride,
-                                  space: colorSpace,
-                                  bitmapInfo: .init(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                                  provider: provider, decode: nil, shouldInterpolate: true,
-                                  intent: .defaultIntent) else { return 1 }
+        if previewImage == nil {
+            guard let rgba = frame.rgba,
+                  let data = CFDataCreate(nil, rgba, frame.byte_count),
+                  let provider = CGDataProvider(data: data),
+                  let image = CGImage(width: Int(frame.width), height: Int(frame.height),
+                                      bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: frame.row_stride,
+                                      space: colorSpace,
+                                      bitmapInfo: .init(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                      provider: provider, decode: nil, shouldInterpolate: true,
+                                      intent: .defaultIntent) else { return 1 }
+            previewImage = image
+        }
+        guard let image = previewImage else { return 1 }
         let result = continuation.yield(Preview(image: image, sequence: frame.sequence,
                                                 presentationNs: frame.presentation_ns, dropped: dropped,
                                                 deliveredFPS: deliveredFPS,
@@ -249,6 +254,7 @@ enum Playback {
                         renderedFrame = frame
                     }
                 }
+                if !reuseBitmap { consumer.previewImage = nil }
                 let result = pixels.withUnsafeMutableBytes { bytes in
                     guard let base = bytes.baseAddress else { return ACIT_INVALID }
                     if let directBars {
