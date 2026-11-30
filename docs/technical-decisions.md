@@ -541,3 +541,11 @@
 - **Lý do.** p95 dựng bitmap ở hai cấu hình 1080p vượt một giây trong khi p95 lấy khung khoảng một mili giây. So sánh trên cùng runner giúp đánh giá ảnh hưởng của lựa chọn renderer.
 - **Phương án khác.** Đổi renderer cho toàn bộ ứng dụng ngay sẽ làm thay đổi hành vi trên thiết bị khi chưa có số đo.
 - **Bằng chứng.** [Số đo iOS trước so sánh](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799035), [XCTest](../ios/ACITTests/PlaybackBenchmarkTests.swift), [tùy chọn Core Image](https://developer.apple.com/documentation/coreimage/cicontextoption/usesoftwarerenderer).
+
+## 2026-12-01 — Cấp 4 GB RAM cho AVD kiểm thử 16 KB
+
+- **Phạm vi.** AVD API 35 dùng trang bộ nhớ 16 KB trong GitHub Actions.
+- **Quyết định.** Ghi đè RAM lên 4096 MB ở bước khởi động riêng của guest 16 KB và lưu `/proc/meminfo` trước bài kiểm tra. Giữ các điều kiện nghiệm thu kích thước trang và IPC.
+- **Lý do.** Guest 2560 MB hết bộ nhớ và dừng tiến trình đã bind của bài kiểm tra, đồng thời dừng nhiều tiến trình hệ thống khác.
+- **Phương án khác.** Chạy lại cùng cấu hình chỉ xử lý triệu chứng và không giải quyết giới hạn RAM đã quan sát.
+- **Bằng chứng.** [Artifact thất bại](https://github.com/defu2005/ACIT/actions/runs/46531926964/artifacts/15431754579), [cấu hình CI](../.github/workflows/verification.yml), [tùy chọn RAM](https://developer.android.com/studio/run/emulator-commandline).

@@ -92,6 +92,8 @@ On iOS Simulator at `0c7c5ce`, the measured stages were:
 
 Rendering dominates both 1080p measurements. The 720p measurement also encountered long source waits. The Simulator benchmark now repeats 1080p/30 with Core Image's software rendering option and reports `AVC_SOFTWARE_RENDERER` after applying the same output checks. Apple notes the option can have no effect on platforms without OpenCL. [iOS job](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799035) · [Core Image renderer option](https://developer.apple.com/documentation/coreimage/cicontextoption/usesoftwarerenderer)
 
+On the standard Android API 35 AVD at the same commit, AVC source acquisition and conversion measured 55.41, 20.72 and 26.20 ms p95 at the same three targets. Render preparation measured 0.01 ms p95 in each case with direct bitmap submission. Delivered rates were 28.13, 30.35 and 57.11 FPS. These measurements completed before the separate 16 KB guest ran out of memory. [Android job](https://github.com/defu2005/ACIT/actions/runs/46531926964/job/142247799480)
+
 ## Continuous playback and restart
 
 The hosted 65-second 720p/30 soak passed on both platforms with a minute-level checkpoint and three restarts. The probes check RGBA pixels, dimensions, contiguous sequence numbers and expected media timestamps before starting three new sessions. Logs report callback count, elapsed time, initial startup and restart startup times. Android samples process CPU time and PSS. iOS reports process CPU time and peak resident bytes from its test host. Memory and OS thermal status are sampled once per minute. [Test report](TEST_REPORT.md#hosted-verification)

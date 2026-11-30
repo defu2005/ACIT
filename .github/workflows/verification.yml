@@ -220,8 +220,10 @@ jobs:
           boot() {
             scenario="$1"
             local logfile="evidence/emulator-$scenario.log"
+            local -a memory=()
+            if [[ -n "${5:-}" ]]; then memory=(-memory "$5"); fi
             "$emulator" -avd "${4:-acit-ci}" -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim \
-              -gpu swiftshader_indirect -camera-back "$2" -camera-front "$3" > "$logfile" 2>&1 &
+              -gpu swiftshader_indirect -camera-back "$2" -camera-front "$3" "${memory[@]}" > "$logfile" 2>&1 &
             emulator_pid=$!
             local deadline=$((SECONDS + 360))
             until [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
@@ -320,9 +322,10 @@ jobs:
           sdkmanager "$page_size_image"
           avdmanager create avd --force --name acit-16k --path "$ANDROID_AVD_HOME/acit-16k.avd" \
             --package "$page_size_image" <<< no
-          boot page-size-16k none none acit-16k
+          boot page-size-16k none none acit-16k 4096
           adb shell getconf PAGE_SIZE | tr -d '\r' | tee evidence/page-size-16k.txt
           grep -Fxq '16384' evidence/page-size-16k.txt
+          adb shell cat /proc/meminfo > evidence/meminfo-16k-before.txt
           install_playback_test
           verify_playback evidence/instrumentation-16k.txt
           exit "$failed"
