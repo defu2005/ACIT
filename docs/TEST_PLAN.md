@@ -2,15 +2,14 @@
 
 | ID | Test | Acceptance |
 | --- | --- | --- |
-| H01 | Native lifecycle and clock | Dimensions and timestamps correct. Invalid inputs rejected. Pause, consumer error and 100 repeated start/stop cycles recover correctly. |
-| H02 | Host media delivery | Decoded MP4 and PNG frames match the downstream output byte for byte. Truncated frame input fails. |
-| H03 | Sanitizers | H01 and H02 pass using AddressSanitizer and UndefinedBehaviorSanitizer. |
-| H04 | Android JNI declarations on Linux | Java invokes the built Kotlin declarations and the same C++ JNI bridge. Verify data, state transitions and Java callback exceptions. |
-| A01 | Android native bridge | Debug instrumentation receives four known pixels at expected sequence and timestamp. Pause blocks delivery and restart succeeds. |
-| A02 | Emulator Camera2 fixture | Dedicated AVD uses official camera file input. Camera2 captures a YUV image with chroma consistent with the red fixture. |
-| A03 | Android application media | Synthetic, PNG and H.264 reach the owned preview. Start and Stop update the visible activity. Check loop, invalid media, background and recovery separately. |
-| I01 | iOS build and media | Xcode build succeeds. Test modes on simulator and physical iOS/iPadOS devices with selected local media and interruption/restart. |
-| S01 | AOSP lab provider | A controlled system image boots, provider registers a separate camera, independent consumer captures expected content, physical camera remains available. |
-| P01 | Mobile performance | Measure 720p30, 1080p30 and 1080p60 where supported. Record latency, drops, CPU, memory and thermals with a 24-hour soak on a target device. |
+| H01, H05 | Native lifecycle, clock and plane layouts | Verify dimensions, timestamps, sequence and bytes at the callback. Reject invalid buffers. Exercise pause, consumer errors and repeated start/stop. Check RGBA, BGRA, NV12, NV21, I420 and flexible YUV420. |
+| C01 | Host media and sanitizers | FFmpeg MP4 and PNG frames match downstream bytes. Truncated input fails. Run the host suite in Release and under ASan/UBSan. On Linux, the JNI declaration probe can also invoke the C++ bridge via the built Kotlin declarations. |
+| A01, A04, A05 | Android JNI and media | Instrumentation reads four known JNI pixels at the expected time and sequence. Pause blocks delivery and restart succeeds. The headless consumer sees synthetic, PNG fit/fill, sequential H.264 through EOF and rewind, and rotated AVC through the compatibility decoder. Run on API 29 and 35. |
+| A06 | Android 16 KB | Verify APK and ELF alignment for the release package. Require guest page size 16384 before the JNI, headless playback and activity tests. Run on physical arm64 when available. |
+| A02, A03 | Independent Android camera consumers | Exercise rear video, rear image, synthetic front and disabled front. Check Camera1 preview and JPEG, Camera2 YUV/JPEG and lifecycle, CameraX analysis and MP4, and native NDK YUV. Validate decoded fixture pixels at each implemented output. Check external interruptions and additional recording paths on authorized targets. |
+| M01, M02, M03 | Backend routing and playback outputs | Verify the owned emulation source, gate unavailable backends, change resolution and rate in a running session, and verify ordered frames at the sink while preview consumption is stalled. |
+| I01, I02, I03 | iOS simulator and device | Run XCTest on Simulator for PNG, AVC, synthetic, error handling, restarts and backpressure. On a signed device check front/rear BGRA delivery, rear JPEG/MOV, and test hardware interruptions. |
+| H04 | AOSP lab provider | Build and boot the designated userdebug image. Confirm Binder registration and a separate virtual camera ID, capture expected YUV and decoded JPEG at the independent consumer, and verify physical cameras remain available. |
+| P01 | Mobile performance | Measure 720p30, 1080p30 and 1080p60 where supported. Record latency, drops, CPU, memory, thermal and power context. Repeat on physical hardware and run the 24-hour soak. |
 
-Expected host frame hashes depend on FFmpeg version. Tests use only generated media.
+The IDs above match [the project tracker](../TASKS.md). Fixture-based tests use generated media. Host hashes depend on the FFmpeg version. [Test results](TEST_REPORT.md)

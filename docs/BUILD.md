@@ -10,7 +10,7 @@ cmake --build build/host --parallel
 ctest --test-dir build/host --output-on-failure
 ```
 
-CMake reports when optional media-test tools are missing. A complete host verification run executes both `session` and `media_delivery`.
+CMake reports when optional media-test tools are missing. A complete host verification run executes `session`, `camera_lab_evidence` and `media_delivery`.
 
 ## Android
 
@@ -19,10 +19,11 @@ The native playback bridge fetches the SHA-256-pinned libyuv archive during the 
 Install JDK 17 or later, Android SDK command-line tools, and the pinned packages:
 
 ```sh
-sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools' \
+sdkmanager 'platforms;android-35' 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools' \
   'ndk;27.2.12479018' 'cmake;3.22.1'
 export ANDROID_HOME=/path/to/Android/Sdk
 ./gradlew :android:app:assembleDebug :android:app:assembleDebugAndroidTest :android:app:lintDebug
+./gradlew :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest
 ```
 
 Gradle is pinned to 8.11.1 with an official distribution checksum. The JVM needs a trusted CA store and access to Gradle, Google Maven and Maven Central. Existing Gradle 8.11.1 installations can invoke the same tasks directly. Output lives in `android/app/build/outputs/apk`. To verify the C++ JNI bridge against the Gradle-built Kotlin classes on a Linux JVM, set `JAVA_HOME` and run `tools/check_jni_linux.sh`.
@@ -43,9 +44,9 @@ For a physical device set the development team in Xcode or pass `DEVELOPMENT_TEA
 
 ## Continuous integration
 
-The Android job also assembles an unsigned release APK. It verifies both signed debug APKs, checks APK alignment at 16 KB and checks the load segments of the app and test-harness libraries for both shipped ABIs. It compares packaged libyuv notices with the repository copies. The alignment check validates packaging. A 16 KB Android runtime remains a separate test.
+The Android job also assembles an unsigned release APK. It saves APK SHA-256 checksums and verifies both debug APK signatures. The 16 KB ZIP check covers all three packages. The ELF gate covers every packaged playback library and the owned camera-test library. The job checks that both shipped ABIs are present and compares packaged libyuv notices with the repository copies.
 
-The [verification workflow](../.github/workflows/verification.yml) runs Linux Release and ASan/UBSan builds with both CTest cases, Android debug and instrumentation APK builds with lint, and iOS Simulator XCTest on macOS. With KVM, Android CI runs JNI, playback and activity instrumentation and installs the separate `org.acit.cameratest` consumer to read Camera2 frames from front and rear cameras. When the emulator advertises video input, the rear Camera2 test requires the red fixture to reach its YUV reader. The workflow records when KVM or the video option is unavailable.
+The verification workflow runs Linux Release and ASan/UBSan CTest, Android debug and instrumentation builds with lint, and iOS Simulator XCTest on macOS. With KVM, Android CI runs JNI, playback and activity instrumentation on API 29 and 35 and repeats those tests on a dedicated API 35 guest after checking that its page size is 16384 bytes. The standard API 35 boots run Camera1, Camera2, CameraX and NDK against the emulator camera in the separate `org.acit.cameratest` APK. The workflow records when KVM, the video fixture or the image fixture is unavailable. [Verification workflow](../.github/workflows/verification.yml) · [Runtime results](TEST_REPORT.md#hosted-verification)
 
 Download each job's artifact from the [workflow runs](https://github.com/defu2005/ACIT/actions/workflows/verification.yml). Artifact names include the checked-out commit SHA. The Android job checks the Gradle Wrapper JAR and its license, and saves the app and test dependency reports. The iOS job verifies the XcodeGen archive digest and saves its license. These checks cover selected build tools. A full transitive release audit is tracked separately.
 
