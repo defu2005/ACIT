@@ -549,3 +549,11 @@
 - **Lý do.** Guest 2560 MB hết bộ nhớ và dừng tiến trình đã bind của bài kiểm tra, đồng thời dừng nhiều tiến trình hệ thống khác.
 - **Phương án khác.** Chạy lại cùng cấu hình chỉ xử lý triệu chứng và không giải quyết giới hạn RAM đã quan sát.
 - **Bằng chứng.** [Artifact thất bại](https://github.com/defu2005/ACIT/actions/runs/46531926964/artifacts/15431754579), [cấu hình CI](../.github/workflows/verification.yml), [tùy chọn RAM](https://developer.android.com/studio/run/emulator-commandline).
+
+## 2026-12-01 — Đo thời gian gián đoạn và tách tài nguyên của phiên soak
+
+- **Phạm vi.** Kiểm thử truyền khung liên tục trên Android và iOS.
+- **Quyết định.** Ghi khoảng cách lớn nhất giữa hai callback liên tiếp. Đọc CPU và bộ nhớ lần cuối sau khi đóng phiên liên tục, trước ba lượt đo thời gian khởi động lại.
+- **Lý do.** FPS trung bình có thể che một khoảng gián đoạn dài. Lấy mẫu trước restart tránh gộp chi phí của ba phiên mới vào phiên soak.
+- **Phương án khác.** Lưu thời gian từng callback suốt 24 giờ làm tăng lượng dữ liệu và tác động lên phép đo.
+- **Bằng chứng.** [Android](../android/app/src/androidTest/java/org/acit/PlaybackSoak.kt), [iOS](../ios/ACITTests/PlaybackSoakTests.swift), [hướng dẫn đo](BENCHMARK.md#continuous-playback-and-restart).

@@ -26,6 +26,7 @@ final class PlaybackSoakTests: XCTestCase {
         var count: UInt64 = 0
         var first: UInt64 = 0
         var last: UInt64 = 0
+        var maxGap: UInt64 = 0
         var checkpoint: UInt64 = 0
         var checkpointCount = 0
     }
@@ -44,17 +45,18 @@ final class PlaybackSoakTests: XCTestCase {
         let conditionsBefore = conditions(device)
         let before = try Sample.read()
         let (main, startup) = try await measure(durationNs: seconds * 1_000_000_000)
+        let after = try Sample.read()
         let conditionsAfter = conditions(device)
         var restartTimes: [Double] = []
         for _ in 0..<3 {
             let (_, restart) = try await measure(durationNs: 0)
             restartTimes.append(restart)
         }
-        let after = try Sample.read()
         let elapsedMs = Double(main.last - main.first) / 1_000_000
         let restarts = restartTimes.map { String(format: "%.1f", $0) }.joined(separator: ",")
         let cpu = after.cpuMilliseconds - before.cpuMilliseconds
-        let timing = String(format: "elapsed_ms=%.1f startup_ms=%.1f cpu_ms=%.1f", elapsedMs, startup, cpu)
+        let timing = String(format: "elapsed_ms=%.1f startup_ms=%.1f cpu_ms=%.1f max_callback_gap_ms=%.1f",
+                            elapsedMs, startup, cpu, Double(main.maxGap) / 1_000_000)
         let report = "ios seconds=\(seconds) frames=\(main.count) \(timing) checkpoints=\(main.checkpointCount) " +
             "restart_startup_ms=\(restarts) " +
             "peak_rss_bytes_before=\(before.peakResidentBytes) peak_rss_bytes_after=\(after.peakResidentBytes) " +
@@ -98,6 +100,8 @@ final class PlaybackSoakTests: XCTestCase {
                     if state.count == 0 {
                         state.first = time
                         state.checkpoint = time + 60_000_000_000
+                    } else {
+                        state.maxGap = max(state.maxGap, time - state.last)
                     }
                     state.count += 1
                     state.last = time
