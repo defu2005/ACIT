@@ -652,3 +652,11 @@
 - **Quyết định.** Trả URI ảnh xanh từ MediaStore qua kết quả giả lập của `ACTION_OPEN_DOCUMENT`, dùng cùng fixture với bài kiểm tra headless. Đối chiếu pixel giữa ảnh và thời gian khung trước và sau `recreate()`.
 - **Lý do.** Bài kiểm thử bao phủ luồng nhận kết quả, lưu và đọc URI, mở ảnh và trình bày khung. Fixture chạy độc lập với bố cục giao diện của trình chọn tệp. Cấp quyền URI từ trình chọn tệp hệ thống cần bài kiểm tra riêng.
 - **Bằng chứng.** [Activity fixture](../android/app/src/androidTest/java/org/acit/ActivityFixture.kt), [workflow](../.github/workflows/verification.yml).
+
+## 2026-12-01 — Giữ thời gian nguồn tại đầu nhận khung camera
+
+- **Phạm vi.** Core dùng chung và hai đầu nhận camera kiểm thử, BGRA của AVCaptureSession và YUV của Android NDK.
+- **Quyết định.** Thêm `acit_deliver_planes_at` cho timestamp nanô giây do nguồn cung cấp. Core chọn chế độ thời gian khi nhận khung đầu tiên. Camera iOS quy đổi chênh lệch `CMTime` kể từ khung đầu bằng phép tính hữu tỉ. Android NDK dùng chênh lệch giữa timestamp `AImage` hiện tại và khung đầu.
+- **Lý do.** Nhịp camera có thể dao động và khung có thể bị bỏ. Ánh xạ theo sequence/FPS làm mất các khoảng thời gian đó tại đầu nhận.
+- **Phương án khác.** Đính thời gian nguồn ngoài frame view sẽ để đầu nhận native tiếp tục dùng thời gian tạo theo FPS.
+- **Bằng chứng.** [Hợp đồng C](API_REFERENCE.md), [bài kiểm tra core](../tests/session_test.cpp), [XCTest BGRA](../ios/ACITTests/HardwareCameraTests.swift), [Android NDK YUV](../android/camera-test/src/main/cpp/ndk_camera.cpp), [CMTime](https://developer.apple.com/documentation/coremedia/cmtime-api).

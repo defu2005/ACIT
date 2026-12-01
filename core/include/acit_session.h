@@ -103,6 +103,14 @@ acit_result acit_start_format(acit_session *session, uint32_t width, uint32_t he
                               uint32_t fps, uint32_t format);
 acit_result acit_deliver_planes(acit_session *session, const acit_plane *planes,
                                 uint32_t plane_count, acit_frame_consumer consume, void *context);
+/* Delivers a source timestamp in nanoseconds relative to the producer's
+ * timeline origin. The first accepted frame selects source or generated
+ * timing until restart. Source timestamps must be nonnegative and strictly
+ * increasing, including across pause and resume.
+ */
+acit_result acit_deliver_planes_at(acit_session *session, const acit_plane *planes,
+                                   uint32_t plane_count, int64_t presentation_ns,
+                                   acit_frame_consumer consume, void *context);
 
 #ifdef __cplusplus
 }

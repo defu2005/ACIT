@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMedia
 import CoreVideo
 import Foundation
 import ImageIO
@@ -7,6 +8,42 @@ import XCTest
 @testable import ACIT
 
 final class HardwareCameraTests: XCTestCase {
+    func testBGRAConsumerPreservesSamplePresentationTime() throws {
+        let frames = expectation(description: "Three BGRA sample buffers reach the native consumer")
+        let consumer = HardwareFrameConsumer(completion: frames)
+        var pixelBuffer: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, 2, 2, kCVPixelFormatType_32BGRA, nil, &pixelBuffer),
+                       kCVReturnSuccess)
+        let image = try XCTUnwrap(pixelBuffer)
+        try fillOpaque(image)
+        var description: CMVideoFormatDescription?
+        XCTAssertEqual(CMVideoFormatDescriptionCreateForImageBuffer(
+            allocator: nil, imageBuffer: image, formatDescriptionOut: &description), 0)
+        let format = try XCTUnwrap(description)
+        let origin: Int64 = 9_234_567_000_000
+        let offsets: [Int64] = [0, 41_000_117, 94_000_191]
+        for offset in offsets {
+            var timing = CMSampleTimingInfo(duration: .invalid,
+                                           presentationTimeStamp: CMTime(value: origin + offset, timescale: 1_000_000_000),
+                                           decodeTimeStamp: .invalid)
+            var sample: CMSampleBuffer?
+            XCTAssertEqual(CMSampleBufferCreateReadyWithImageBuffer(
+                allocator: nil, imageBuffer: image, formatDescription: format,
+                sampleTiming: &timing, sampleBufferOut: &sample), 0)
+            consumer.receive(try XCTUnwrap(sample))
+        }
+        wait(for: [frames], timeout: 1)
+        let evidence = try XCTUnwrap(consumer.result).get()
+        XCTAssertTrue(evidence.contains("native presentation 94000191 ns from first sample"), evidence)
+    }
+
+    private func fillOpaque(_ buffer: CVPixelBuffer) throws {
+        guard CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess else { throw HardwareFrameError.format }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        let data = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
+        data.initializeMemory(as: UInt8.self, repeating: 255, count: CVPixelBufferGetDataSize(buffer))
+    }
+
     func testRearCameraFramesReachNativeConsumer() async throws {
         try await verifyCamera(at: .back)
     }
@@ -244,7 +281,9 @@ private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSam
     private let completion: XCTestExpectation
     private let native = acit_create()
     private var sequence = 0 as UInt64
+    private var firstTimestamp: CMTime?
     private var previousTimestamp: CMTime?
+    private var expectedPresentationNS: Int64 = 0
     private(set) var result: Result<String, Error>?
 
     init(completion: XCTestExpectation) {
@@ -255,6 +294,10 @@ private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSam
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
+        receive(sampleBuffer)
+    }
+
+    func receive(_ sampleBuffer: CMSampleBuffer) {
         guard result == nil else { return }
         do {
             if let evidence = try inspect(sampleBuffer) {
@@ -273,7 +316,12 @@ private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSam
               previousTimestamp.map({ CMTimeCompare(timestamp, $0) > 0 }) ?? true else {
             throw HardwareFrameError.timestamp
         }
-        previousTimestamp = timestamp
+        let origin = firstTimestamp ?? timestamp
+        firstTimestamp = origin
+        let elapsed = CMTimeSubtract(timestamp, origin)
+        let elapsedNS = elapsed.convertScale(1_000_000_000, method: .roundTowardZero)
+        guard elapsedNS.isNumeric, elapsedNS.value >= 0 else { throw HardwareFrameError.timestamp }
+        expectedPresentationNS = elapsedNS.value
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer),
               CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
@@ -291,7 +339,7 @@ private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSam
         var plane = acit_plane(data: UnsafeRawPointer(address).assumingMemoryBound(to: UInt8.self),
                                byte_count: CVPixelBufferGetDataSize(buffer), row_stride: stride, pixel_stride: 4)
         let context = Unmanaged.passUnretained(self).toOpaque()
-        let result = acit_deliver_planes(native, &plane, 1, { context, frame in
+        let result = acit_deliver_planes_at(native, &plane, 1, expectedPresentationNS, { context, frame in
             guard let context, let frame else { return 1 }
             let receiver = Unmanaged<HardwareFrameConsumer>.fromOpaque(context).takeUnretainedValue()
             let value = frame.pointee
@@ -299,13 +347,15 @@ private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSam
             let offset = Int(value.height / 2) * plane.row_stride + Int(value.width / 2) * plane.pixel_stride
             guard value.format == ACIT_BGRA8888, value.plane_count == 1,
                   value.sequence == receiver.sequence, let bytes = plane.data,
-                  value.presentation_ns == Int64(receiver.sequence) * 1_000_000_000 / 30,
+                  value.presentation_ns == receiver.expectedPresentationNS,
                   offset <= plane.byte_count - 4, bytes[offset + 3] == 255 else { return 1 }
             return 0
         }, context)
         guard result == ACIT_OK else { throw HardwareFrameError.nativeDelivery }
+        previousTimestamp = timestamp
         sequence += 1
         guard sequence == 3 else { return nil }
-        return "BGRA \(width)x\(height), stride \(stride), frames \(sequence), last source time \(timestamp.seconds) s"
+        return "BGRA \(width)x\(height), stride \(stride), frames \(sequence), " +
+            "last source time \(timestamp.seconds) s, native presentation \(expectedPresentationNS) ns from first sample"
     }
 }

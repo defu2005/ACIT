@@ -139,6 +139,43 @@ void verify_plane_delivery(acit_session *session) {
         acit_stop(session);
     }
 }
+
+void verify_source_timestamps(acit_session *session) {
+    const std::array<uint8_t, 4> pixels{7, 15, 23, 255};
+    const acit_plane plane{pixels.data(), pixels.size(), 4, 4};
+    Observation seen{};
+    const auto observe = +[](void *context, const acit_frame_view *frame) {
+        auto &value = *static_cast<Observation *>(context);
+        value = {frame->sequence, frame->presentation_ns, frame->planes[0].data[3]};
+        return 0;
+    };
+    const auto timed = [&](int64_t ns) {
+        return acit_deliver_planes_at(session, &plane, 1, ns, observe, &seen);
+    };
+    const auto generated = [&] { return acit_deliver_planes(session, &plane, 1, observe, &seen); };
+    check(acit_start_format(session, 1, 1, 30, ACIT_BGRA8888) == ACIT_OK, "start source clock");
+    check(timed(-1) == ACIT_INVALID && acit_delivered(session) == 0, "reject negative source time");
+    check(timed(0) == ACIT_OK && seen.sequence == 0 && seen.timestamp == 0 && seen.last_pixel == 255,
+          "deliver first timed frame");
+    check(generated() == ACIT_STATE, "reject generated clock in a source-timed session");
+    check(timed(41'000'117) == ACIT_OK && seen.sequence == 1 && seen.timestamp == 41'000'117,
+          "preserve irregular source timestamp");
+    check(timed(41'000'117) == ACIT_INVALID && timed(39'000'000) == ACIT_INVALID &&
+          acit_delivered(session) == 2, "reject duplicate and backwards timestamps without counting frames");
+    check(acit_pause(session) == ACIT_OK && timed(66'000'191) == ACIT_STATE, "pause timed delivery");
+    check(acit_resume(session) == ACIT_OK && timed(66'000'191) == ACIT_OK &&
+          seen.sequence == 2 && seen.timestamp == 66'000'191, "resume preserves source timing");
+    acit_stop(session);
+
+    check(acit_start_format(session, 1, 1, 30, ACIT_BGRA8888) == ACIT_OK &&
+          timed(0) == ACIT_OK && seen.sequence == 0, "restart resets the source clock");
+    acit_stop(session);
+    check(acit_start_format(session, 1, 1, 30, ACIT_BGRA8888) == ACIT_OK &&
+          generated() == ACIT_OK && timed(70'000'000) == ACIT_STATE &&
+          generated() == ACIT_OK && seen.sequence == 1 && seen.timestamp == 33'333'333,
+          "the generated clock keeps its cadence after a rejected clock change");
+    acit_stop(session);
+}
 }
 
 int main() {
@@ -146,6 +183,7 @@ int main() {
     const std::unique_ptr<acit_session, decltype(&acit_destroy)> session(acit_create(), acit_destroy);
     auto *s = session.get();
     verify_plane_delivery(s);
+    verify_source_timestamps(s);
     std::array<uint8_t, 24> pixels{};
     pixels[19] = 197;
     Observation seen;

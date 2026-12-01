@@ -126,6 +126,7 @@ struct Sample {
     uint32_t width;
     uint32_t height;
     uint64_t sequence = 0;
+    int64_t presentation_ns = 0;
     std::array<int, 3> center{};
 };
 
@@ -134,7 +135,7 @@ int inspect(void *context, const acit_frame_view *frame) {
     if (frame->width != sample.width || frame->height != sample.height ||
         frame->sequence != sample.sequence || frame->plane_count != 3 ||
         frame->format != ACIT_YUV_420_888 ||
-        frame->presentation_ns != int64_t(sample.sequence * 1'000'000'000 / 30)) return 1;
+        frame->presentation_ns != sample.presentation_ns) return 1;
     for (uint32_t index = 0; index < frame->plane_count; ++index) {
         const auto &plane = frame->planes[index];
         const uint32_t scale = index == 0 ? 1 : 2;
@@ -204,6 +205,7 @@ CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
     Sample sample{static_cast<uint32_t>(mode.yuv.width), static_cast<uint32_t>(mode.yuv.height)};
     require_ok(acit_start_format(frames.value, sample.width, sample.height, 30, ACIT_YUV_420_888), "Native frame format");
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    int64_t first_timestamp = 0;
     int64_t previous_timestamp = 0;
     int observed = 0;
     while (observed < 3) {
@@ -225,7 +227,9 @@ CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
         require(width == mode.yuv.width && height == mode.yuv.height && format == AIMAGE_FORMAT_YUV_420_888 && count == 3,
                 "Unexpected camera frame layout");
         require(timestamp > previous_timestamp, "Camera frame timestamp did not advance");
+        if (sample.sequence == 0) first_timestamp = timestamp;
         previous_timestamp = timestamp;
+        sample.presentation_ns = timestamp - first_timestamp;
         std::array<acit_plane, 3> planes{};
         for (int index = 0; index < count; ++index) {
             uint8_t *data = nullptr;
@@ -236,7 +240,8 @@ CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
             require(length > 0 && row > 0 && pixel > 0, "Invalid camera plane metadata");
             planes[index] = {data, static_cast<size_t>(length), static_cast<size_t>(row), static_cast<size_t>(pixel)};
         }
-        require_ok(acit_deliver_planes(frames.value, planes.data(), planes.size(), inspect, &sample), "Deliver YUV");
+        require_ok(acit_deliver_planes_at(frames.value, planes.data(), planes.size(), sample.presentation_ns,
+                                       inspect, &sample), "Deliver YUV with sensor timestamp");
         const auto [y, u, v] = sample.center;
         if (!expect_red || (y >= 40 && y <= 120 && u >= 55 && u <= 130 && v >= 185 && v - u >= 65)) {
             ++observed;
@@ -249,6 +254,8 @@ CaptureResult verify(JNIEnv *env, bool front, bool expect_red) {
     return {"camera=" + mode.id + " YUV=" + std::to_string(mode.yuv.width) + "x" + std::to_string(mode.yuv.height) +
            " frames=" + std::to_string(observed) + " native_sequence=" + std::to_string(sample.sequence - 1) +
            " sensor_timestamp_ns=" + std::to_string(previous_timestamp) +
+           " first_sensor_timestamp_ns=" + std::to_string(first_timestamp) +
+           " native_presentation_ns=" + std::to_string(sample.presentation_ns) +
            " center=" + std::to_string(y) + "," + std::to_string(u) + "," + std::to_string(v) +
            " jpeg_timestamp_ns=" + std::to_string(jpeg_timestamp), jpeg_bytes, mode.jpeg};
 }

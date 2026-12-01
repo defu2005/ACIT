@@ -15,11 +15,13 @@
 
 Subsampled chroma uses ceiling division by two for both dimensions. Producers provide the readable span, row stride and pixel stride for each plane. The frame view carries pointers into the original storage and limits each readable span to the last active sample, so padding after the final row is optional. Flexible U and V may be views into the same allocation. The core preserves bytes and layout metadata. Color conversion, crop metadata and colorimetry remain producer or consumer responsibilities.
 
+For captured frames, `acit_deliver_planes_at` accepts the same planes plus a source presentation timestamp in nanoseconds relative to the producer's timeline origin. The first accepted frame selects source timing or the generated sequence/FPS clock for the session. Source timestamps must be nonnegative and strictly increasing across accepted frames, including after resume. A rejected timestamp leaves the sequence and clock unchanged. A fresh session may select either clock.
+
 | Result | Value | Meaning |
 | --- | --- | --- |
 | `ACIT_OK` | 0 | Operation accepted |
-| `ACIT_INVALID` | 1 | Bad dimensions, rate, buffer, stride, or callback |
-| `ACIT_STATE` | 2 | Session does not accept the operation in its current state |
+| `ACIT_INVALID` | 1 | Bad dimensions, rate, buffer, stride, callback, or source timestamp |
+| `ACIT_STATE` | 2 | Session does not accept the operation in its current state or timing mode |
 | `ACIT_CONSUMER_ERROR` | 3 | Consumer returned an error. Reset before starting again. |
 
 A session must be driven from one serial context. Kotlin’s native bridge hands the callback a borrowed direct ByteBuffer. Swift uses the C header from its bridging header.
