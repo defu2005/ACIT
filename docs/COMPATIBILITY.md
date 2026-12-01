@@ -3,7 +3,7 @@
 | Platform / image | ABI | Backend | Permission / signing | Format and controls | Build | Runtime evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | Linux x86_64, GCC 14.2 | x86_64 | Native callback, FFmpeg fixture | User-space process | RGBA8888, fixed timestamps and dimensions | Pass | VERIFIED, H01–H03 |
-| Android API 29 AVD | x86_64 | Owned playback, JNI and activity | Debug signature and MediaStore fixtures | RGBA8888, synthetic pattern, PNG, sequential and rotated AVC | Debug APK passed | VERIFIED at `3b914f6`. [Hosted evidence](TEST_REPORT.md#hosted-verification) |
+| Android API 29 AVD | x86_64 | Owned playback, JNI and activity | Debug signature and MediaStore fixtures | RGBA8888, synthetic pattern, PNG, sequential AVC and track rotation | Debug APK passed | Sequential color and rotation checks passed at `9c50c3e`. [Hosted evidence](TEST_REPORT.md#hosted-verification) |
 | Android API 35 AVD | x86_64 | Owned playback, JNI and activity | Debug signature and MediaStore fixtures | RGBA8888, synthetic pattern, PNG and AVC | Debug APK passed | VERIFIED in hosted KVM CI for the commits in the test report. |
 | Android API 35, 16 KB AVD | x86_64 | Owned playback, JNI and activity | Debug signature and MediaStore fixtures | RGBA8888, synthetic pattern, PNG and AVC | ELF and ZIP alignment passed for playback APKs | VERIFIED at `1156332` with a confirmed 16384-byte guest page size. [Hosted evidence](TEST_REPORT.md#hosted-verification) |
 | Android API 35 AVD | x86_64 | Camera1, Camera2, CameraX and NDK in separate test APK | Explicit debug CAMERA grant | Front/rear capture and video/image emulator inputs | Debug APK passed | VERIFIED in hosted KVM CI for the commits in the test report. |

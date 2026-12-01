@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android job 142347549455](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549455) at `9c50c3e` passed the split-color AVC rotation probe on API 29, API 35 and the 16 KB guest. The sequential decoder delivered red above blue in portrait, a black landscape side border, and blue at the landscape corner after applying the opposite user rotation. The iOS job from the same run failed the direction check. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46560825032/artifacts/15448061431)
+
 [Run 46560506197](https://github.com/defu2005/ACIT/actions/runs/46560506197) at `230419b` passed all four jobs. Android API 29, API 35 and the 16 KB guest verified a rotated AVC track through the sequential decoder, including landscape letterboxing and a combined user rotation. The solid-red fixture verifies geometry. The later split-color fixture checks rotation direction.
 
 [Android job 142343010123](https://github.com/defu2005/ACIT/actions/runs/46559498361/job/142343010123) at `c685a49` passed both installed APK checksum comparisons and the API 29, API 35 and 16 KB runtime probes.
