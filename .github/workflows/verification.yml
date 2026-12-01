@@ -253,7 +253,7 @@ jobs:
               grep -q 'INSTRUMENTATION_CODE: -1' "$log" &&
               grep -q "PASS: $api consumer" "$log" || return 1
             case "$api" in
-              camera2|camerax|ndk)
+              camera1|camera2|camerax|ndk)
                 grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) ' "$log" &&
                   grep -Eq 'native_presentation_ns=[1-9][0-9]* ' "$log"
                 ;;

@@ -8,6 +8,7 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
+import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -40,6 +41,7 @@ internal object LegacyCameraFixture {
         val handler = Handler(worker.looper)
         val capture = CompletableFuture<String>()
         val closed = CompletableFuture<Unit>()
+        val native = NativeYuvConsumer()
         var camera: Camera? = null
         handler.post {
             try {
@@ -62,10 +64,13 @@ internal object LegacyCameraFixture {
 
                 val ySize = Math.multiplyExact(size.width, size.height)
                 val byteCount = Math.addExact(ySize, ySize / 2)
-                val centerY = size.width * (size.height / 2) + size.width / 2
-                val centerVu = ySize + size.width * (size.height / 4) + (size.width / 4) * 2
+                val buffer = ByteBuffer.allocateDirect(byteCount)
+                val planes = arrayOf(
+                    buffer.duplicate().apply { limit(ySize) }.slice(),
+                    buffer.duplicate().apply { position(ySize) }.slice(),
+                )
+                val layout = intArrayOf(size.width, 1, size.width, 2)
                 var callbacks = 0
-                var lastArrival = 0L
                 var still = ""
                 val callback = object : Camera.PreviewCallback {
                     override fun onPreviewFrame(pixels: ByteArray?, owner: Camera) {
@@ -73,11 +78,10 @@ internal object LegacyCameraFixture {
                             try {
                                 check(pixels != null && pixels.size == byteCount) { "Invalid NV21 preview buffer" }
                                 val now = SystemClock.elapsedRealtimeNanos()
-                                check(now > lastArrival) { "Camera1 callback arrival time did not advance" }
-                                lastArrival = now
-                                val y = pixels[centerY].toInt() and 0xff
-                                val v = pixels[centerVu].toInt() and 0xff
-                                val u = pixels[centerVu + 1].toInt() and 0xff
+                                buffer.clear()
+                                buffer.put(pixels)
+                                val (y, u, v, nativeEvidence) =
+                                    native.inspect(size.width, size.height, now, planes, layout)
                                 owner.addCallbackBuffer(pixels)
                                 if (expectRed && !isRedFixtureYuv(y, u, v)) return
                                 callbacks++
@@ -97,7 +101,7 @@ internal object LegacyCameraFixture {
                                 if (callbacks > 3 && still.isNotEmpty()) {
                                     capture.complete("camera=$id preview=${size.width}x${size.height} " +
                                         "orientation=$displayOrientation frames=$callbacks arrival_ns=$now " +
-                                        "center_YUV=$y,$u,$v $still preview_restarted=true")
+                                        "center_YUV=$y,$u,$v$nativeEvidence $still preview_restarted=true")
                                 }
                             } catch (failure: Exception) {
                                 capture.completeExceptionally(failure)
@@ -133,6 +137,7 @@ internal object LegacyCameraFixture {
             }
             worker.quitSafely()
             worker.join(5000)
+            native.close()
             closed.get(1, TimeUnit.SECONDS)
         }
     }

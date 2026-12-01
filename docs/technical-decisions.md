@@ -683,3 +683,11 @@
 - **Lý do.** API 29 ghi lỗi ràng buộc duy nhất trên `files._data` khi ca kế tiếp dùng lại cùng tên. Hai ca có thể chạy độc lập với các bản ghi MediaStore khác.
 - **Phương án khác.** Dùng chung một URI cho hai ca sẽ gắn vòng đời của chúng với nhau.
 - **Bằng chứng.** [Log Android](https://github.com/defu2005/ACIT/actions/runs/46543049664/job/142286457285), [logcat API 29](https://github.com/defu2005/ACIT/actions/runs/46543049664/artifacts/15438511808), [fixture](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt).
+
+## 2026-12-01 — Kiểm tra NV21 của Camera1 tại đầu nhận native
+
+- **Phạm vi.** Probe preview, chụp JPEG và khởi động lại preview trong APK camera-test.
+- **Quyết định.** Sao chép mảng callback vào một direct buffer tái sử dụng, truyền hai plane Y và VU qua JNI và đọc pixel ở đầu nhận chung. Thời gian tính từ lúc nhận callback đầu tiên vì preview callback Camera1 cung cấp mảng byte.
+- **Lý do.** Giữ cùng đường kiểm tra kích thước, pixel và thứ tự như các probe camera khác, đồng thời bao phủ bố cục VU và khoảng thời gian khi khởi động lại preview.
+- **Phương án khác.** Giữ mảng Java trong JNI sẽ làm đường truyền Camera1 khác với quy ước direct buffer hiện có.
+- **Bằng chứng.** [Probe Camera1](../android/camera-test/src/androidTest/java/org/acit/cameratest/LegacyCameraFixture.kt), [JNI](../android/camera-test/src/main/cpp/ndk_camera.cpp), [workflow](../.github/workflows/verification.yml).

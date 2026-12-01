@@ -13,7 +13,7 @@ internal object NativeCamera {
     external fun verify(front: Boolean, expectRed: Boolean): NativeStill
     external fun record(cameraId: String, front: Boolean, input: Surface): Long
     external fun preview(cameraId: String, input: Surface, inspect: Runnable)
-    external fun createYuv(width: Int, height: Int): Long
+    external fun createYuv(width: Int, height: Int, nv21: Boolean): Long
     external fun inspectYuv(handle: Long, buffers: Array<ByteBuffer>, layout: IntArray,
         width: Int, height: Int, sequence: Long, presentationNs: Long): Int
     external fun closeYuv(handle: Long)

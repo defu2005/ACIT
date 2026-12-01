@@ -32,11 +32,11 @@ internal class NativeYuvConsumer : AutoCloseable {
     }
 
     @Synchronized
-    private fun inspect(width: Int, height: Int, timestamp: Long, buffers: Array<ByteBuffer>,
+    fun inspect(width: Int, height: Int, timestamp: Long, buffers: Array<ByteBuffer>,
         layout: IntArray): CameraFixture.YuvSample {
         check(!closed && timestamp > 0)
         if (handle == 0L) {
-            handle = NativeCamera.createYuv(width, height)
+            handle = NativeCamera.createYuv(width, height, nv21 = buffers.size == 2)
             check(handle != 0L) { "Could not start the native YUV session." }
             firstTimestamp = timestamp
         }

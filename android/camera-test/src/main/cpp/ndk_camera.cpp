@@ -127,14 +127,15 @@ struct Sample {
     uint32_t height;
     uint64_t sequence = 0;
     int64_t presentation_ns = 0;
+    acit_pixel_format format = ACIT_YUV_420_888;
     std::array<int, 3> center{};
 };
 
 int inspect(void *context, const acit_frame_view *frame) {
     auto &sample = *static_cast<Sample *>(context);
     if (frame->width != sample.width || frame->height != sample.height ||
-        frame->sequence != sample.sequence || frame->plane_count != 3 ||
-        frame->format != ACIT_YUV_420_888 ||
+        frame->sequence != sample.sequence || frame->plane_count != (sample.format == ACIT_NV21 ? 2 : 3) ||
+        frame->format != sample.format ||
         frame->presentation_ns != sample.presentation_ns) return 1;
     for (uint32_t index = 0; index < frame->plane_count; ++index) {
         const auto &plane = frame->planes[index];
@@ -142,7 +143,13 @@ int inspect(void *context, const acit_frame_view *frame) {
         const size_t offset = (frame->width / (2 * scale)) * plane.pixel_stride +
                               (frame->height / (2 * scale)) * plane.row_stride;
         if (offset >= plane.byte_count) return 1;
-        sample.center[index] = plane.data[offset];
+        if (sample.format == ACIT_NV21 && index == 1) {
+            if (plane.byte_count - offset < 2) return 1;
+            sample.center[1] = plane.data[offset + 1];
+            sample.center[2] = plane.data[offset];
+        } else {
+            sample.center[index] = plane.data[offset];
+        }
     }
     ++sample.sequence;
     return 0;
@@ -325,9 +332,9 @@ void preview(JNIEnv *env, const char *id, jobject input, jobject inspect) {
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_org_acit_cameratest_NativeCamera_createYuv(JNIEnv *, jobject, jint width, jint height) {
+Java_org_acit_cameratest_NativeCamera_createYuv(JNIEnv *, jobject, jint width, jint height, jboolean nv21) {
     auto *session = acit_create();
-    if (acit_start_format(session, width, height, 30, ACIT_YUV_420_888) != ACIT_OK) {
+    if (acit_start_format(session, width, height, 30, nv21 ? ACIT_NV21 : ACIT_YUV_420_888) != ACIT_OK) {
         acit_destroy(session);
         return 0;
     }
@@ -339,13 +346,14 @@ Java_org_acit_cameratest_NativeCamera_inspectYuv(JNIEnv *env, jobject, jlong han
                                                 jintArray layout, jint width, jint height, jlong sequence,
                                                 jlong presentation_ns) {
     auto *session = reinterpret_cast<acit_session *>(static_cast<intptr_t>(handle));
-    if (!session || !buffers || !layout || env->GetArrayLength(buffers) != 3 ||
-        env->GetArrayLength(layout) != 6) return -ACIT_INVALID;
+    if (!session || !buffers || !layout) return -ACIT_INVALID;
+    const jsize count = env->GetArrayLength(buffers);
+    if ((count != 2 && count != 3) || env->GetArrayLength(layout) != count * 2) return -ACIT_INVALID;
     std::array<jint, 6> strides{};
-    env->GetIntArrayRegion(layout, 0, strides.size(), strides.data());
+    env->GetIntArrayRegion(layout, 0, count * 2, strides.data());
     if (env->ExceptionCheck()) return -ACIT_INVALID;
     std::array<acit_plane, 3> planes{};
-    for (jsize index = 0; index < static_cast<jsize>(planes.size()); ++index) {
+    for (jsize index = 0; index < count; ++index) {
         const auto buffer = env->GetObjectArrayElement(buffers, index);
         if (!buffer) return -ACIT_INVALID;
         const auto *data = static_cast<const uint8_t *>(env->GetDirectBufferAddress(buffer));
@@ -357,8 +365,8 @@ Java_org_acit_cameratest_NativeCamera_inspectYuv(JNIEnv *env, jobject, jlong han
         planes[index] = {data, static_cast<size_t>(bytes), static_cast<size_t>(row), static_cast<size_t>(pixel)};
     }
     Sample sample{static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-                  static_cast<uint64_t>(sequence), presentation_ns};
-    const auto result = acit_deliver_planes_at(session, planes.data(), planes.size(), presentation_ns,
+                  static_cast<uint64_t>(sequence), presentation_ns, count == 2 ? ACIT_NV21 : ACIT_YUV_420_888};
+    const auto result = acit_deliver_planes_at(session, planes.data(), count, presentation_ns,
                                                inspect, &sample);
     if (result != ACIT_OK) return -result;
     const auto [y, u, v] = sample.center;
