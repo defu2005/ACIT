@@ -836,6 +836,13 @@
 - **Kiểm chứng.** QEMU 8.2.2 đã boot Android 17 userdebug và ADB ghi `sys.boot_completed=1`. [Artifact](https://github.com/defu2005/ACIT/actions/runs/46577012689/artifacts/15453531385) · [QEMU backend upstream](https://android.googlesource.com/device/google/cuttlefish/+/283645aacf6cdb56cc31a9362f54d412dbc132a1/host/libs/vm_manager/qemu_manager.cpp).
 - **Bổ sung.** Shell không thể đọc executable của provider. Giữ lỗi đó làm bằng chứng chẩn đoán và tiếp tục kiểm tra init, CameraService và Binder với quyền shell hiện có. Danh sách tệp build đã xác nhận cả executable và init definition. Đăng ký runtime đang chờ.
 
+## 2026-12-01 — Yêu cầu khởi động dịch vụ Virtual Camera theo cơ chế lazy Binder
+
+- **Phạm vi.** Image Cuttlefish userdebug 16968706 đang chạy SELinux enforcing.
+- **Quyết định.** Dùng `cmd -w virtual_camera help` với timeout 30 giây rồi kiểm tra lại trạng thái init và Binder.
+- **Lý do.** `cmd virtual_camera help` và `service check` chỉ kiểm tra dịch vụ đã đăng ký. Upstream khai báo dịch vụ lazy và `cmd -w` gọi `waitForService` để yêu cầu khởi động.
+- **Kiểm chứng.** Lần trước báo Binder chưa tìm thấy dịch vụ. Lần dùng `cmd -w` đang chờ CI. [Artifact trước](https://github.com/defu2005/ACIT/actions/runs/46577791357/artifacts/15454136465) · [Mã cmd upstream](https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/cmds/cmd/cmd.cpp).
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
