@@ -7,10 +7,36 @@ from decimal import Decimal
 import json
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
-from check_camera_lab import property_value
+from check_camera_lab import property_value, shell
+
+
+def installed_apks(serial, package):
+    try:
+        listing = shell(serial, "pm", "path", "--user", "current", package)
+    except subprocess.TimeoutExpired:
+        return {"error": "Package Manager did not respond in time."}
+    paths = [line.removeprefix("package:") for line in listing.stdout.splitlines() if line.startswith("package:/")]
+    if listing.returncode != 0 or not paths:
+        return {"error": "Package Manager did not report an installed APK path."}
+
+    files = []
+    for path in paths:
+        entry = {"path": path}
+        try:
+            checksum = shell(serial, "sha256sum", shlex.quote(path))
+            digest = re.match(r"^([0-9a-fA-F]{64})\s", checksum.stdout)
+            if checksum.returncode == 0 and digest:
+                entry["sha256"] = digest[1].lower()
+            else:
+                entry["error"] = "The ADB shell could not hash this APK."
+        except subprocess.TimeoutExpired:
+            entry["error"] = "The APK checksum command timed out."
+        files.append(entry)
+    return {"files": files}
 
 
 def run(serial, seconds, evidence):
@@ -30,6 +56,7 @@ def run(serial, seconds, evidence):
     ).stdout.strip()
     environment = {
         "device": env, "host_checkout": revision, "command": command,
+        "installed_apks": {package: installed_apks(serial, package) for package in ("org.acit", "org.acit.test")},
         "started_utc": datetime.now(timezone.utc).isoformat(),
     }
     (evidence / "environment.json").write_text(json.dumps(environment, indent=2) + "\n", encoding="utf-8")

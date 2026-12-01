@@ -4,6 +4,10 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142334645144](https://github.com/defu2005/ACIT/actions/runs/46557046950/job/142334645144) at `1dae81c` passed Simulator XCTest and the unsigned arm64 device build. All seven benchmark reports included maximum gap, cadence deficit, process CPU time and peak RSS. The 1080p/30 BGRA-decoded AVC profile measured 1.07 delivered FPS, a 1551.73 ms longest callback gap and 6594.08 ms of process CPU time. The synthetic profile at the same dimensions and target delivered 29.96 FPS, with zero cadence deficit and 80.72 ms of process CPU time. These figures are from the Simulator.
+
+[Android job 142334645908](https://github.com/defu2005/ACIT/actions/runs/46557046950/job/142334645908) from the same run completed the 65-second soak and all six benchmarks on standard API 35. The 1080p/30 AVC fixture delivered 28.88 FPS and two fewer callback intervals than the target cadence in its sampling window. The wake-lock-enabled soak delivered 1945 frames and passed three restarts. The CI benchmark parser rejected the trailing decoder name before the job reached API 29 and 16 KB testing. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46557046950/artifacts/15445095761)
+
 [iOS job 142330612992](https://github.com/defu2005/ACIT/actions/runs/46555862097/job/142330612992) at `5251fb0` passed Simulator XCTest and the unsigned arm64 device build. The 65-second soak delivered 1951 frames, recorded a 68.1 ms maximum callback gap and one checkpoint, and restarted in 6.6, 7.4 and 6.4 ms. The device-only idle timer change was built for arm64. It still needs a signed physical-device run.
 
 [Android job 142330613231](https://github.com/defu2005/ACIT/actions/runs/46555862097/job/142330613231) from the same run passed API 29, API 35 and the 16384-byte guest. The standard API 35 soak delivered 1951 frames, recorded a 74.4 ms maximum callback gap and one checkpoint, and restarted in 2.1, 2.2 and 2.3 ms. All four jobs passed for this commit. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46555862097/artifacts/15444496305)

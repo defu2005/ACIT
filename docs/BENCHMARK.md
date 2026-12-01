@@ -121,9 +121,9 @@ python3 tools/run_android_soak.py --serial TEST_SERIAL --seconds 86400 \
   --evidence build/evidence/android-soak
 ```
 
-The runner records the device fingerprint, ABI, Android API, model, source checkout and exact instrumentation command. It streams the ACIT soak checkpoints into the evidence directory while instrumentation runs. A valid summary requires success, the requested duration, three restart measurements and at least one checkpoint for runs of 60 seconds or longer. Record the APK build commit alongside the evidence if the installed APK came from a different checkout.
+The runner records the device fingerprint, ABI, Android API, model, source checkout and exact instrumentation command. It records SHA-256 for each installed playback and instrumentation APK, including splits. Devices that restrict ADB reads report the missing checksums explicitly. Compare the recorded hashes with the build artifacts to identify the APK build commit. The runner streams checkpoints into the evidence directory. A valid summary requires success, the requested duration, three restart measurements and at least one checkpoint for runs of 60 seconds or longer.
 
-GitHub Actions uses the same validator on its archive. To check a saved run without a device, invoke `python3 tools/run_android_soak.py --validate-log evidence/instrumentation.txt --seconds 65` with the requested duration.
+GitHub Actions uses this runner and archives the Android soak under `evidence/soak`. To check a saved run without a device, invoke `python3 tools/run_android_soak.py --validate-log evidence/soak/instrumentation.txt --seconds 65` with the requested duration.
 
 Android soak instrumentation holds a timed partial wake lock in the debug APK until the continuous trial and restarts end. This keeps the CPU awake while allowing the display to turn off. For battery measurements record display state and power connection alongside the result. [Android PowerManager](https://developer.android.com/reference/android/os/PowerManager#PARTIAL_WAKE_LOCK)
 

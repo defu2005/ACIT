@@ -285,16 +285,16 @@ jobs:
           }
           boot video "$back_camera" emulated
           install_playback_test
-          verify_playback evidence/instrumentation.txt -e benchmark true -e benchmark_avc true -e soak_seconds "$ACIT_CI_SOAK_SECONDS"
+          verify_playback evidence/instrumentation.txt -e benchmark true -e benchmark_avc true
           test "$(grep -c '^BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
           test "$(grep -c '^AVC_BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
           grep -Eq '^AVC_BENCHMARK: android rgba=1280x720 target_fps=30 frames=60 ' evidence/instrumentation.txt
           grep -Eq '^AVC_BENCHMARK: android rgba=1920x1080 target_fps=30 frames=60 ' evidence/instrumentation.txt
           test "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 ' evidence/instrumentation.txt)" -eq \
-            "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 .* max_callback_gap_ms=[0-9]+\.[0-9]+ cadence_deficit_frames=[0-9]+ process_cpu_ms=[0-9]+ pss_kib_before=[0-9]+ pss_kib_after=[0-9]+$' evidence/instrumentation.txt)"
+            "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 .* max_callback_gap_ms=[0-9]+\.[0-9]+ cadence_deficit_frames=[0-9]+ process_cpu_ms=[0-9]+ pss_kib_before=[0-9]+ pss_kib_after=[0-9]+( decoder=[^[:space:]]+)?$' evidence/instrumentation.txt)"
           test "$(grep -c '^TRANSFER: android' evidence/instrumentation.txt)" -eq 2
-          python3 tools/run_android_soak.py --validate-log evidence/instrumentation.txt \
-            --seconds "$ACIT_CI_SOAK_SECONDS" | tee evidence/soak-summary.txt
+          python3 tools/run_android_soak.py --serial "$ANDROID_SERIAL" \
+            --seconds "$ACIT_CI_SOAK_SECONDS" --evidence evidence/soak
           install_camera_test
           failed=0
           for facing in back front; do

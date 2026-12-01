@@ -743,7 +743,21 @@
 - **Lý do.** Hàng đợi mặc định có một vị trí chờ, nên một lượt push mới có thể thay job đang đợi và làm mất bằng chứng gắn với SHA đó.
 - **Phương án khác.** Đợi job bắt đầu rồi mới push duy trì bằng chứng nhưng trì hoãn các commit sẵn sàng.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [cú pháp GitHub](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency#example-queueing-multiple-pending-runs).
-- **Kiểm chứng.** API Concurrency Groups ghi nhận job Android `142334645908` đang chạy, với cả `142338981308` và `142340566067` cùng ở trạng thái chờ sau lượt push `371e87b`. [Lượt CI mới](https://github.com/defu2005/ACIT/actions/runs/46558790527).
+- **Kiểm chứng.** API Concurrency Groups ghi nhận hai job cùng chờ sau lượt push `371e87b`. Khi job thuộc cấu hình cũ bắt đầu, GitHub hủy job mới với thông báo một job chờ cùng nhóm có ưu tiên cao hơn. Cần kiểm chứng hàng đợi sau khi nhóm chỉ còn các lượt dùng `queue: max`. [Lượt CI chuyển tiếp](https://github.com/defu2005/ACIT/actions/runs/46558790527).
+
+## 2026-12-01 — Ghi checksum APK đã cài trong hồ sơ soak Android
+
+- **Phạm vi.** Hồ sơ môi trường của bài soak trên thiết bị và AVD.
+- **Quyết định.** Hỏi Package Manager đường dẫn của gói playback và instrumentation, rồi tính SHA-256 từng APK bằng shell trên thiết bị. Ghi rõ khi môi trường không đọc được APK. CI chạy cùng công cụ và lưu đầy đủ hồ sơ.
+- **Lý do.** SHA của checkout trên host có thể khác bản dựng APK đang cài. Checksum cho phép đối chiếu gói đã thực thi với artifact của CI.
+- **Bằng chứng.** [Công cụ soak](../tools/run_android_soak.py), [workflow](../.github/workflows/verification.yml), [Package Manager](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/core/java/com/android/server/pm/PackageManagerShellCommand.java).
+
+## 2026-12-01 — Giữ tên decoder trong dòng benchmark AVC Android
+
+- **Phạm vi.** Kiểm tra log benchmark Android trên GitHub Actions.
+- **Quyết định.** Sau các trường tài nguyên bắt buộc, cho phép hậu tố `decoder=` hiện có.
+- **Lý do.** Job đã ghi đủ sáu dòng số đo nhưng regex kết thúc ngay sau PSS, khiến ba dòng AVC bị loại trước khi CI chuyển sang các AVD kế tiếp.
+- **Bằng chứng.** [Log Android](https://github.com/defu2005/ACIT/actions/runs/46557046950/job/142334645908), [workflow](../.github/workflows/verification.yml).
 
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
