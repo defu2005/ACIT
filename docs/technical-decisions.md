@@ -850,6 +850,7 @@
 - **Quyết định.** Build hai APK từ commit đang chạy, xác minh frame YUV qua JNI và pixel JPEG đã giải mã từ camera thử nghiệm. Lấy mẫu lưới 3×3 ở cả hai đầu ra để phát hiện ảnh phẳng. Gỡ camera thử nghiệm rồi chụp lại camera đối chứng.
 - **Lý do.** Fixture upstream sinh hình Julia. Ba giá trị khác nhau trên lưới giúp phát hiện đường render trả khung trống. Ca màu đỏ hiện có vẫn áp dụng cho producer dùng fixture đỏ.
 - **Kiểm chứng.** [Workflow](../.github/workflows/cuttlefish-lab.yml) · [Probe](../android/test-support/src/main/java/org/acit/CameraFixture.kt) · [Shader upstream](https://android.googlesource.com/platform/frameworks/av/+/475269ec44acec82792be6b01fb8e16357d4d2c8/services/camera/virtualcamera/util/EglProgram.cc). Kết quả YUV và JPEG trên Cuttlefish đang chờ.
+- **Bổ sung.** Lần thử vòng đời đầu tiên boot và tìm thấy provider qua Binder, nhưng lệnh tạo fixture trả mã 95. Workflow lưu cả stderr của lệnh, logcat trực tiếp từ guest và thông tin SurfaceFlinger khi tạo fixture thất bại. Mã nguồn AOSP kiểm tra extension EGL và khả năng cấp hardware buffer trước khi đăng ký camera. Lần đầu chưa đủ log để kết luận kiểm tra nào thất bại. [Artifact](https://github.com/defu2005/ACIT/actions/runs/46592528444/artifacts/15460875373) · [Mã provider](https://android.googlesource.com/platform/frameworks/av/+/475269ec44acec82792be6b01fb8e16357d4d2c8/services/camera/virtualcamera/VirtualCameraService.cc).
 
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 

@@ -116,8 +116,12 @@ jobs:
           grep -Fx "Service $provider: found" "$evidence/provider.txt"
           baseline='^== Camera HAL device device@[0-9]+\.[0-9]+/internal/0 \(v[0-9]+\.[0-9]+\) static information: ==$'
           grep -Eq "$baseline" "$evidence/camera-service.txt"
-          adb shell cmd virtual_camera enable_test_camera --camera_id=9007 --lens_facing=external --input_fps=30 |
-            tr -d '\r' | tee "$evidence/test-camera-enable.txt"
+          if ! adb shell cmd virtual_camera enable_test_camera --camera_id=9007 --lens_facing=external --input_fps=30 2>&1 |
+            tr -d '\r' | tee "$evidence/test-camera-enable.txt"; then
+            adb shell logcat -d -b all > "$evidence/test-camera-registration-logcat.txt" 2>&1 || true
+            adb shell dumpsys -t 15 SurfaceFlinger > "$evidence/test-camera-graphics.txt" 2>&1 || true
+            exit 1
+          fi
           device=$(sed -nE 's|^Successfully registered test camera (device@[0-9]+\.[0-9]+/virtual/[A-Za-z0-9_-]*9007)$|\1|p' "$evidence/test-camera-enable.txt")
           test -n "$device"
           if grep -Fq "== Camera HAL device $device (" "$evidence/camera-service.txt"; then exit 1; fi
