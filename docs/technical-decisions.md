@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Đóng gói giấy phép Kotlin trong APK phát lại
+
+- **Phạm vi.** APK debug và release của ứng dụng Android phát lại.
+- **Quyết định.** Đặt giấy phép và danh mục thành phần trong thư mục asset của ứng dụng. CI so sánh từng tệp trong APK với bản theo dõi trong Git.
+- **Lý do.** APK tại `a05ecb4` chứa định nghĩa lớp Kotlin Stdlib và JetBrains Annotations, còn thư mục giấy phép chỉ có libyuv. Danh mục nguồn Kotlin liệt kê thêm mã có nguồn gốc GWT, Guava, ThreeTenBP và Boost trong thư viện JVM.
+- **Phương án khác.** Dùng một tệp Apache-2.0 chung cho GWT, Guava và Kotlin vì ba bản upstream có byte giống hệt nhau. Giữ riêng văn bản BSD và Boost.
+- **Bằng chứng.** [APK đã kiểm tra](https://github.com/defu2005/ACIT/actions/runs/46566844668/artifacts/15449623539) · [Danh mục đóng gói](../android/app/src/main/assets/licenses/kotlin/COMPONENTS.txt) · [Cổng CI](../.github/workflows/verification.yml).
+
 ## 2026-12-01 — Kiểm tra ảnh và video từ camera iOS
 
 - **Phạm vi.** Mở rộng XCTest trên iPhone/iPad thật sang chụp ảnh và ghi hình.

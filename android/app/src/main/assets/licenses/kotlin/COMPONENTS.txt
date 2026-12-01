@@ -1,0 +1,14 @@
+Kotlin standard library 2.1.20 and JetBrains Annotations 13.0
+are distributed under the Apache License 2.0 in LICENSE.txt.
+COPYRIGHT.txt is the Kotlin upstream copyright notice.
+
+The Kotlin JVM standard library also includes code derived from:
+- GWT, copyright 2007-2008 Google Inc. (Apache License 2.0, LICENSE.txt)
+- Guava, copyright 2011 The Guava Authors (Apache License 2.0, LICENSE.txt)
+- ThreeTenBP (BSD 3-Clause, threetenbp_license.txt)
+- Boost special math functions, copyright Eric Ford & Hubert Holin 2001
+  (Boost Software License 1.0, boost_LICENSE.txt)
+
+Sources:
+https://github.com/JetBrains/kotlin/blob/658a2010b15a22583f9841e1a2d4bddf1baac612/license/README.md
+https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0.pom

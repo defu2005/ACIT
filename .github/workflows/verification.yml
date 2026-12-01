@@ -238,6 +238,10 @@ jobs:
                 unzip -p "$apk" "assets/licenses/libyuv/$notice" |
                   cmp - "android/app/src/main/assets/licenses/libyuv/$notice"
               done
+              for notice in COMPONENTS.txt COPYRIGHT.txt LICENSE.txt boost_LICENSE.txt threetenbp_license.txt; do
+                unzip -p "$apk" "assets/licenses/kotlin/$notice" |
+                  cmp - "android/app/src/main/assets/licenses/kotlin/$notice"
+              done
             fi
           done
       - name: Run instrumentation on accelerated API 35, API 29 and 16 KB AVDs
