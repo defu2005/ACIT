@@ -4,6 +4,10 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Run 46560506197](https://github.com/defu2005/ACIT/actions/runs/46560506197) at `230419b` passed all four jobs. Android API 29, API 35 and the 16 KB guest verified a rotated AVC track through the sequential decoder, including landscape letterboxing and a combined user rotation. The solid-red fixture verifies geometry. The later split-color fixture checks rotation direction.
+
+[Android job 142343010123](https://github.com/defu2005/ACIT/actions/runs/46559498361/job/142343010123) at `c685a49` passed both installed APK checksum comparisons and the API 29, API 35 and 16 KB runtime probes.
+
 [iOS job 142343787948](https://github.com/defu2005/ACIT/actions/runs/46559728944/job/142343787948) at `3f13c90` built the unsigned arm64 app and XCTest bundle with the front and rear capture restart probes. Simulator XCTest passed, with both physical streaming cases skipped. The new stop/start behavior requires a signed device run. [Device build artifact](https://github.com/defu2005/ACIT/actions/runs/46559728944/artifacts/15445513805)
 
 [iOS job 142342274828](https://github.com/defu2005/ACIT/actions/runs/46559285344/job/142342274828) at `7fca00c` passed Simulator XCTest, track rotation, opaque AVC pixel parity and the unsigned arm64 build. The comparable 1080p/30 AVC trials delivered 1.00 FPS with BGRA and no black layer, 1.24 FPS with BGRA and the layer, and 1.23 FPS with bi-planar YUV. The default BGRA trial and the control respectively recorded 60 and zero fresh renders without compositing. [Results and device command](BENCHMARK.md#ios-avc-playback)

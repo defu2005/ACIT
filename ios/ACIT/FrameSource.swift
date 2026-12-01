@@ -139,11 +139,15 @@ final class VideoSource: FrameSource {
         let duration = try await asset.load(.duration)
         guard duration.isNumeric, CMTimeCompare(duration, .zero) > 0 else { throw PlaybackError.invalidSource }
         self.duration = duration
-        let transform = try await track.load(.preferredTransform)
-        self.transform = transform
+        let trackTransform = try await track.load(.preferredTransform)
+        // Convert the track's top-left video coordinates to Core Image's bottom-left coordinates.
+        // Playback normalizes the transformed extent before laying it out in the output.
+        self.transform = CGAffineTransform(a: trackTransform.a, b: -trackTransform.b,
+                                           c: -trackTransform.c, d: trackTransform.d,
+                                           tx: trackTransform.tx, ty: -trackTransform.ty)
         let formats = (try? await track.load(.formatDescriptions)) ?? []
         try Task.checkCancellation()
-        providesOpaqueFramesAtOrigin = transform.isIdentity && !formats.isEmpty &&
+        providesOpaqueFramesAtOrigin = trackTransform.isIdentity && !formats.isEmpty &&
             formats.allSatisfy { CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_H264 }
         self.pixelFormat = pixelFormat
         reader = try AVAssetReader(asset: asset)

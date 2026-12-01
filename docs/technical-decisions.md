@@ -796,6 +796,13 @@
 - **Lý do.** Lượt `7fca00c` ghi 1,00 FPS khi bỏ composite và 1,24 FPS khi giữ composite, đảo thứ tự của lượt `64c6525`.
 - **Bằng chứng.** [Số liệu và lệnh thử](BENCHMARK.md#ios-avc-playback), [log lặp](https://github.com/defu2005/ACIT/actions/runs/46559285344/job/142342274828).
 
+## 2026-12-01 — Chuyển hệ tọa độ của phép xoay track iOS
+
+- **Phạm vi.** Phép biến đổi track MP4 trước khi Core Image dựng khung RGBA.
+- **Quyết định.** Đổi dấu hệ số chéo và thành phần tịnh tiến theo trục Y khi chuyển từ tọa độ video sang tọa độ Core Image. Bước bố trí tiếp theo tiếp tục đưa extent đã xoay về gốc.
+- **Lý do.** Hai job Simulator độc lập cho thấy xanh phía trên và đỏ phía dưới. FFmpeg đọc cùng display matrix cho đỏ phía trên và xanh phía dưới.
+- **Bằng chứng.** [Mã nguồn](../ios/ACIT/FrameSource.swift), [log lỗi ban đầu](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549321), [fixture và lệnh tạo](CODE_PROVENANCE.md).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.
