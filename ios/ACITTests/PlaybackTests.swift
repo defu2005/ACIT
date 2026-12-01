@@ -147,6 +147,40 @@ final class PlaybackTests: XCTestCase {
         XCTAssertTrue(stride(from: 3, to: direct.count, by: 4).allSatisfy { direct[$0] == 255 })
     }
 
+    func testAVCTrackRotationShapesTheFrameAtTheNativeConsumer() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-rotated", withExtension: "mp4"))
+        for (width, height, expectBlackEdge) in [(48, 64, false), (64, 48, true)] {
+            let config = PlaybackConfig(source: .video(url), width: width, height: height, fps: 15,
+                                        loop: false, quarterTurns: 0, mirror: false, fill: false)
+            do {
+                try await Playback.deliver(config: config, control: PlaybackControl(),
+                                           onFrameTiming: { _, _, renderedOpaqueVideo in
+                    XCTAssertFalse(renderedOpaqueVideo)
+                }) { frame in
+                    XCTAssertEqual(frame.width, UInt32(width))
+                    XCTAssertEqual(frame.height, UInt32(height))
+                    XCTAssertEqual(frame.sequence, 0)
+                    XCTAssertEqual(frame.presentation_ns, 0)
+                    let rgba = try XCTUnwrap(frame.rgba)
+                    for (x, y, expectBlack) in [(width / 2, height / 2, false), (3, 3, expectBlackEdge)] {
+                        let start = y * frame.row_stride + x * 4
+                        if expectBlack {
+                            XCTAssertTrue((0..<3).allSatisfy { rgba[start + $0] == 0 })
+                        } else {
+                            XCTAssertGreaterThan(rgba[start], 190)
+                            XCTAssertLessThan(rgba[start + 1], 55)
+                            XCTAssertLessThan(rgba[start + 2], 55)
+                        }
+                        XCTAssertEqual(rgba[start + 3], 255)
+                    }
+                    throw SinkError.capturedFrame
+                }
+                XCTFail("The rotated track did not reach the native consumer.")
+            } catch SinkError.capturedFrame {
+            }
+        }
+    }
+
     func testSequentialVideoReachesEOFAndLoopPreservesOutputClock() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-blue", withExtension: "mp4"))
         for loop in [false, true] {

@@ -34,6 +34,8 @@ targets:
         buildPhase: resources
       - path: ../android/app/src/androidTest/assets/red-blue.mp4
         buildPhase: resources
+      - path: ../android/app/src/androidTest/assets/red-rotated.mp4
+        buildPhase: resources
       - path: build/benchmark-assets
         optional: true
         buildPhase: resources

@@ -729,6 +729,13 @@
 - **Phương án khác.** Đọc BGRA từ decoder và đổi thứ tự kênh bằng CPU sẽ cần kiểm chứng thêm cách xử lý metadata màu và biên buffer.
 - **Bằng chứng.** [Probe so pixel](../ios/ACITTests/PlaybackTests.swift), [benchmark](../ios/ACITTests/PlaybackBenchmarkTests.swift), [metadata track của AVFoundation](https://developer.apple.com/documentation/avfoundation/avassettrack).
 
+## 2026-12-01 — Kiểm tra metadata xoay AVC tại đầu nhận iOS
+
+- **Phạm vi.** XCTest cho track AVC có display matrix xoay 90°.
+- **Quyết định.** Dùng lại MP4 đã có trong probe Android. Kiểm tra pixel giữa và góc ảnh sau khi aspect fit vào đích dọc 48×64 và đích ngang 64×48. Xác nhận cả hai đi qua nhánh hỗ trợ biến đổi track.
+- **Lý do.** Tệp có khung mã hóa ngang và kích thước hiển thị dọc. Vị trí vùng đệm đen cho biết phép biến đổi của track đã được áp dụng trước khi dựng khung RGBA.
+- **Bằng chứng.** [Ca XCTest](../ios/ACITTests/PlaybackTests.swift), [cấu hình bundle](../ios/project.yml), [nguồn gốc fixture](CODE_PROVENANCE.md).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.
