@@ -37,21 +37,14 @@ jobs:
       - name: Record Cuttlefish host prerequisites
         if: matrix.mode == 'release'
         run: |
-          {
-            uname -r
-            id
-            free -h
-            df -h .
-            for tool in cvd launch_cvd; do
-              command -v "$tool" || printf '%s: not found\n' "$tool"
-            done
-            modinfo -n vhost_vsock 2>&1 || true
-            python3 - <<'PY'
+          device_probe="$RUNNER_TEMP/cuttlefish-devices.py"
+          cat > "$device_probe" <<'PY'
           import fcntl
           import os
+          import sys
 
           kvm_get_api_version = 0xAE00
-          for path in ("/dev/kvm", "/dev/vhost-vsock", "/dev/net/tun"):
+          for path in sys.argv[1:]:
               try:
                   descriptor = os.open(path, os.O_RDWR | os.O_CLOEXEC)
                   try:
@@ -64,6 +57,25 @@ jobs:
               except OSError as error:
                   print(f"{path}: errno={error.errno} {error.strerror}")
           PY
+          {
+            uname -r
+            id
+            free -h
+            df -h .
+            for tool in cvd launch_cvd; do
+              command -v "$tool" || printf '%s: not found\n' "$tool"
+            done
+            modinfo -n vhost_vsock 2>&1 || true
+            python3 "$device_probe" /dev/kvm /dev/vhost-vsock /dev/net/tun
+            for device in /dev/kvm /dev/vhost-vsock; do
+              if [[ ! -c "$device" ]]; then continue; fi
+              stat -c '%n: %a %U:%G' "$device"
+              group=$(stat -c '%G' "$device")
+              if [[ "$group" != root && "$group" != UNKNOWN ]]; then
+                printf 'Access as %s with primary group %s\n' "$(id -un)" "$group"
+                sudo -n runuser -u "$(id -un)" -g "$group" -- python3 "$device_probe" "$device" 2>&1 || true
+              fi
+            done
           } | tee evidence/cuttlefish-host.txt
       - name: Build and test
         env:

@@ -776,7 +776,7 @@
 - **Quyết định.** Đánh số lệnh trong giao diện theo từng phiên. Actor chỉ áp dụng lệnh mới hơn số đã xử lý.
 - **Lý do.** Hai Task gửi lệnh có thể vào actor khác thứ tự người dùng bấm. Lệnh cũ đến muộn có thể khiến trạng thái thực khác nhãn nút.
 - **Phương án khác.** Hủy Task cũ vẫn cần xác định lệnh nào được áp dụng nếu Task đã đến actor. Số thứ tự cũng kiểm tra được khi cố tình gửi đảo thứ tự.
-- **Kiểm chứng.** XCTest gửi lệnh cũ sau cả Pause và Resume rồi xác nhận trạng thái, số thứ tự và timestamp vẫn đúng. [Điều khiển phiên](../ios/ACIT/Playback.swift) · [Giao diện](../ios/ACIT/ACITApp.swift) · [XCTest](../ios/ACITTests/PlaybackTests.swift). Runtime đang chờ.
+- **Kiểm chứng.** XCTest trên Simulator tại `7afa894` đã qua khi gửi lệnh cũ sau cả Pause và Resume, xác nhận trạng thái, số thứ tự và timestamp vẫn đúng. [Điều khiển phiên](../ios/ACIT/Playback.swift) · [Giao diện](../ios/ACIT/ACITApp.swift) · [Kết quả](TEST_REPORT.md#hosted-verification).
 
 ## 2026-12-01 — Giải phóng tài nguyên Camera2 khi callback đến sát hạn chờ
 
@@ -800,7 +800,8 @@
 - **Quyết định.** Thu bằng chứng trong job Linux release bằng lệnh đọc cấu hình, thử mở thiết bị kernel và đọc phiên bản API KVM. Lưu log chung với artifact của commit.
 - **Lý do.** Có cờ ảo hóa CPU hoặc một thiết bị KVM chưa đủ để biết tài khoản runner có mở được thiết bị và các đường phụ trợ. Dữ liệu này giúp chọn host cho lần thử boot.
 - **Phương án khác.** Tải image và cài host package ngay từ đầu sẽ tốn dung lượng trước khi biết quyền truy cập thiết bị kernel.
-- **Kiểm chứng.** Trên WSL, cùng probe ghi nhận module vhost-vsock có mặt, TUN mở được và tài khoản hiện tại bị từ chối truy cập KVM và vhost-vsock. Kết quả runner đang chờ. [Workflow](../.github/workflows/verification.yml) · [Điều kiện Cuttlefish](https://source.android.com/docs/devices/cuttlefish/get-started).
+- **Kiểm chứng.** Trên WSL và runner, probe ghi nhận module vhost-vsock có mặt, TUN mở được và tài khoản mặc định bị từ chối truy cập KVM và vhost-vsock. Runner có 15 GiB RAM và 88 GiB đĩa khả dụng. [Runner artifact](https://github.com/defu2005/ACIT/actions/runs/46573071883/artifacts/15451840718) · [Điều kiện Cuttlefish](https://source.android.com/docs/devices/cuttlefish/get-started).
+- **Bổ sung.** Dùng quyền sudo có sẵn của runner để thử cùng UID với nhóm quản lý thiết bị trong tiến trình probe. Việc này kiểm tra liệu nhóm hiện có đủ cho KVM và vsock. Cuttlefish có lựa chọn vsock userspace trên một số bản crosvm, vẫn cần xác nhận bằng host package và image tương ứng. [Workflow](../.github/workflows/verification.yml) · [Cấu hình vsock upstream](https://android.googlesource.com/device/google/cuttlefish/+/392b2cd96b4ebdb7597326a8d0c398beba5bc9bb/host/commands/assemble_cvd/flags.cc).
 
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
