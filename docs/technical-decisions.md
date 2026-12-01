@@ -691,3 +691,11 @@
 - **Lý do.** Giữ cùng đường kiểm tra kích thước, pixel và thứ tự như các probe camera khác, đồng thời bao phủ bố cục VU và khoảng thời gian khi khởi động lại preview.
 - **Phương án khác.** Giữ mảng Java trong JNI sẽ làm đường truyền Camera1 khác với quy ước direct buffer hiện có.
 - **Bằng chứng.** [Probe Camera1](../android/camera-test/src/androidTest/java/org/acit/cameratest/LegacyCameraFixture.kt), [JNI](../android/camera-test/src/main/cpp/ndk_camera.cpp), [workflow](../.github/workflows/verification.yml).
+
+## 2026-12-01 — Chuẩn bị chạy soak iOS trên thiết bị trong 24 giờ
+
+- **Phạm vi.** XCTest chạy liên tục trên iPhone hoặc iPad đã provision.
+- **Quyết định.** Trong bài test vật lý, giữ màn hình thức và phục hồi thiết lập idle timer khi thoát. Lệnh chạy dành 24 giờ 5 phút cho phát liên tục, khởi động và ba lượt restart.
+- **Lý do.** Mục tiêu là đo tải và độ ổn định trong cùng một phiên foreground. Giới hạn mặc định của XCTest khi bật timeout là 600 giây.
+- **Phương án khác.** Đổi Auto-Lock toàn thiết bị sẽ ảnh hưởng cả các ứng dụng khác.
+- **Bằng chứng.** [Bài soak iOS](../ios/ACITTests/PlaybackSoakTests.swift), [lệnh chạy](BENCHMARK.md#continuous-playback-and-restart), [XCTest executionTimeAllowance](https://developer.apple.com/documentation/xctest/xctestcase/executiontimeallowance).

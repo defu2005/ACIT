@@ -38,9 +38,15 @@ final class PlaybackSoakTests: XCTestCase {
         guard (1...86_400).contains(seconds) else { throw ProbeError.prematureEnd }
         let device = UIDevice.current
         #if !targetEnvironment(simulator)
-        let monitoring = device.isBatteryMonitoringEnabled
+        let app = UIApplication.shared
+        let previousIdleTimer = app.isIdleTimerDisabled
+        let previousMonitoring = device.isBatteryMonitoringEnabled
+        app.isIdleTimerDisabled = true
         device.isBatteryMonitoringEnabled = true
-        defer { device.isBatteryMonitoringEnabled = monitoring }
+        defer {
+            device.isBatteryMonitoringEnabled = previousMonitoring
+            app.isIdleTimerDisabled = previousIdleTimer
+        }
         #endif
         let conditionsBefore = conditions(device)
         let before = try Sample.read()

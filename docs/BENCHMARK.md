@@ -117,12 +117,14 @@ python3 tools/run_android_soak.py --serial TEST_SERIAL --seconds 86400 \
 
 The runner records the device fingerprint, ABI, Android API, model, source checkout and exact instrumentation command. It streams the ACIT soak checkpoints into the evidence directory while instrumentation runs. It saves a summary only when the instrumentation reports success and the requested soak duration. Record the APK build commit alongside the evidence if the installed APK came from a different checkout.
 
-On a provisioned iOS device, run the XcodeGen-generated scheme with normal development signing. The XCTest runner accepts the duration via Xcode's `TEST_RUNNER_` environment variable forwarding:
+On a provisioned iOS device, run the XcodeGen-generated scheme with normal development signing. XCTest forwards the duration from `TEST_RUNNER_ACIT_SOAK_SECONDS`. The command allows 24 hours for playback plus five minutes for startup and restart checks. The test host keeps the display awake and restores its previous idle timer setting on exit. [Xcode timeout options](https://developer.apple.com/documentation/xcode-release-notes/xcode-11_4-release-notes) · [UIKit idle timer](https://developer.apple.com/documentation/uikit/uiapplication/isidletimerdisabled)
 
 ```sh
 TEST_RUNNER_ACIT_SOAK_SECONDS=86400 xcodebuild test \
   -project ios/ACIT.xcodeproj -scheme ACIT -destination 'id=TEST_DEVICE_UDID' \
   -only-testing:ACITTests/PlaybackSoakTests/testContinuousDeliveryAndRestart \
+  -test-timeouts-enabled YES -default-test-execution-time-allowance 86700 \
+  -maximum-test-execution-time-allowance 86700 \
   -resultBundlePath build/evidence/ios-soak.xcresult
 ```
 
