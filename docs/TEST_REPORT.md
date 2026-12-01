@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android job 142400913034](https://github.com/defu2005/ACIT/actions/runs/46576713520/job/142400913034) at `13a47ae` passed instrumentation on API 29, standard API 35 and the API 35 16 KB guest. The artifact records 16384-byte pages and `MemTotal: 6072632 kB` on the 6144 MB guest. The guest passed on its first boot, so this run verified the normal path of the revised workflow. The system-crash restart branch was exercised in a local shell test with simulated instrumentation output. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46576713520/artifacts/15461216982)
+
 [Android job 142384394497](https://github.com/defu2005/ACIT/actions/runs/46571769943/job/142384394497) at `4204b5a` passed repeated Start, Pause and Resume on API 29, standard API 35 and the API 35 guest confirmed at 16384-byte pages. Instrumentation checked that the headless sink received no frames during Pause and resumed with contiguous frame sequence and presentation timestamps while the preview recovered from backpressure. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46571769943/artifacts/15455415077)
 
 The [Cuttlefish job at `0a76721`](https://github.com/defu2005/ACIT/actions/runs/46591755183/job/142451052917) booted Android 17 userdebug build 16968706 under QEMU/KVM. The bounded `cmd -w` request moved Virtual Camera to init state `running`. Binder reported the AIDL `virtual/0` provider, and CameraService listed it with zero registered devices. SELinux reported `Enforcing`. Test camera registration and independent YUV/JPEG capture remain pending. [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46591755183/artifacts/15460371674)
