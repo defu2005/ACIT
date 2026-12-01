@@ -844,6 +844,13 @@
 - **Kiểm chứng.** Sau `cmd -w`, init báo `running`, Binder tìm thấy `virtual/0` và CameraService liệt kê provider với 0 thiết bị. SELinux vẫn enforcing. [Artifact](https://github.com/defu2005/ACIT/actions/runs/46591755183/artifacts/15460371674).
 - **Bổ sung.** Ca lab dùng lệnh fixture chính thức của provider với ID riêng 9007. Yêu cầu CameraService thấy ID thực do provider trả về, xác nhận ID biến mất sau khi gỡ và kiểm tra camera nội bộ số 0 vẫn hiện diện. Capture độc lập vẫn là bước nghiệm thu riêng. [Workflow](../.github/workflows/cuttlefish-lab.yml).
 
+## 2026-12-01 — Đưa APK Camera2 độc lập vào ca kiểm thử Cuttlefish
+
+- **Phạm vi.** Fixture tổng hợp do provider AOSP tạo trên image userdebug.
+- **Quyết định.** Build hai APK từ commit đang chạy, xác minh frame YUV qua JNI và pixel JPEG đã giải mã từ camera thử nghiệm. Lấy mẫu lưới 3×3 ở cả hai đầu ra để phát hiện ảnh phẳng. Gỡ camera thử nghiệm rồi chụp lại camera đối chứng.
+- **Lý do.** Fixture upstream sinh hình Julia. Ba giá trị khác nhau trên lưới giúp phát hiện đường render trả khung trống. Ca màu đỏ hiện có vẫn áp dụng cho producer dùng fixture đỏ.
+- **Kiểm chứng.** [Workflow](../.github/workflows/cuttlefish-lab.yml) · [Probe](../android/test-support/src/main/java/org/acit/CameraFixture.kt) · [Shader upstream](https://android.googlesource.com/platform/frameworks/av/+/475269ec44acec82792be6b01fb8e16357d4d2c8/services/camera/virtualcamera/util/EglProgram.cc). Kết quả YUV và JPEG trên Cuttlefish đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

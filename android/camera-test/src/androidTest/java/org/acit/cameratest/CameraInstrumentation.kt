@@ -60,7 +60,11 @@ class CameraInstrumentation : Instrumentation() {
                         targetContext, foreground.previewSurface.get(10, TimeUnit.SECONDS),
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed,
                     )
-                    "camera2" -> verifyNativeCamera2(cameraContext, facing, expectRed, cameraId)
+                    "camera2" -> NativeYuvConsumer().use { consumer ->
+                        CameraFixture.verify(cameraContext, facing, expectRed, cameraId,
+                            expectPattern = arguments?.getString("expect_pattern") == "true",
+                            inspectYuv = consumer::inspect)
+                    }
                     "camera2-orientation" -> verifyNativeCamera2(targetContext, facing, expectRed, rotateJpeg = true)
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed, ::verifyNativeCamera2)
                     "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed,

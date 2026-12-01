@@ -63,6 +63,7 @@ internal object CameraFixture {
     fun verify(
         context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null, interrupt: Boolean = false,
         rotateJpeg: Boolean = false,
+        expectPattern: Boolean = false,
         inspectYuv: ((Image) -> YuvSample)? = null,
     ): String {
         val manager = context.getSystemService(CameraManager::class.java)
@@ -118,8 +119,13 @@ internal object CameraFixture {
                             if (image.timestamp >= resumedStart) resumed.complete(image.timestamp)
                             received++
                             if (received == 3) {
+                                val pattern = if (expectPattern) {
+                                    val distinct = patternSamples(image.width, image.height) { x, y -> pixel(image, 0, x, y) }
+                                    check(distinct >= 3) { "Camera2 fixture Y plane is spatially uniform." }
+                                    " pattern_luma_samples=$distinct"
+                                } else ""
                                 observed.complete("camera=$id ${size.width}x${size.height} " +
-                                    "frames=$received timestamp_ns=${image.timestamp} center YUV=$y,$u,$v$nativeEvidence")
+                                    "frames=$received timestamp_ns=${image.timestamp} center YUV=$y,$u,$v$nativeEvidence$pattern")
                             }
                         }
                     }
@@ -133,7 +139,7 @@ internal object CameraFixture {
                     available.acquireNextImage()?.use { image ->
                         check(image.format == ImageFormat.JPEG &&
                             image.width == stillSize.width && image.height == stillSize.height)
-                        captured.complete(inspectJpeg(image, expectRed, rotateJpeg))
+                        captured.complete(inspectJpeg(image, expectRed, rotateJpeg, expectPattern))
                     }
                 } catch (failure: Exception) {
                     captured.completeExceptionally(failure)
@@ -269,7 +275,7 @@ internal object CameraFixture {
         closed.get(10, TimeUnit.SECONDS)
     }
 
-    private fun inspectJpeg(image: Image, expectRed: Boolean, rotateJpeg: Boolean): String {
+    private fun inspectJpeg(image: Image, expectRed: Boolean, rotateJpeg: Boolean, expectPattern: Boolean): String {
         check(image.timestamp > 0)
         val compressed = image.planes.single().buffer
         val data = ByteArray(compressed.remaining()).also { compressed.get(it) }
@@ -302,20 +308,35 @@ internal object CameraFixture {
             check(!expectRed || (red >= 175 && green <= 75 && blue <= 75)) {
                 "Fixture is not red in Camera2 JPEG: $red,$green,$blue"
             }
+            val pattern = if (expectPattern) {
+                val distinct = patternSamples(bitmap.width, bitmap.height, bitmap::getPixel)
+                check(distinct >= 3) { "Camera2 fixture JPEG is spatially uniform." }
+                " pattern_jpeg_samples=$distinct"
+            } else ""
             return "jpeg=${bitmap.width}x${bitmap.height} jpeg_timestamp_ns=${image.timestamp} " +
-                "jpeg_RGB=$red,$green,$blue$orientationEvidence"
+                "jpeg_RGB=$red,$green,$blue$orientationEvidence$pattern"
         } finally {
             bitmap.recycle()
         }
     }
 
     private fun center(image: Image, plane: Int): Int {
-        val pixels = image.planes[plane]
         val scale = if (plane == 0) 1 else 2
-        val x = image.width / (2 * scale)
-        val y = image.height / (2 * scale)
+        return pixel(image, plane, image.width / (2 * scale), image.height / (2 * scale))
+    }
+
+    private fun pixel(image: Image, plane: Int, x: Int, y: Int): Int {
+        val pixels = image.planes[plane]
         val offset = pixels.buffer.position() + y * pixels.rowStride + x * pixels.pixelStride
         return pixels.buffer.get(offset).toInt() and 0xff
+    }
+
+    private fun patternSamples(width: Int, height: Int, sample: (Int, Int) -> Int): Int {
+        val values = mutableSetOf<Int>()
+        for (row in 1..3) {
+            for (column in 1..3) values.add(sample(width * column / 4, height * row / 4))
+        }
+        return values.size
     }
 }
 

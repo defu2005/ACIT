@@ -11,8 +11,31 @@ permissions:
 jobs:
   boot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build the independent Camera2 APKs
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for sdk_bin in "$ANDROID_HOME"/cmdline-tools/*/bin; do
+            if [[ -x "$sdk_bin/sdkmanager" ]]; then
+              export PATH="$sdk_bin:$PATH"
+              break
+            fi
+          done
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          ./gradlew --no-daemon :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest \
+            2>&1 | tee evidence/camera-test-build.txt
+          sha256sum android/camera-test/build/outputs/apk/{debug/*debug.apk,androidTest/debug/*androidTest.apk} \
+            > evidence/camera-test-sha256.txt
       - name: Download matching AOSP host and guest artifacts
         env:
           BUILD_ID: '16968706'
@@ -112,9 +135,26 @@ jobs:
             return 1
           }
           wait_for_camera present "$evidence/camera-service-registered.txt"
+          apk_root="$GITHUB_WORKSPACE/android/camera-test/build/outputs/apk"
+          adb install -t "$apk_root/debug/camera-test-debug.apk" | tee "$evidence/camera-test-install.txt"
+          adb install -t "$apk_root/androidTest/debug/camera-test-debug-androidTest.apk" |
+            tee -a "$evidence/camera-test-install.txt"
+          adb shell pm grant org.acit.cameratest android.permission.CAMERA
+          capture() {
+            local id="$1" log="$2" pattern="$3"
+            adb shell timeout 150 am instrument -w -r -e camera_api camera2 -e camera_id "$id" \
+              -e expect_pattern "$pattern" \
+              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tr -d '\r' | tee "$log"
+            grep -Fxq 'INSTRUMENTATION_CODE: -1' "$log"
+            grep -Fq "PASS: camera2 consumer camera=$id " "$log"
+            grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log"
+          }
+          capture "${device##*/}" "$evidence/test-camera-capture.txt" true
+          grep -Eq 'pattern_luma_samples=[3-9] .*pattern_jpeg_samples=[3-9]$' "$evidence/test-camera-capture.txt"
           adb shell cmd virtual_camera disable_test_camera > "$evidence/test-camera-disable.txt" 2>&1
           wait_for_camera absent "$evidence/camera-service-unregistered.txt"
           grep -Eq "$baseline" "$evidence/camera-service-unregistered.txt"
+          capture 0 "$evidence/baseline-camera-capture.txt" false
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
