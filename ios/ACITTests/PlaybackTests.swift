@@ -148,7 +148,7 @@ final class PlaybackTests: XCTestCase {
     }
 
     func testAVCTrackRotationShapesTheFrameAtTheNativeConsumer() async throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-rotated", withExtension: "mp4"))
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "split-color-rotated", withExtension: "mp4"))
         for (width, height, expectBlackEdge) in [(48, 64, false), (64, 48, true)] {
             let config = PlaybackConfig(source: .video(url), width: width, height: height, fps: 15,
                                         loop: false, quarterTurns: 0, mirror: false, fill: false)
@@ -162,14 +162,18 @@ final class PlaybackTests: XCTestCase {
                     XCTAssertEqual(frame.sequence, 0)
                     XCTAssertEqual(frame.presentation_ns, 0)
                     let rgba = try XCTUnwrap(frame.rgba)
-                    for (x, y, expectBlack) in [(width / 2, height / 2, false), (3, 3, expectBlackEdge)] {
+                    let samples: [(Int, Int, Int?)] = [
+                        (width / 2, height / 4, 0), (width / 2, height * 3 / 4, 2),
+                        (3, 3, expectBlackEdge ? nil : 0),
+                    ]
+                    for (x, y, channel) in samples {
                         let start = y * frame.row_stride + x * 4
-                        if expectBlack {
-                            XCTAssertTrue((0..<3).allSatisfy { rgba[start + $0] == 0 })
-                        } else {
-                            XCTAssertGreaterThan(rgba[start], 190)
+                        if let channel {
+                            XCTAssertGreaterThan(rgba[start + channel], 190)
                             XCTAssertLessThan(rgba[start + 1], 55)
-                            XCTAssertLessThan(rgba[start + 2], 55)
+                            XCTAssertLessThan(rgba[start + (2 - channel)], 55)
+                        } else {
+                            XCTAssertTrue((0..<3).allSatisfy { rgba[start + $0] == 0 })
                         }
                         XCTAssertEqual(rgba[start + 3], 255)
                     }

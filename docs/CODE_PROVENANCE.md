@@ -38,3 +38,16 @@ ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=0.4 \
   -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 15 -threads 1 -movflags +faststart \
   android/app/src/androidTest/assets/red-blue.mp4
 ```
+
+The 1-second `split-color-rotated.mp4` fixture encodes blue on the left and red on the right. Its display matrix turns the frame counterclockwise, placing red above blue. Android and iOS verify the resulting colors at the native consumer. The committed SHA-256 is `cd4e025320ee6823ff64de16de7395ca0a44749a9d4652fc89315ec7e23a1e68`.
+
+```sh
+mkdir -p build
+ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=1 \
+  -vf 'drawbox=x=0:y=0:w=iw/2:h=ih:color=blue:t=fill' -an -c:v libx264 \
+  -profile:v baseline -pix_fmt yuv420p -threads 1 -movflags +faststart \
+  build/avc-split-color.mp4
+ffmpeg -v error -display_rotation 90 -i build/avc-split-color.mp4 \
+  -map 0:v:0 -c copy -movflags +faststart \
+  android/app/src/androidTest/assets/split-color-rotated.mp4
+```

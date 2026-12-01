@@ -199,20 +199,24 @@ internal object PlaybackFixture {
     private fun verifyRotatedVideo(context: Context, assets: Context) {
         val uri = insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
             "acit-rotated.mp4", "video/mp4") { output ->
-            assets.assets.open("red-rotated.mp4").use { it.copyTo(output) }
+            assets.assets.open("split-color-rotated.mp4").use { it.copyTo(output) }
         }
         try {
             FrameSource.open(context, uri, 48, 64, requireSequentialVideo = true).use { source ->
                 check(source.trackQuarterTurns % 2 == 1) { "The fixture track did not report a 90° orientation." }
             }
-            val portrait = capture(context, uri, 3, 3, requireSequential = true, outputWidth = 48, outputHeight = 64)
+            val top = capture(context, uri, 3, 3, requireSequential = true, outputWidth = 48, outputHeight = 64)
+            val bottom = capture(context, uri, 24, 52, requireSequential = true, outputWidth = 48, outputHeight = 64)
             val letterbox = capture(context, uri, 3, 3, requireSequential = true, outputWidth = 64, outputHeight = 48)
             val userRotation = capture(context, uri, 3, 3, requireSequential = true, quarterTurns = 1,
                 outputWidth = 64, outputHeight = 48)
             check(letterbox == Color.BLACK) { "Track rotation did not letterbox the landscape output." }
-            for (pixel in listOf(portrait, userRotation)) {
-                check(Color.red(pixel) > 190 && Color.green(pixel) < 55 && Color.blue(pixel) < 55) {
-                    "The rotated AVC fixture did not cover the expected corner."
+            check(Color.red(top) > 190 && Color.green(top) < 55 && Color.blue(top) < 55) {
+                "The rotated portrait frame did not place red at the top."
+            }
+            for (pixel in listOf(bottom, userRotation)) {
+                check(Color.blue(pixel) > 190 && Color.green(pixel) < 55 && Color.red(pixel) < 55) {
+                    "The track and user rotations did not place blue in the expected region."
                 }
             }
         } finally {

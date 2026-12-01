@@ -782,6 +782,13 @@
 - **Phương án khác.** Xoay riêng bitmap đã giải mã sẽ cần thêm buffer trung gian trước bước fit, fill hoặc mirror.
 - **Bằng chứng.** [ADR](ADR/0003-android-sequential-video.md), [probe RGBA](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [MediaFormat](https://developer.android.com/reference/android/media/MediaFormat#KEY_ROTATION).
 
+## 2026-12-01 — Xác minh chiều xoay bằng fixture hai màu
+
+- **Phạm vi.** Probe xoay track AVC trên Android và iOS.
+- **Quyết định.** Dùng cùng clip với nửa trái xanh, nửa phải đỏ và display matrix xoay ngược chiều kim đồng hồ 90°. Đối chiếu màu trên và dưới sau khi giải mã. Android còn đối chiếu góc quay đối chiều do người dùng chọn.
+- **Lý do.** Clip đỏ đồng nhất cho biết kích thước và vùng đệm sau xoay 90°, nhưng cho cùng pixel nếu xoay ngược chiều.
+- **Bằng chứng.** [Lệnh tạo và checksum](CODE_PROVENANCE.md), [probe Android](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [XCTest](../ios/ACITTests/PlaybackTests.swift).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.
