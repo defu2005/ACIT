@@ -1,6 +1,14 @@
 name: AOSP Cuttlefish lab
 on:
   workflow_dispatch:
+    inputs:
+      gpu_mode:
+        description: Cuttlefish GPU backend
+        type: choice
+        default: drm_virgl
+        options:
+          - drm_virgl
+          - guest_swiftshader
   push:
     branches: ['codex/acit-cross-platform']
     paths: ['.github/workflows/cuttlefish-lab.yml']
@@ -74,11 +82,15 @@ jobs:
           curl --fail --silent --show-error --location --retry 2 --max-time 120 --output "$package" "$url"
           echo "1104dca43de1cdbe59060338757c31a03970e8db36316f2d5eeff80385dd23f8  $package" | sha256sum -c
           sudo apt-get update
-          sudo apt-get install -y "$package" qemu-system-x86 2>&1 | tee evidence/host-install.txt
+          sudo apt-get install -y "$package" qemu-system-x86 qemu-system-gui libegl-mesa0 libgl1-mesa-dri \
+            2>&1 | tee evidence/host-install.txt
           qemu-system-x86_64 --version | tee evidence/qemu-version.txt
+          ls -l /dev/dri > evidence/host-dri.txt 2>&1 || true
           sudo systemctl start cuttlefish-host-resources.service
           sudo systemctl status --no-pager cuttlefish-host-resources.service | tee evidence/host-service.txt
       - name: Boot userdebug and check the framework provider
+        env:
+          GPU_MODE: ${{ inputs.gpu_mode || 'drm_virgl' }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/acit-cuttlefish"
@@ -94,7 +106,8 @@ jobs:
             run_cuttlefish timeout 45 ./bin/stop_cvd > "$evidence/stop-cvd.txt" 2>&1 || true
           }
           trap collect_and_stop EXIT
-          run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode=guest_swiftshader \
+          printf 'gpu_mode=%s\n' "$GPU_MODE" >> "$evidence/build.txt"
+          run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode="$GPU_MODE" \
             --vm_manager=qemu_cli --qemu_binary_dir=/usr/bin --console=true \
             --enable_wifi=false --report_anonymous_usage_stats=n \
             2>&1 | tee "$evidence/launch-cvd.txt"
