@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Thử Gfxstream với QEMU theo manifest Cuttlefish
+
+- **Phạm vi.** Lab Virtual Camera trên bản AOSP 16968706.
+- **Quyết định.** Dùng chế độ ANGLE trong guest và SwiftShader trên host với QEMU, Rutabaga và Gfxstream lấy từ revision `36047322` trong manifest. CI kiểm tra checksum và tùy chọn thiết bị trước khi boot.
+- **Lý do.** Guest SwiftShader boot được nhưng fixture trả lỗi 95. Virgl cần DRM render node mà runner hiện có thiếu. QEMU 10.2.90 của AOSP có cả hai tùy chọn Rutabaga mà launcher của bản này dùng.
+- **Bằng chứng.** [QEMU theo manifest](https://android.googlesource.com/device/google/cuttlefish_vmm/+/360473222a8700b6a935054b0c882cfbc2ba5701/qemu/) · [Workflow lab](../.github/workflows/cuttlefish-lab.yml). Boot và capture với cấu hình mới đang chờ chạy.
+
 ## 2026-12-01 — Kiểm tra codec cho benchmark bằng track thực
 
 - **Phạm vi.** Benchmark AVC Android ở ba cấu hình kích thước và FPS.
