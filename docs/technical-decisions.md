@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Nhả reader iOS trước khi lặp video
+
+- **Phạm vi.** Lặp lại nguồn AVC qua AVAssetReader.
+- **Quyết định.** Đóng và nhả reader cùng các mẫu của vòng cũ trước khi khởi tạo vòng mới. Giữ nguyên session native để số thứ tự và đồng hồ đầu ra chạy liên tục.
+- **Lý do.** Hai reader chồng thời gian sống có thể tranh tài nguyên decoder và giữ các pixel buffer của vòng cũ trong lúc nạp track. Việc nhả reader phải xảy ra cả khi mở lại bị hủy hoặc lỗi.
+- **Bằng chứng.** [Luồng phát iOS](../ios/ACIT/Playback.swift) · [XCTest kiểm tra hai lần lặp](../ios/ACITTests/PlaybackTests.swift).
+
 ## 2026-12-01 — Thử Gfxstream với QEMU theo manifest Cuttlefish
 
 - **Phạm vi.** Lab Virtual Camera trên bản AOSP 16968706.

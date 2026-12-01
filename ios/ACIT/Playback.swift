@@ -209,9 +209,9 @@ enum Playback {
 
         let scoped = config.source.url?.startAccessingSecurityScopedResource() ?? false
         defer { if scoped { config.source.url?.stopAccessingSecurityScopedResource() } }
-        var source = try await config.source.open(width: config.width, height: config.height,
-                                                  videoPixelFormat: videoPixelFormat)
-        defer { source.close() }
+        var source: (any FrameSource)? = try await config.source.open(
+            width: config.width, height: config.height, videoPixelFormat: videoPixelFormat)
+        defer { source?.close() }
 
         let clock = ContinuousClock()
         let period = Duration.nanoseconds(1_000_000_000 / config.fps)
@@ -247,14 +247,15 @@ enum Playback {
                 var reuseBitmap = false
                 var renderedOpaqueVideo = false
                 if directBars == nil {
-                    var frame = try source.frame(at: CMTime(value: Int64(position), timescale: Int32(config.fps)))
+                    var frame = try source?.frame(at: CMTime(value: Int64(position), timescale: Int32(config.fps)))
                     if frame == nil && config.loop {
-                        let replacement = try await config.source.open(width: config.width, height: config.height,
-                                                                       videoPixelFormat: videoPixelFormat)
-                        source.close()
-                        source = replacement
+                        source?.close()
+                        source = nil
+                        source = try await config.source.open(width: config.width, height: config.height,
+                                                              videoPixelFormat: videoPixelFormat)
+                        try Task.checkCancellation()
                         position = 0
-                        frame = try source.frame(at: .zero)
+                        frame = try source?.frame(at: .zero)
                     }
                     guard let frame else { return }
                     if onFrameTiming != nil { sourceEnd = DispatchTime.now().uptimeNanoseconds }

@@ -209,14 +209,14 @@ final class PlaybackTests: XCTestCase {
                         XCTAssertLessThan(bytes[center + 1], 55, "Frame \(sequence)")
                         XCTAssertEqual(bytes[center + 3], 255)
                         sequence += 1
-                        if sequence == 13 { throw SinkError.verifiedLoop }
+                        if sequence == 25 { throw SinkError.verifiedLoop }
                     }
                 }
-                XCTAssertFalse(loop, "Loop ended before returning to the red frames.")
+                XCTAssertFalse(loop, "Playback ended before completing two rewinds.")
             } catch SinkError.verifiedLoop {
                 XCTAssertTrue(loop, "The non-looping source continued beyond EOF.")
             }
-            XCTAssertEqual(count.withLock { $0 }, loop ? 13 : 12)
+            XCTAssertEqual(count.withLock { $0 }, loop ? 25 : 12)
         }
     }
 
