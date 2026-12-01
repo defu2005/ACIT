@@ -14,7 +14,8 @@ import check_camera_lab
 class CameraLabTest(unittest.TestCase):
     def verify(self, label, *, service_found=True, virtual_id="v1000", build_type="userdebug",
                baseline_camera_id=None, baseline_provider="internal", mapped_device_id=None,
-               connected_camera_id="v1000", preexisting_connect=False):
+               connected_camera_id="v1000", preexisting_connect=False, native_time=66_666_666,
+               rgb="250,0,0"):
         properties = {
             "ro.build.fingerprint": "test/fingerprint",
             "ro.build.type": build_type,
@@ -62,8 +63,10 @@ class CameraLabTest(unittest.TestCase):
                 self.assertEqual(camera_id, baseline_camera_id)
                 self.assertEqual(expect_red, "false")
             return CompletedProcess([], 0,
-                f"INSTRUMENTATION_RESULT: stream=PASS: camera2 consumer camera={camera_id} frames=3 "
-                "center YUV=80,90,240 orientation=0 jpeg=640x480 decoded=true jpeg_RGB=250,0,0\n"
+                f"INSTRUMENTATION_RESULT: stream=PASS: camera2 consumer camera={camera_id} 640x480 "
+                f"frames=3 timestamp_ns=70000000 center YUV=80,90,240 native_sequence=2 "
+                f"native_presentation_ns={native_time} preview_resumed_ns=200000000 "
+                f"jpeg=640x480 jpeg_timestamp_ns=150000000 jpeg_RGB={rgb}\n"
                 f"{identity}"
                 "INSTRUMENTATION_CODE: -1\n")
 
@@ -125,6 +128,14 @@ class CameraLabTest(unittest.TestCase):
     def test_rejects_a_preexisting_connection_event(self):
         with self.assertRaisesRegex(RuntimeError, "opening HAL camera v1000"):
             self.verify("stale-capture", mapped_device_id=5, preexisting_connect=True)
+
+    def test_rejects_invalid_native_timing(self):
+        with self.assertRaisesRegex(RuntimeError, "did not pass"):
+            self.verify("missing-time", native_time=0)
+
+    def test_rejects_the_wrong_fixture_color_even_after_pass(self):
+        with self.assertRaisesRegex(RuntimeError, "unexpected fixture pixels"):
+            self.verify("wrong-color", rgb="0,0,250")
 
 
 if __name__ == "__main__":

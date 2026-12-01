@@ -804,6 +804,13 @@
 - **Bằng chứng.** [Mã nguồn](../ios/ACIT/FrameSource.swift), [log lỗi ban đầu](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549321), [fixture và lệnh tạo](CODE_PROVENANCE.md).
 - **Phép kiểm tra bổ sung.** XCTest dựng clip sang đích ngang với một góc xoay người dùng 90° theo chiều kim đồng hồ. Ca này yêu cầu màu trở về vị trí mã hóa ban đầu, xanh bên trái và đỏ bên phải. [XCTest](../ios/ACITTests/PlaybackTests.swift).
 
+## 2026-12-01 — Xác minh dữ liệu đầu nhận Camera2 trong log lab
+
+- **Phạm vi.** Trình kiểm tra Camera2 của AOSP/Cuttlefish và AVD.
+- **Quyết định.** Yêu cầu một dòng kết quả và một mã thành công. Kiểm tra kích thước, số thứ tự và timestamp native, miền giá trị YUV/RGB và ngưỡng đỏ của fixture.
+- **Lý do.** Mã thành công và tên các trường chưa đủ chứng minh JPEG và khung tại đầu nhận có đúng pixel.
+- **Bằng chứng.** [Trình kiểm tra](../tools/check_camera_lab.py), [kiểm thử host](../tests/camera_lab_test.py), [log AVD](https://github.com/defu2005/ACIT/actions/runs/46560506197/job/142346457990).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

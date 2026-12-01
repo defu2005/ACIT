@@ -102,15 +102,26 @@ def check_capture(serial, camera_id, log, expect_red, virtual_device_id=None):
         "org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation", timeout=150,
     )
     log.write_text(result.stdout, encoding="utf-8")
-    passed = re.search(r"^INSTRUMENTATION_CODE: -1$", result.stdout, re.MULTILINE)
-    selected = re.search(
+    codes = re.findall(r"^INSTRUMENTATION_CODE: (-?[0-9]+)$", result.stdout, re.MULTILINE)
+    captures = list(re.finditer(
         rf"^(?:INSTRUMENTATION_RESULT: stream=)?PASS: camera2 consumer camera={re.escape(camera_id)} "
-        r".*center YUV=[0-9,]+ .*jpeg=[0-9]+x[0-9]+ .*jpeg_RGB=[0-9,]+$",
+        r"[1-9][0-9]*x[1-9][0-9]* frames=3 timestamp_ns=[1-9][0-9]* "
+        r"center YUV=(?P<yuv>[0-9]{1,3}(?:,[0-9]{1,3}){2}) "
+        r"native_sequence=(?P<sequence>[0-9]+) native_presentation_ns=[1-9][0-9]* "
+        r"[^\n]*jpeg=[1-9][0-9]*x[1-9][0-9]* [^\n]*jpeg_RGB=(?P<rgb>[0-9]{1,3}(?:,[0-9]{1,3}){2})$",
         result.stdout, re.MULTILINE,
-    )
+    ))
     fixture = "red " if expect_red else ""
-    if result.returncode != 0 or not passed or not selected:
+    if result.returncode != 0 or codes != ["-1"] or len(captures) != 1:
         raise RuntimeError(f"Camera {camera_id} did not pass the {fixture}YUV and JPEG checks. See {log}.")
+    capture = captures[0]
+    y, u, v = map(int, capture["yuv"].split(","))
+    red, green, blue = map(int, capture["rgb"].split(","))
+    if int(capture["sequence"]) < 2 or max(y, u, v, red, green, blue) > 255:
+        raise RuntimeError(f"Camera {camera_id} reported invalid sequence or pixel values. See {log}.")
+    if expect_red and not (40 <= y <= 120 and 55 <= u <= 130 and v >= 185 and v - u >= 65
+                           and red >= 175 and green <= 75 and blue <= 75):
+        raise RuntimeError(f"Camera {camera_id} reported unexpected fixture pixels. See {log}.")
     consumer_pid = None
     if virtual_device_id is not None:
         identity = re.search(
