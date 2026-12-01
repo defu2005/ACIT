@@ -59,7 +59,10 @@ class CameraInstrumentation : Instrumentation() {
                         targetContext, foreground.previewSurface.get(10, TimeUnit.SECONDS),
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed,
                     )
-                    "camera2" -> CameraFixture.verify(cameraContext, facing, expectRed, cameraId)
+                    "camera2" -> NativeYuvConsumer().use { consumer ->
+                        CameraFixture.verify(cameraContext, facing, expectRed, cameraId,
+                            inspectYuv = consumer::inspect)
+                    }
                     "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
                     "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed)
                     "camera2-record" -> Camera2Recording.verify(targetContext, facing, expectRed)

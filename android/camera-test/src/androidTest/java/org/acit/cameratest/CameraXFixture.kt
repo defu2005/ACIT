@@ -32,8 +32,8 @@ internal object CameraXFixture {
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         val photo = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
         val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-        var previousTimestamp = 0L
         var count = 0
+        val native = NativeYuvConsumer()
         try {
             analysis.setAnalyzer(executor) { image ->
                 image.use { frame ->
@@ -42,14 +42,11 @@ internal object CameraXFixture {
                             check(frame.format == ImageFormat.YUV_420_888 && frame.planes.size == 3)
                             check(frame.width > 0 && frame.height > 0)
                             val timestamp = frame.imageInfo.timestamp
-                            check(timestamp > previousTimestamp) { "CameraX timestamps did not advance" }
-                            previousTimestamp = timestamp
-                            val y = center(frame, 0)
-                            val u = center(frame, 1)
-                            val v = center(frame, 2)
+                            val (y, u, v, nativeEvidence) = native.inspect(frame)
                             if ((!expectRed || isRedFixtureYuv(y, u, v)) && ++count == 3) {
                                 frames.complete("analysis=${frame.width}x${frame.height} frames=$count " +
-                                    "timestamp_ns=$timestamp center_YUV=$y,$u,$v rotation=${frame.imageInfo.rotationDegrees}")
+                                    "timestamp_ns=$timestamp center_YUV=$y,$u,$v " +
+                                    "rotation=${frame.imageInfo.rotationDegrees}$nativeEvidence")
                             }
                         } catch (failure: Exception) {
                             frames.completeExceptionally(failure)
@@ -105,17 +102,13 @@ internal object CameraXFixture {
                     provider.unbind(preview, analysis, photo)
                 }
             } finally {
-                executor.shutdown()
-                check(executor.awaitTermination(5, TimeUnit.SECONDS)) { "CameraX callbacks did not drain" }
+                try {
+                    executor.shutdown()
+                    check(executor.awaitTermination(5, TimeUnit.SECONDS)) { "CameraX callbacks did not drain" }
+                } finally {
+                    native.close()
+                }
             }
         }
-    }
-
-    private fun center(image: ImageProxy, index: Int): Int {
-        val plane = image.planes[index]
-        val scale = if (index == 0) 1 else 2
-        val offset = plane.buffer.position() + image.height / (2 * scale) * plane.rowStride +
-            image.width / (2 * scale) * plane.pixelStride
-        return plane.buffer.get(offset).toInt() and 0xff
     }
 }

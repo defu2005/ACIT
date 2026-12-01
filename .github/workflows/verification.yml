@@ -251,7 +251,13 @@ jobs:
             timeout 150 adb shell am instrument -w -r -e facing "$facing" -e expect_red "$red" -e camera_api "$api" \
               org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tee "$log" &&
               grep -q 'INSTRUMENTATION_CODE: -1' "$log" &&
-              grep -q "PASS: $api consumer" "$log"
+              grep -q "PASS: $api consumer" "$log" || return 1
+            case "$api" in
+              camera2|camerax|ndk)
+                grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) ' "$log" &&
+                  grep -Eq 'native_presentation_ns=[1-9][0-9]* ' "$log"
+                ;;
+            esac
           }
           install_camera_test() {
             adb install -r -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk

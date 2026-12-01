@@ -19,6 +19,8 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 internal object CameraFixture {
+    data class YuvSample(val y: Int, val u: Int, val v: Int, val nativeEvidence: String = "")
+
     fun cameraId(manager: CameraManager, facing: Int): String? =
         manager.cameraIdList.firstOrNull {
             manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == facing
@@ -56,6 +58,7 @@ internal object CameraFixture {
     @Suppress("DEPRECATION")
     fun verify(
         context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null, interrupt: Boolean = false,
+        inspectYuv: ((Image) -> YuvSample)? = null,
     ): String {
         val manager = context.getSystemService(CameraManager::class.java)
         val id = if (requestedId != null) {
@@ -102,16 +105,15 @@ internal object CameraFixture {
                         check(image.format == ImageFormat.YUV_420_888 && image.planes.size == 3)
                         check(image.timestamp > previousTimestamp) { "Camera timestamp did not advance" }
                         previousTimestamp = image.timestamp
-                        val y = center(image, 0)
-                        val u = center(image, 1)
-                        val v = center(image, 2)
+                        val (y, u, v, nativeEvidence) = inspectYuv?.invoke(image)
+                            ?: YuvSample(center(image, 0), center(image, 1), center(image, 2))
                         val isRed = y in 40..120 && u in 55..130 && v >= 185 && v - u >= 65
                         if (!expectRed || isRed) {
                             if (image.timestamp >= resumedStart) resumed.complete(image.timestamp)
                             received++
                             if (received == 3) {
                                 observed.complete("camera=$id ${size.width}x${size.height} " +
-                                    "frames=$received timestamp_ns=${image.timestamp} center YUV=$y,$u,$v")
+                                    "frames=$received timestamp_ns=${image.timestamp} center YUV=$y,$u,$v$nativeEvidence")
                             }
                         }
                     }

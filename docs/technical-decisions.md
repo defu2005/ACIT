@@ -667,3 +667,11 @@
 - **Quyết định.** Khi cài APK báo dịch vụ `package` mất kết nối hoặc vắng mặt, khởi động lại cùng máy ảo một lần và lưu log từng lần. Kiểm tra trang nhớ và instrumentation trên máy ảo đã cài đủ APK.
 - **Lý do.** Job ghi nhận `system_server` dừng trước khi instrumentation bắt đầu. Giới hạn lần thử giữ cho lỗi APK và lỗi kiểm thử tiếp tục làm CI thất bại.
 - **Bằng chứng.** [Log job](https://github.com/defu2005/ACIT/actions/runs/46539826636/job/142275284216), [logcat và hiện trạng bộ nhớ](https://github.com/defu2005/ACIT/actions/runs/46539826636/artifacts/15437142553), [workflow](../.github/workflows/verification.yml).
+
+## 2026-12-01 — Dùng chung đầu nhận YUV cho Camera2, CameraX và NDK
+
+- **Phạm vi.** Probe YUV trong APK camera-test.
+- **Quyết định.** Truyền ba vùng đọc được của `ByteBuffer` qua JNI khi ảnh còn mở. Dùng đầu nhận native của probe NDK để kiểm tra kích thước, pixel giữa ảnh, số thứ tự và thời gian từ cảm biến.
+- **Lý do.** Core có thể kiểm tra trực tiếp plane có padding và chroma đan xen. Kết quả ghi được tại cùng đầu nhận cho cả ba API camera.
+- **Phương án khác.** Chuẩn hóa ảnh qua bitmap hoặc mảng byte trước JNI sẽ thêm sao chép và thay đổi bố cục cần kiểm tra.
+- **Bằng chứng.** [Consumer Kotlin](../android/camera-test/src/androidTest/java/org/acit/cameratest/NativeYuvConsumer.kt), [JNI](../android/camera-test/src/main/cpp/ndk_camera.cpp), [workflow](../.github/workflows/verification.yml).

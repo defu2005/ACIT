@@ -324,6 +324,52 @@ void preview(JNIEnv *env, const char *id, jobject input, jobject inspect) {
 
 }  // namespace
 
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_acit_cameratest_NativeCamera_createYuv(JNIEnv *, jobject, jint width, jint height) {
+    auto *session = acit_create();
+    if (acit_start_format(session, width, height, 30, ACIT_YUV_420_888) != ACIT_OK) {
+        acit_destroy(session);
+        return 0;
+    }
+    return reinterpret_cast<intptr_t>(session);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_org_acit_cameratest_NativeCamera_inspectYuv(JNIEnv *env, jobject, jlong handle, jobjectArray buffers,
+                                                jintArray layout, jint width, jint height, jlong sequence,
+                                                jlong presentation_ns) {
+    auto *session = reinterpret_cast<acit_session *>(static_cast<intptr_t>(handle));
+    if (!session || !buffers || !layout || env->GetArrayLength(buffers) != 3 ||
+        env->GetArrayLength(layout) != 6) return -ACIT_INVALID;
+    std::array<jint, 6> strides{};
+    env->GetIntArrayRegion(layout, 0, strides.size(), strides.data());
+    if (env->ExceptionCheck()) return -ACIT_INVALID;
+    std::array<acit_plane, 3> planes{};
+    for (jsize index = 0; index < static_cast<jsize>(planes.size()); ++index) {
+        const auto buffer = env->GetObjectArrayElement(buffers, index);
+        if (!buffer) return -ACIT_INVALID;
+        const auto *data = static_cast<const uint8_t *>(env->GetDirectBufferAddress(buffer));
+        const jlong bytes = env->GetDirectBufferCapacity(buffer);
+        env->DeleteLocalRef(buffer);
+        const jint row = strides[2 * index];
+        const jint pixel = strides[2 * index + 1];
+        if (!data || bytes <= 0 || row <= 0 || pixel <= 0) return -ACIT_INVALID;
+        planes[index] = {data, static_cast<size_t>(bytes), static_cast<size_t>(row), static_cast<size_t>(pixel)};
+    }
+    Sample sample{static_cast<uint32_t>(width), static_cast<uint32_t>(height),
+                  static_cast<uint64_t>(sequence), presentation_ns};
+    const auto result = acit_deliver_planes_at(session, planes.data(), planes.size(), presentation_ns,
+                                               inspect, &sample);
+    if (result != ACIT_OK) return -result;
+    const auto [y, u, v] = sample.center;
+    return (y << 16) | (u << 8) | v;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_acit_cameratest_NativeCamera_closeYuv(JNIEnv *, jobject, jlong handle) {
+    acit_destroy(reinterpret_cast<acit_session *>(static_cast<intptr_t>(handle)));
+}
+
 extern "C" JNIEXPORT jobject JNICALL
 Java_org_acit_cameratest_NativeCamera_verify(JNIEnv *env, jobject, jboolean front, jboolean expect_red) {
     try {
