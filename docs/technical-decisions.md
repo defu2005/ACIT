@@ -743,6 +743,7 @@
 - **Lý do.** Hàng đợi mặc định có một vị trí chờ, nên một lượt push mới có thể thay job đang đợi và làm mất bằng chứng gắn với SHA đó.
 - **Phương án khác.** Đợi job bắt đầu rồi mới push duy trì bằng chứng nhưng trì hoãn các commit sẵn sàng.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [cú pháp GitHub](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency#example-queueing-multiple-pending-runs).
+- **Kiểm chứng.** API Concurrency Groups ghi nhận job Android `142334645908` đang chạy, với cả `142338981308` và `142340566067` cùng ở trạng thái chờ sau lượt push `371e87b`. [Lượt CI mới](https://github.com/defu2005/ACIT/actions/runs/46558790527).
 
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
