@@ -46,7 +46,7 @@ The hosted workflow also calls `xcodebuild build-for-testing` with the `iphoneos
 
 GitHub Actions runs one Android job at a time per ref. New Android jobs join the queue alongside jobs already waiting, so intermediate verification commits can retain their own emulator evidence. [GitHub Actions concurrency queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency#example-queueing-multiple-pending-runs)
 
-The Android job also assembles an unsigned release APK. It saves APK SHA-256 checksums and verifies both debug APK signatures. The 16 KB ZIP check covers all three packages. The ELF gate covers every packaged playback library and the owned camera-test library. The job checks that both shipped ABIs are present and compares packaged libyuv notices with the repository copies.
+The Android job also assembles an unsigned release APK. It saves APK SHA-256 checksums and verifies both debug APK signatures. The 16 KB ZIP check covers both playback packages and the camera-test debug APK. The ELF gate covers every packaged playback library and the owned camera-test library. The job checks both shipped ABIs, rejects a separate `libyuv.so` in the playback APKs and compares the packaged libyuv and Kotlin notices with the repository copies.
 
 The packaging audit saves both playback manifests using `apkanalyzer`. It verifies the private consumer and its separate process in debug. The release package must be non-debuggable, with the debug service and camera/microphone permissions absent. CI also saves the release runtime graph and both instrumentation graphs, and fails on unresolved modules. [APK Analyzer](https://developer.android.com/tools/apkanalyzer)
 
