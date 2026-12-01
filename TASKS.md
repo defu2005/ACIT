@@ -2,7 +2,7 @@
 
 | ID | Description | Priority | Status | Dependencies | Acceptance | Implementation / evidence | Blocker |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| R01 | Research and reuse review | P0 | PARTIAL | Upstream sources | Exact revisions and dispositions, build/license checks for adopted components | [Research](docs/OPEN_SOURCE_RESEARCH.md), [provenance](docs/CODE_PROVENANCE.md) | Wider ecosystem and upstream source audit pending |
+| R01 | Research and reuse review | P0 | PARTIAL | Upstream sources | Exact revisions and dispositions, build/license checks for adopted components | [Research](docs/OPEN_SOURCE_RESEARCH.md), [provenance](docs/CODE_PROVENANCE.md) | Full transitive license audit and builds on the selected AOSP manifest pending |
 | C01 | Multi-platform CI and evidence | P0 | VERIFIED | GitHub Actions, SDKs, KVM | Release/sanitized host tests, mobile jobs and commit-linked evidence | [Full hosted run](https://github.com/defu2005/ACIT/actions/runs/46395161617), [CI guide](docs/BUILD.md#continuous-integration) | Physical devices have separate acceptance tasks |
 | H01 | Native shared RGBA core | P0 | VERIFIED | C++20, CMake | Lifecycle, callback data and timestamp assertions | `core/`, [H01–H03](docs/TEST_REPORT.md) | Additional formats outside this slice |
 | H05 | Multi-plane frame contract | P0 | VERIFIED (host) | C++20, CMake | For all six formats, validate bounds and verify bytes, resolution, sequence and timestamp at the consumer | [Native API](docs/API_REFERENCE.md), [host test](tests/session_test.cpp) | Android and iOS producers still use the RGBA bridge |

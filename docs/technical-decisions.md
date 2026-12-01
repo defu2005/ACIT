@@ -722,6 +722,14 @@
 - **Phương án khác.** Tăng giới hạn chờ hoặc thử lại tự động có thể che mất sự cố trước khi tìm được điều kiện tái hiện. Giữ nguyên 5 giây và kiểm tra pixel nghiêm ngặt.
 - **Kiểm chứng.** Kotlin biên dịch với API 35. Kết quả runtime của thay đổi đang chờ. [Job lỗi](https://github.com/defu2005/ACIT/actions/runs/46566344834/job/142366148188) · [Job qua cùng kiểm tra](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549455) · [Mã decoder](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt)
 
+## 2026-12-01 — Xác minh riêng hai đường camera trên Cuttlefish
+
+- **Phạm vi.** Nghiệm thu AOSP Virtual Camera và camera đối chứng trên Cuttlefish.
+- **Quyết định.** Dùng camera từ vendor HAL làm đối chứng, kiểm tra riêng đăng ký Binder và ID của framework Virtual Camera, rồi lấy ảnh từ từng ID.
+- **Lý do.** Cấu hình camera vendor trong sản phẩm Cuttlefish và đăng ký framework Virtual Camera nằm ở hai nhánh nguồn khác nhau. Chụp thành công từ camera mặc định chỉ xác nhận đường vendor.
+- **Phương án khác.** Chỉ dựa vào số camera nhìn thấy hoặc tên sản phẩm sẽ bỏ qua ánh xạ ID theo thiết bị ảo.
+- **Kiểm chứng.** Đã đọc cấu hình Cuttlefish, giao diện AIDL và mã đăng ký, session, renderer tại các SHA đã ghi. Build và runtime lab đang chờ. [Kiểm tra lab](CAMERA_HAL_INJECTION.md) · [Nguồn và giấy phép](CODE_PROVENANCE.md)
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

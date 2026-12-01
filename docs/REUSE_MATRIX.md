@@ -12,7 +12,8 @@
 | Android Camera Samples and AndroidX Media | REFERENCE ONLY | Neither is required for the current application path. |
 | AndroidX CameraX 1.5.3 | REUSED | Camera2, Lifecycle, View and Video artifacts support preview, analysis, still capture and MP4 recording in the standalone test app. [Source and license](CODE_PROVENANCE.md) |
 | libyuv | REUSED | Pinned static library converts flexible YUV to Android RGBA. It supplies color matrices and platform-optimized conversion. |
-| AOSP provider | REFERENCE ONLY | Requires a separate controlled AOSP build and validation. |
+| AOSP Virtual Camera and Camera HAL AIDL | REFERENCE ONLY | Upstream Binder registration, stream handling and provider interface define the controlled lab targets. [Source review](OPEN_SOURCE_RESEARCH.md) |
+| Cuttlefish camera configuration | REFERENCE ONLY | The phone product's vendor camera supplies a distinct baseline. A matching lab image still needs to verify the upstream framework provider. [Source review](OPEN_SOURCE_RESEARCH.md) |
 | AOSP VirtualCameraDemo | REFERENCE ONLY | Its MediaPlayer producer can supply a video fixture on a provisioned virtual device. The privileged sample target requires a matching AOSP checkout and a companion association. |
 | System-wide camera replacement candidates | REJECTED | Exceeds the app-owned fixture boundary. |
 
