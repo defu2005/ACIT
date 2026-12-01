@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android job 142270297358](https://github.com/defu2005/ACIT/actions/runs/46538384541/job/142270297358) at `0d778e2` passed on API 29, API 35 and the API 35 guest with 16 KB pages. The independently installed camera-test APK verified three H.264 frames from shared memory on each guest. The test asserted that its PID and UID differed from the playback app's and checked the returned RGBA pixels, dimensions, sequence and presentation time. The APK manifest checks verified the debug receiver's signature permission and its absence from the playback release APK.
+
 [iOS job 142270297152](https://github.com/defu2005/ACIT/actions/runs/46538384541/job/142270297152) at `0d778e2` verified that 90° clockwise rotation moved the first and last synthetic bars to the top and bottom at the native RGBA consumer. The Simulator suite and unsigned arm64 device build passed.
 
 [Android job 142264211689](https://github.com/defu2005/ACIT/actions/runs/46536644983/job/142264211689) at `d4b0f3a` passed on API 29, API 35 and the API 35 guest with 16 KB pages. The headless RGBA consumer checked both pixel locations for the 90° clockwise synthetic bars on each guest. The playback test also verified the rotated H.264 fixture through the compatibility path.
