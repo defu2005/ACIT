@@ -36,6 +36,8 @@ targets:
         buildPhase: resources
       - path: ../android/app/src/androidTest/assets/split-color-rotated.mp4
         buildPhase: resources
+      - path: fixtures/red-blue-longer-audio.mp4
+        buildPhase: resources
       - path: build/benchmark-assets
         optional: true
         buildPhase: resources

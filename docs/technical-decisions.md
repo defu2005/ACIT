@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Dùng thời lượng track video cho EOF trên iOS
+
+- **Phạm vi.** Phát và lặp video cục bộ bằng AVAssetReader.
+- **Quyết định.** Lấy thời lượng từ `AVAssetTrack.timeRange` của track video được chọn.
+- **Lý do.** Luồng chỉ giải mã video. Thời lượng toàn tệp có thể kéo dài do audio và làm lặp khung cuối trước khi phát lại từ đầu.
+- **Bằng chứng.** [Mã nguồn iOS](../ios/ACIT/FrameSource.swift) · [XCTest EOF và vòng lặp](../ios/ACITTests/PlaybackTests.swift) · [Nguồn fixture](CODE_PROVENANCE.md) · [Apple AVAssetTrack](https://developer.apple.com/documentation/avfoundation/avassettrack/timerange).
+
 ## 2026-12-01 — Báo trạng thái màn hình khóa trước khi chạy preview kiểm thử
 
 - **Phạm vi.** Camera1, CameraX và preview NDK của APK kiểm thử Android.

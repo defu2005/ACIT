@@ -189,7 +189,8 @@ final class PlaybackTests: XCTestCase {
     }
 
     func testSequentialVideoReachesEOFAndLoopPreservesOutputClock() async throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-blue", withExtension: "mp4"))
+        // This fixture carries 12 video frames and a longer audio track.
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red-blue-longer-audio", withExtension: "mp4"))
         for loop in [false, true] {
             let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 15,
                                         loop: loop, quarterTurns: 0, mirror: false, fill: false)

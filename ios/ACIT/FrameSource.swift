@@ -136,7 +136,7 @@ final class VideoSource: FrameSource {
         guard let track = try await asset.loadTracks(withMediaType: .video).first else {
             throw PlaybackError.invalidSource
         }
-        let duration = try await asset.load(.duration)
+        let duration = (try await track.load(.timeRange)).duration
         guard duration.isNumeric, CMTimeCompare(duration, .zero) > 0 else { throw PlaybackError.invalidSource }
         self.duration = duration
         let trackTransform = try await track.load(.preferredTransform)

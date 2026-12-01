@@ -32,7 +32,7 @@ ffmpeg -v error -display_rotation 90 -i android/app/src/androidTest/assets/red.m
   -map 0:v:0 -c copy -movflags +faststart -y android/app/src/androidTest/assets/red-rotated.mp4
 ```
 
-The 0.8-second `red-blue.mp4` timeline fixture is also generated with FFmpeg. It contains six red and six blue AVC frames and is used for sequential MediaCodec PTS and rewind checks on Android and AVAssetReader EOF and loop continuity on iOS. The committed fixture SHA-256 is `04f8774bbd935c17265678720cedfccd7c702e6908eff72ec7c8eede3c4a4caa`.
+The 0.8-second `red-blue.mp4` timeline fixture is also generated with FFmpeg. It contains six red and six blue AVC frames and is used for sequential MediaCodec PTS and rewind checks on Android. The committed fixture SHA-256 is `04f8774bbd935c17265678720cedfccd7c702e6908eff72ec7c8eede3c4a4caa`.
 
 ```sh
 ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=0.4 \
@@ -40,6 +40,14 @@ ffmpeg -v error -f lavfi -i color=red:s=64x48:r=15:d=0.4 \
   -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[out]' -map '[out]' \
   -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 15 -threads 1 -movflags +faststart \
   android/app/src/androidTest/assets/red-blue.mp4
+```
+
+The iOS EOF and loop fixture copies the same 12 AVC packets and adds 2 seconds of AAC silence. Its video track ends at 0.8 seconds. SHA-256 is `18ba178a50bb697429921a026670f5b739f20555c7cf852b014ea1fdd900040a`.
+
+```sh
+ffmpeg -v error -i android/app/src/androidTest/assets/red-blue.mp4 \
+  -f lavfi -t 2 -i 'anullsrc=r=48000:cl=mono' -map 0:v:0 -map 1:a:0 \
+  -c:v copy -c:a aac -movflags +faststart ios/fixtures/red-blue-longer-audio.mp4
 ```
 
 The 1-second `split-color-rotated.mp4` fixture encodes blue on the left and red on the right. Its display matrix turns the frame counterclockwise, placing red above blue. Android and iOS verify the resulting colors at the native consumer. The committed SHA-256 is `cd4e025320ee6823ff64de16de7395ca0a44749a9d4652fc89315ec7e23a1e68`.
