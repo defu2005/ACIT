@@ -340,7 +340,7 @@
 - **Quyết định.** Dùng Binder Messenger cho metadata và `SharedMemory` cho dữ liệu RGBA. Mỗi khung chờ phản hồi consumer trước khi ghi đè slot. Mapping consumer chỉ đọc và service debug không export.
 - **Lý do.** Cần xác minh pixel và timestamp tại PID riêng. Một slot giới hạn bộ nhớ và giữ thứ tự khi consumer xử lý chậm.
 - **Phương án khác.** Gửi mỗi khung trực tiếp qua Binder sẽ đưa dữ liệu ảnh vào buffer giao dịch. Dùng nhiều slot sẽ cần thêm giao thức quản lý quyền sở hữu.
-- **Bằng chứng.** [Service debug](../android/app/src/debug/java/org/acit/FrameConsumerService.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt) và [SharedMemory](https://developer.android.com/reference/android/os/SharedMemory). Runtime chờ CI.
+- **Bằng chứng.** [Service debug](../android/test-support/src/debug/java/org/acit/FrameConsumerService.kt), [instrumentation](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt), [kết quả CI](https://github.com/defu2005/ACIT/actions/runs/46520480654/job/142207568899) và [SharedMemory](https://developer.android.com/reference/android/os/SharedMemory).
 
 ## 2026-12-01 — Xác minh EOF và lặp video trên iOS
 
