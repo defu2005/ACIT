@@ -819,6 +819,14 @@
 - **Phương án khác.** Tăng timeout sẽ kéo dài thời gian đợi sau khi tiến trình phụ đã thoát.
 - **Kiểm chứng.** [Log và SHA-256 lần đầu](https://github.com/defu2005/ACIT/actions/runs/46574534768/artifacts/15452043895) · [Workflow](../.github/workflows/cuttlefish-lab.yml). Boot với cấu hình mới đang chờ.
 
+## 2026-12-01 — Khôi phục AVD 16 KB khi system_server crash giữa instrumentation
+
+- **Phạm vi.** Ca playback trên guest Android API 35 16 KB của CI.
+- **Quyết định.** Dùng chung một lần khởi động lại cho lỗi dịch vụ cài đặt hoặc thông báo instrumentation xác nhận hệ thống đã crash. Lưu log lần đầu và chạy lại đủ cổng page size, pixel và IPC.
+- **Lý do.** Với 6144 MB, guest báo 6072632 kB RAM và cài APK thành công. Logcat ghi `system_server` nhận SIGSEGV trước khi instrumentation báo hệ thống đã crash.
+- **Phương án khác.** Retry cho mọi lỗi instrumentation có thể che lỗi pixel, codec hoặc IPC. Chỉ retry theo dấu hiệu lỗi hạ tầng đã quan sát.
+- **Kiểm chứng.** [Logcat và cấu hình bộ nhớ](https://github.com/defu2005/ACIT/actions/runs/46570541839/artifacts/15452169477) · [Workflow](../.github/workflows/verification.yml). Kết quả CI với nhánh khôi phục mới đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

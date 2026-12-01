@@ -340,13 +340,13 @@ jobs:
             shift
             timeout 300 adb shell am instrument -w -r -e playback_fixtures true -e activity_fixture true \
               -e independent_consumer true "$@" \
-              org.acit.test/org.acit.FrameDeliveryInstrumentation | tee "$log"
-            grep -q 'INSTRUMENTATION_CODE: -1' "$log"
-            test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' "$log")" -eq 3
-            grep -Eq 'Separate camera-test APK process [1-9][0-9]* verified three shared-memory H.264 frames\. producer_uid=[1-9][0-9]* consumer_uid=[1-9][0-9]*\.' "$log"
-            grep -Fq 'ipc_layouts=RGBA8888:320x180,640x360 ipc_rejected=BGRA8888,1281x360.' "$log"
-            grep -Fq 'restored settings and the selected image URI on recreation, and rendered green pixels after restart' "$log"
-            grep -Fq 'Sequential playback applied H.264 track rotation and a user rotation.' "$log"
+              org.acit.test/org.acit.FrameDeliveryInstrumentation | tee "$log" &&
+            grep -q 'INSTRUMENTATION_CODE: -1' "$log" &&
+            test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' "$log")" -eq 3 &&
+            grep -Eq 'Separate camera-test APK process [1-9][0-9]* verified three shared-memory H.264 frames\. producer_uid=[1-9][0-9]* consumer_uid=[1-9][0-9]*\.' "$log" &&
+            grep -Fq 'ipc_layouts=RGBA8888:320x180,640x360 ipc_rejected=BGRA8888,1281x360.' "$log" &&
+            grep -Fq 'restored settings and the selected image URI on recreation, and rendered green pixels after restart' "$log" &&
+            grep -Fq 'Sequential playback applied H.264 track rotation and a user rotation.' "$log" &&
             grep -Fq 'Repeated start, pause and resume preserved playback sequence.' "$log"
           }
           boot video "$back_camera" emulated
@@ -435,20 +435,39 @@ jobs:
           avdmanager create avd --force --name acit-16k --path "$ANDROID_AVD_HOME/acit-16k.avd" \
             --package "$page_size_image" <<< no
           cat /proc/meminfo > evidence/meminfo-16k-host-before.txt
+          retries_used=0
+          restart_16k() {
+            retries_used=1
+            cleanup
+            boot page-size-16k-retry none none acit-16k "$page_size_ram_mb"
+          }
+          verify_16k() {
+            adb shell getconf PAGE_SIZE | tr -d '\r' | tee "evidence/$scenario-page-size.txt" &&
+              grep -Fxq '16384' "evidence/$scenario-page-size.txt" &&
+              adb shell cat /proc/meminfo > "evidence/$scenario-meminfo-before.txt" &&
+              verify_playback evidence/instrumentation-16k.txt
+          }
           boot page-size-16k-first none none acit-16k "$page_size_ram_mb"
           if ! install_playback_test 2>&1 | tee evidence/install-16k-first.txt; then
             if ! grep -Eq "Failure calling service package: Broken pipe|Can't find service: package" evidence/install-16k-first.txt; then
               exit 1
             fi
             echo '::notice::Restarting the 16 KB guest once after its package service died during installation.'
-            cleanup
-            boot page-size-16k-retry none none acit-16k "$page_size_ram_mb"
+            restart_16k
             install_playback_test 2>&1 | tee evidence/install-16k-retry.txt
           fi
-          adb shell getconf PAGE_SIZE | tr -d '\r' | tee evidence/page-size-16k.txt
-          grep -Fxq '16384' evidence/page-size-16k.txt
-          adb shell cat /proc/meminfo > evidence/meminfo-16k-before.txt
-          verify_playback evidence/instrumentation-16k.txt
+          if ! verify_16k; then
+            if (( retries_used )) || ! grep -Fq 'INSTRUMENTATION_ABORTED: System has crashed.' evidence/instrumentation-16k.txt; then
+              exit 1
+            fi
+            mv evidence/instrumentation-16k.txt evidence/instrumentation-16k-first-crash.txt
+            echo '::notice::Restarting the 16 KB guest once after instrumentation reported a system crash.'
+            restart_16k
+            install_playback_test 2>&1 | tee evidence/install-16k-retry.txt
+            verify_16k
+          fi
+          cp "evidence/$scenario-page-size.txt" evidence/page-size-16k.txt
+          cp "evidence/$scenario-meminfo-before.txt" evidence/meminfo-16k-before.txt
           exit "$failed"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
