@@ -730,6 +730,14 @@
 - **Phương án khác.** Chỉ dựa vào số camera nhìn thấy hoặc tên sản phẩm sẽ bỏ qua ánh xạ ID theo thiết bị ảo.
 - **Kiểm chứng.** Đã đọc cấu hình Cuttlefish, giao diện AIDL và mã đăng ký, session, renderer tại các SHA đã ghi. Build và runtime lab đang chờ. [Kiểm tra lab](CAMERA_HAL_INJECTION.md) · [Nguồn và giấy phép](CODE_PROVENANCE.md)
 
+## 2026-12-01 — Kiểm tra đổi hướng CameraX trong phiên đang chạy
+
+- **Phạm vi.** ImageAnalysis từ camera trước và sau trong APK kiểm thử độc lập.
+- **Quyết định.** Đổi hướng đích từ 0° sang 90° khi use case đang bind. So sánh metadata từng phía với CameraInfo và dùng cùng đầu nhận YUV native để kiểm tra pixel, số thứ tự và timestamp.
+- **Lý do.** Ca kiểm tra cũ ghi một giá trị hướng. Hai mẫu trong cùng phiên kiểm tra được việc cập nhật metadata và duy trì đầu nhận khi đổi hướng.
+- **Phương án khác.** Tạo lại use case sẽ kiểm tra khởi tạo theo hướng mới. Ca quay màn hình cần kiểm tra preview riêng.
+- **Kiểm chứng.** [Probe CameraX](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraXFixture.kt) · [Cổng CI](../.github/workflows/verification.yml) · [API CameraX](https://developer.android.com/reference/androidx/camera/core/ImageAnalysis#setTargetRotation(int)). Kết quả runtime đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

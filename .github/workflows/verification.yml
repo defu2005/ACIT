@@ -257,9 +257,13 @@ jobs:
               grep -q 'INSTRUMENTATION_CODE: -1' "$log" &&
               grep -q "PASS: $api consumer" "$log" || return 1
             case "$api" in
-              camera1|camera2|camerax|ndk)
+              camera1|camera2|ndk)
                 grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) ' "$log" &&
                   grep -Eq 'native_presentation_ns=[1-9][0-9]* ' "$log"
+                ;;
+              camerax)
+                grep -Eq 'rotation=(0|90|180|270) native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log" &&
+                  grep -Eq 'rotation_after=(0|90|180|270) native_sequence=([3-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log"
                 ;;
               camera2-switch|camera2-interrupt|unavailable)
                 local captures=1
