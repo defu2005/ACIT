@@ -2,6 +2,7 @@ package org.acit.cameratest
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
@@ -30,6 +31,14 @@ class CameraInstrumentation : Instrumentation() {
             }
             val expectRed = arguments?.getString("expect_red") == "true"
             val api = arguments?.getString("camera_api", "camera2") ?: "camera2"
+            when (api) {
+                "camera1", "camera1-record", "camerax", "ndk-preview" -> {
+                    val keyguard = targetContext.getSystemService(KeyguardManager::class.java)
+                    check(!keyguard.isKeyguardLocked) {
+                        "Unlock the test device before running the $api foreground preview probe."
+                    }
+                }
+            }
             val cameraId = arguments?.getString("camera_id")
             val virtualDeviceId = arguments?.getString("virtual_device_id")?.let { value ->
                 value.toInt().also { check(it > 0) { "virtual_device_id must be positive" } }

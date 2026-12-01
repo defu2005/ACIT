@@ -26,7 +26,7 @@ Use `adb -s SERIAL uninstall org.acit.test` and `adb -s SERIAL uninstall org.aci
 
 For the standalone Android camera consumer, install both camera-test APKs on the authorized target and grant the app its standard camera permission.
 
-Unlock a physical test device before running Camera1 capture or recording, CameraX, or the NDK display preview. These probes need the test activity's visible surface. A locked screen can leave Camera2 and NDK buffer capture working while a foreground preview stalls.
+Unlock a physical test device before running Camera1 capture or recording, CameraX, or the NDK display preview. These probes check for a visible lock screen before opening the test activity. Camera2 and NDK buffer capture can still run on a locked test device.
 
 ```sh
 adb -s SERIAL install -r -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk

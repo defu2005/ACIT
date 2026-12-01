@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Báo trạng thái màn hình khóa trước khi chạy preview kiểm thử
+
+- **Phạm vi.** Camera1, CameraX và preview NDK của APK kiểm thử Android.
+- **Quyết định.** Hỏi KeyguardManager trước khi mở các phép thử cần bề mặt hiển thị. Báo lỗi rõ nếu màn hình khóa đang hiện.
+- **Lý do.** Trên Redmi K40G, màn hình khóa giữ tiêu điểm. Các phép thử preview chờ hết thời hạn hoặc báo surface không hợp lệ, trong khi Camera2 và NDK nhận buffer thành công. Chặn sớm giúp phân biệt điều kiện chạy với lỗi camera.
+- **Bằng chứng.** [Mã kiểm thử](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraInstrumentation.kt) · [Kết quả Redmi](TEST_REPORT.md#physical-android-device) · [Android KeyguardManager](https://developer.android.com/reference/android/app/KeyguardManager#isKeyguardLocked()).
+
 ## 2026-12-01 — Nhả reader iOS trước khi lặp video
 
 - **Phạm vi.** Lặp lại nguồn AVC qua AVAssetReader.
