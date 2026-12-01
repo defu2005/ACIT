@@ -14,6 +14,14 @@ adb -s SERIAL install -r -t android/app/build/outputs/apk/androidTest/debug/app-
 adb -s SERIAL shell am instrument -w -e playback_fixtures true -e activity_fixture true org.acit.test/org.acit.FrameDeliveryInstrumentation
 ```
 
+To reproduce the cross-APK frame delivery test, also install the camera-test debug APK. Build or obtain both debug APKs with the same signing certificate. The playback instrumentation checks the receiver's PID and UID, decoded pixels and presentation time.
+
+```sh
+adb -s SERIAL install -r -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk
+adb -s SERIAL shell am instrument -w -r -e playback_fixtures true -e independent_consumer true \
+  org.acit.test/org.acit.FrameDeliveryInstrumentation
+```
+
 Use `adb -s SERIAL uninstall org.acit.test` and `adb -s SERIAL uninstall org.acit` to remove the test packages. Close the dedicated AVD to stop a host camera fixture. For iOS, use the Run action in Xcode against a selected simulator or a provisioned test device.
 
 For the standalone Android camera consumer, install both camera-test APKs on the authorized target and grant the app its standard camera permission.
