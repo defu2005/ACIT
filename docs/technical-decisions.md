@@ -841,7 +841,8 @@
 - **Phạm vi.** Image Cuttlefish userdebug 16968706 đang chạy SELinux enforcing.
 - **Quyết định.** Dùng `cmd -w virtual_camera help` với timeout 30 giây rồi kiểm tra lại trạng thái init và Binder.
 - **Lý do.** `cmd virtual_camera help` và `service check` chỉ kiểm tra dịch vụ đã đăng ký. Upstream khai báo dịch vụ lazy và `cmd -w` gọi `waitForService` để yêu cầu khởi động.
-- **Kiểm chứng.** Lần trước báo Binder chưa tìm thấy dịch vụ. Lần dùng `cmd -w` đang chờ CI. [Artifact trước](https://github.com/defu2005/ACIT/actions/runs/46577791357/artifacts/15454136465) · [Mã cmd upstream](https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/cmds/cmd/cmd.cpp).
+- **Kiểm chứng.** Sau `cmd -w`, init báo `running`, Binder tìm thấy `virtual/0` và CameraService liệt kê provider với 0 thiết bị. SELinux vẫn enforcing. [Artifact](https://github.com/defu2005/ACIT/actions/runs/46591755183/artifacts/15460371674).
+- **Bổ sung.** Ca lab dùng lệnh fixture chính thức của provider với ID riêng 9007. Yêu cầu CameraService thấy ID thực do provider trả về, xác nhận ID biến mất sau khi gỡ và kiểm tra camera nội bộ số 0 vẫn hiện diện. Capture độc lập vẫn là bước nghiệm thu riêng. [Workflow](../.github/workflows/cuttlefish-lab.yml).
 
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 

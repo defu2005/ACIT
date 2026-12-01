@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+The [Cuttlefish job at `0a76721`](https://github.com/defu2005/ACIT/actions/runs/46591755183/job/142451052917) booted Android 17 userdebug build 16968706 under QEMU/KVM. The bounded `cmd -w` request moved Virtual Camera to init state `running`. Binder reported the AIDL `virtual/0` provider, and CameraService listed it with zero registered devices. SELinux reported `Enforcing`. Test camera registration and independent YUV/JPEG capture remain pending. [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46591755183/artifacts/15460371674)
+
 [Android job 142383156582](https://github.com/defu2005/ACIT/actions/runs/46571397821/job/142383156582) at `6488a41` passed Camera2 JPEG orientation on both API 35 AVD facings. Rear camera 10 and front camera 1 both returned a decoded JPEG with the requested 90° EXIF orientation and supplied YUV data to the native consumer. The same job passed IPC layout negotiation on API 29, standard API 35 and API 35 with 16384-byte pages. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46571397821/artifacts/15453728533)
 
 [Android job 142381797062](https://github.com/defu2005/ACIT/actions/runs/46570989594/job/142381797062) at `aef2924` passed debug IPC layout negotiation on the standard API 35 and API 29 AVDs. Both runs verified RGBA8888 at 320×180 and 640×360, rejected BGRA8888 and 1281×360, and received three frames at the agreed sizes with matching metadata. The API 35 guest with 16 KB pages reported a system crash during instrumentation. That guest still needs layout verification. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46570989594/artifacts/15454015966)
