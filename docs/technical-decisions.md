@@ -736,7 +736,7 @@
 - **Quyết định.** Đổi hướng đích từ 0° sang 90° khi use case đang bind. So sánh metadata từng phía với CameraInfo và dùng cùng đầu nhận YUV native để kiểm tra pixel, số thứ tự và timestamp.
 - **Lý do.** Ca kiểm tra cũ ghi một giá trị hướng. Hai mẫu trong cùng phiên kiểm tra được việc cập nhật metadata và duy trì đầu nhận khi đổi hướng.
 - **Phương án khác.** Tạo lại use case sẽ kiểm tra khởi tạo theo hướng mới. Ca quay màn hình cần kiểm tra preview riêng.
-- **Kiểm chứng.** [Probe CameraX](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraXFixture.kt) · [Cổng CI](../.github/workflows/verification.yml) · [API CameraX](https://developer.android.com/reference/androidx/camera/core/ImageAnalysis#setTargetRotation(int)). Kết quả runtime đang chờ.
+- **Kiểm chứng.** Ca trước và sau đều qua trên AVD API 35 tại `c093b66`, với metadata hướng mới, sequence và timestamp tăng. [Artifact runtime](https://github.com/defu2005/ACIT/actions/runs/46570357642/artifacts/15451542395) · [API CameraX](https://developer.android.com/reference/androidx/camera/core/ImageAnalysis#setTargetRotation(int)).
 
 ## 2026-12-01 — Tăng RAM của AVD 16 KB sau khi low-memory killer dừng đầu nhận
 
