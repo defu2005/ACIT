@@ -185,28 +185,34 @@ internal class SequentialVideoFrames private constructor(
     companion object {
         private const val MAX_PIXELS = 4096L * 2160L
 
+        internal fun decoderNameFor(context: Context, uri: Uri): String? {
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(context, uri, null)
+                return findDecoder(extractor.getTrackFormat(extractor.firstVideoTrack()))
+            } finally {
+                extractor.release()
+            }
+        }
+
         fun open(context: Context, uri: Uri, isCancelled: () -> Boolean): SequentialVideoFrames {
             ensureVideoActive(isCancelled)
             val extractor = MediaExtractor()
             var codec: MediaCodec? = null
             try {
                 extractor.setDataSource(context, uri, null)
-                val track = (0 until extractor.trackCount).firstOrNull {
-                    extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
-                } ?: error("No video track.")
+                val track = extractor.firstVideoTrack()
                 extractor.selectTrack(track)
                 val format = extractor.getTrackFormat(track)
                 val rotation = format.integerOr(MediaFormat.KEY_ROTATION, 0)
                 check(rotation in 0..270 && rotation % 90 == 0) { "Video track rotation is not a quarter turn." }
-                if (rotation != 0) format.setInteger(MediaFormat.KEY_ROTATION, 0)
                 val width = format.getInteger(MediaFormat.KEY_WIDTH)
                 val height = format.getInteger(MediaFormat.KEY_HEIGHT)
                 check(width in 1..8192 && height in 1..8192 && width.toLong() * height <= MAX_PIXELS)
                 val duration = format.getLong(MediaFormat.KEY_DURATION)
                 check(duration > 0)
                 ensureVideoActive(isCancelled)
-                format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-                val decoderName = checkNotNull(MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)) {
+                val decoderName = checkNotNull(findDecoder(format)) {
                     "No sequential decoder supports the video track at ${width}x$height."
                 }
                 val decoder = MediaCodec.createByCodecName(decoderName)
@@ -220,6 +226,19 @@ internal class SequentialVideoFrames private constructor(
                 runCatching { extractor.release() }.exceptionOrNull()?.let(failure::addSuppressed)
                 throw failure
             }
+        }
+
+        private fun MediaExtractor.firstVideoTrack(): Int =
+            (0 until trackCount).firstOrNull {
+                getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: error("No video track.")
+
+        private fun findDecoder(format: MediaFormat): String? {
+            if (format.integerOr(MediaFormat.KEY_ROTATION, 0) != 0) {
+                format.setInteger(MediaFormat.KEY_ROTATION, 0)
+            }
+            format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            return MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)
         }
 
         private fun MediaFormat.integerOr(key: String, fallback: Int): Int =

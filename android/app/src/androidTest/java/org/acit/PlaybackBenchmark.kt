@@ -3,8 +3,6 @@ package org.acit
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.media.MediaCodec
-import android.media.MediaFormat
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -27,32 +25,22 @@ internal object PlaybackBenchmark {
     )
 
     fun measureAvc(context: Context, instrumentation: Context): List<String> {
-        val mime = MediaFormat.MIMETYPE_VIDEO_AVC
-        val decoder = MediaCodec.createDecoderByType(mime)
-        val decoderName: String
         val profiles = listOf(Triple(1280, 720, 30), Triple(1920, 1080, 30), Triple(1920, 1080, 60))
-        val supported = try {
-            decoderName = decoder.name
-            val video = decoder.codecInfo.getCapabilitiesForType(mime).videoCapabilities
-            profiles.map { (width, height, fps) -> video.areSizeAndRateSupported(width, height, fps.toDouble()) }
-        } finally {
-            decoder.release()
-        }
-        return profiles.zip(supported).map { (profile, advertised) ->
-            val (width, height, fps) = profile
-            if (!advertised) {
-                "android rgba=${width}x$height target_fps=$fps status=unsupported decoder=$decoderName"
-            } else {
-                val filename = "avc-${width}x$height-$fps.mp4"
-                val uri = PlaybackFixture.insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    filename, "video/mp4") { destination ->
-                    instrumentation.assets.open(filename).use { it.copyTo(destination) }
-                }
-                try {
+        return profiles.map { (width, height, fps) ->
+            val filename = "avc-${width}x$height-$fps.mp4"
+            val uri = PlaybackFixture.insert(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                filename, "video/mp4") { destination ->
+                instrumentation.assets.open(filename).use { it.copyTo(destination) }
+            }
+            try {
+                val decoderName = SequentialVideoFrames.decoderNameFor(context, uri)
+                if (decoderName == null) {
+                    "android rgba=${width}x$height target_fps=$fps status=unsupported decoder=none"
+                } else {
                     "${measure(context, width, height, fps, uri)} decoder=$decoderName"
-                } finally {
-                    context.contentResolver.delete(uri, null, null)
                 }
+            } finally {
+                context.contentResolver.delete(uri, null, null)
             }
         }
     }

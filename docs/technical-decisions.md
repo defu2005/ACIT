@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Kiểm tra codec cho benchmark bằng track thực
+
+- **Phạm vi.** Benchmark AVC Android ở ba cấu hình kích thước và FPS.
+- **Quyết định.** Đọc track của từng fixture ngay trước phép đo và dùng chung bộ chọn decoder với luồng phát. Khâu này chỉ đọc metadata và không tạo phiên decoder.
+- **Lý do.** Chọn trước theo MIME có thể báo tên hoặc khả năng của một codec khác với codec mà MediaCodec mở cho track. Việc đọc metadata diễn ra ngoài khoảng thời gian đo.
+- **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt) · [Bộ chọn decoder](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt).
+
 ## 2026-12-01 — Chọn bộ giải mã Android theo định dạng track
 
 - **Phạm vi.** Đường giải mã tuần tự dùng MediaCodec, gồm phát lại tương thích và đường AVC nghiêm ngặt trong phép thử.
