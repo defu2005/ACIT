@@ -736,6 +736,14 @@
 - **Lý do.** Tệp có khung mã hóa ngang và kích thước hiển thị dọc. Vị trí vùng đệm đen cho biết phép biến đổi của track đã được áp dụng trước khi dựng khung RGBA.
 - **Bằng chứng.** [Ca XCTest](../ios/ACITTests/PlaybackTests.swift), [cấu hình bundle](../ios/project.yml), [nguồn gốc fixture](CODE_PROVENANCE.md).
 
+## 2026-12-01 — Giữ các job Android trong hàng đợi CI
+
+- **Phạm vi.** Nhóm concurrency của job Android trên mỗi Git ref.
+- **Quyết định.** Dùng `queue: max` của GitHub Actions. Giữ nguyên nhóm theo ref để mỗi lần chỉ chạy một job Android trong nhóm.
+- **Lý do.** Hàng đợi mặc định có một vị trí chờ, nên một lượt push mới có thể thay job đang đợi và làm mất bằng chứng gắn với SHA đó.
+- **Phương án khác.** Đợi job bắt đầu rồi mới push duy trì bằng chứng nhưng trì hoãn các commit sẵn sàng.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [cú pháp GitHub](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency#example-queueing-multiple-pending-runs).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.
