@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.provider.MediaStore
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
@@ -18,7 +19,7 @@ import java.util.concurrent.TimeUnit
 internal object PlaybackFixture {
     fun insertGreenImage(context: Context): Uri =
         insert(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            "acit-test.png", "image/png") { output ->
+            "acit-test-${UUID.randomUUID()}.png", "image/png") { output ->
             val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
             try {
                 bitmap.eraseColor(Color.GREEN)
@@ -229,7 +230,9 @@ internal object PlaybackFixture {
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = checkNotNull(resolver.insert(collection, values))
+        val uri = checkNotNull(resolver.insert(collection, values)) {
+            "MediaStore refused to create $name in $collection."
+        }
         try {
             checkNotNull(resolver.openOutputStream(uri)).use(write)
             check(resolver.update(uri, ContentValues().apply {

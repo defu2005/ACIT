@@ -675,3 +675,11 @@
 - **Lý do.** Core có thể kiểm tra trực tiếp plane có padding và chroma đan xen. Kết quả ghi được tại cùng đầu nhận cho cả ba API camera.
 - **Phương án khác.** Chuẩn hóa ảnh qua bitmap hoặc mảng byte trước JNI sẽ thêm sao chép và thay đổi bố cục cần kiểm tra.
 - **Bằng chứng.** [Consumer Kotlin](../android/camera-test/src/androidTest/java/org/acit/cameratest/NativeYuvConsumer.kt), [JNI](../android/camera-test/src/main/cpp/ndk_camera.cpp), [workflow](../.github/workflows/verification.yml).
+
+## 2026-12-01 — Đặt tên riêng cho ảnh thử MediaStore
+
+- **Phạm vi.** Ảnh PNG xanh dùng trong probe đầu nhận và ca khôi phục URI của Activity.
+- **Quyết định.** Tạo tên PNG có UUID cho mỗi lượt chèn và ghi tên trong thông báo lỗi. Mỗi ca dọn URI của mình.
+- **Lý do.** API 29 ghi lỗi ràng buộc duy nhất trên `files._data` khi ca kế tiếp dùng lại cùng tên. Hai ca có thể chạy độc lập với các bản ghi MediaStore khác.
+- **Phương án khác.** Dùng chung một URI cho hai ca sẽ gắn vòng đời của chúng với nhau.
+- **Bằng chứng.** [Log Android](https://github.com/defu2005/ACIT/actions/runs/46543049664/job/142286457285), [logcat API 29](https://github.com/defu2005/ACIT/actions/runs/46543049664/artifacts/15438511808), [fixture](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt).
