@@ -172,7 +172,9 @@ During the first foreground-preview trial, the lock screen held window focus. Ca
 
 The short synthetic soak delivered 1,948 frames in 65.03 seconds, recorded one checkpoint and passed three restarts. Wall-clock startup was 21.4 ms, maximum callback gap was 156.0 ms, and sampled PSS ranged from 22,098 KiB at start to a peak of 27,415 KiB. USB power was connected and the device reported thermal status 0 at the beginning and end. [Runner](../tools/run_android_soak.py)
 
-The strict 64×48 AVC playback fixture failed to deliver a frame. The codec log shows it allocated `c2.mtk.avc.decoder`. The device's codec configuration advertises a 64×64 minimum for that decoder. The three larger AVC benchmark profiles passed using the same decoder. The format-aware decoder selection change requires an APK rebuild and another device run. [Benchmark results](BENCHMARK.md#android-redmi-k40g) · [Decoder selection](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt)
+The strict 64×48 AVC fixture initially delivered no frame. The codec log showed `c2.mtk.avc.decoder`, which advertises a 64×64 minimum. The local build with the fix at `147b174` selected `c2.android.avc.decoder` for the same fixture and passed the full headless playback check. It verified decoded pixels, PTS-driven color changes, EOF, rewind, rotation, corrupted input recovery and preview backpressure. Both the separate process and separate camera-test APK received three shared-memory H.264 frames. The two APKs had distinct UIDs and matching debug certificates. Layout negotiation accepted RGBA8888 at 320×180 and 640×360 and rejected BGRA8888 and 1281×360. [Benchmark results](BENCHMARK.md#android-redmi-k40g) · [Decoder selection](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt)
+
+The local Gradle build produced all four debug APKs and the unsigned playback release APK. The playback debug and release packages passed 16 KiB ZIP alignment and contained one JNI library for each of arm64-v8a and x86_64. All five Kotlin and three libyuv license files matched the tracked bytes.
 
 ## Native host
 

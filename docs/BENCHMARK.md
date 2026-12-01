@@ -113,7 +113,7 @@ The Redmi K40G ran the debug APK and instrumentation at `8cc5cab` on Android 14 
 | 1080p/30 | 30.28 | 124.89 | 8.95 | 42.46 | 30.00 |
 | 1080p/60 | 60.30 | 173.18 | 7.06 | 24.75 | 59.84 |
 
-These short probes and the separate 65-second synthetic soak cover one device and firmware. The 24-hour run remains pending.
+The decoder selection fix at `147b174` measured 30.10, 30.21 and 60.28 AVC FPS for the same profiles. The device codec log still showed the MediaTek decoder for all three large profiles. Startup measured 332.41, 253.75 and 229.08 ms in this repeat, so the two one-off runs show a startup difference without establishing a repeatable regression. These measurements and the separate 65-second synthetic soak cover one device and firmware.
 
 ### iOS Simulator stage timing
 
