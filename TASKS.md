@@ -1,5 +1,7 @@
 # Tasks
 
+For Cloud session assignments, acceptance and handoff, see the [ACIT Cloud agent guide](docs/CLOUD_AGENT_GUIDE.md).
+
 | ID | Description | Priority | Status | Dependencies | Acceptance | Implementation / evidence | Blocker |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R01 | Research and reuse review | P0 | PARTIAL | Upstream sources | Exact revisions and dispositions, build/license checks for adopted components | [Research](docs/OPEN_SOURCE_RESEARCH.md), [provenance](docs/CODE_PROVENANCE.md), [APK notice audit](docs/THIRD_PARTY_LICENSES.md) | Playback APK notices verified on the physical test build. Standalone camera APK transitive notices and builds on the selected AOSP manifest remain pending. |

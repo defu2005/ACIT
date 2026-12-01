@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Chia phạm vi sửa cho các phiên Codex Cloud
+
+- **Phạm vi.** Điều phối các phiên làm song song trên ACIT và nghiệm thu trên nhánh tích hợp.
+- **Quyết định.** Dùng một SHA gốc cho mỗi đợt, nhánh riêng cho từng nhiệm vụ và một người điều phối hợp nhất. Giao một owner theo nhóm tệp, CI dùng chung và thiết bị vật lý. Kiểm tra lại kết quả trên SHA tích hợp.
+- **Lý do.** Android, iOS và lab có phần kiểm thử độc lập, trong khi C ABI, workflow và tài liệu nghiệm thu có nhiều bên cùng sử dụng. Hợp nhất tuần tự giảm trùng lặp và giữ bằng chứng gắn với đúng SHA.
+- **Phương án đã cân nhắc.** Phát triển tuần tự trong một phiên giảm số lần bàn giao nhưng kéo dài các việc có thể chạy độc lập. Cho mọi phiên đẩy lên nhánh chung khiến khó xác định thay đổi nào tạo hồi quy.
+- **Bằng chứng.** [Kế hoạch và hướng dẫn bàn giao](CLOUD_AGENT_GUIDE.md) · [Danh sách công việc](../TASKS.md) · [Workflow xác minh](../.github/workflows/verification.yml).
+
 ## 2026-12-01 — Nạp liblog cùng backend Gfxstream từ host package
 
 - **Phạm vi.** Kiểm tra phụ thuộc của backend Gfxstream từ host package AOSP khi chạy QEMU Rutabaga.
