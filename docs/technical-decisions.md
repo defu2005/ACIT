@@ -713,3 +713,11 @@
 - **Quyết định.** Dùng lại bộ đo tài nguyên từ soak. Ghi chênh lệch CPU process và số đo bộ nhớ trước khi phát và sau khi dọn phiên. Android ghi PSS, còn iOS ghi RSS cao nhất của process.
 - **Lý do.** Mỗi cấu hình có thể đối chiếu FPS, thời gian xử lý và tài nguyên từ cùng lượt thử. Lấy mẫu ở hai đầu giúp tránh đưa phép đọc bộ nhớ vào callback từng khung.
 - **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml).
+
+## 2026-12-01 — Đo khoảng hụt nhịp callback trong benchmark
+
+- **Phạm vi.** Các cấu hình thử phát Android và iOS có đầu nhận trực tiếp.
+- **Quyết định.** Ghi khoảng cách callback lớn nhất và số chu kỳ mục tiêu vượt quá số khoảng cách callback đã quan sát, tính từ callback đầu đến callback cuối.
+- **Lý do.** Khi khâu xử lý chậm, callback vẫn có thể đến theo số thứ tự liên tục. Số đo theo thời gian cho biết tốc độ thực hụt bao nhiêu nhịp so với mục tiêu FPS.
+- **Phương án khác.** Cộng số lần đến trễ riêng lẻ sẽ bỏ qua phần thời gian hụt tích lũy giữa các callback.
+- **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml).

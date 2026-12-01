@@ -88,21 +88,29 @@ final class PlaybackBenchmarkTests: XCTestCase {
         guard arrivals.count == Self.sampleCount else { throw BenchmarkEnd.incomplete }
         let first = try XCTUnwrap(arrivals.first)
         let last = try XCTUnwrap(arrivals.last)
-        let deliveredFPS = Double(arrivals.count - 1) * 1e9 / Double(last - first)
+        let intervals = try zip(arrivals, arrivals.dropFirst()).map { first, second in
+            guard second > first else { throw BenchmarkEnd.incomplete }
+            return second - first
+        }
+        let deliveryNs = last - first
+        let deliveredFPS = Double(intervals.count) * 1e9 / Double(deliveryNs)
         let expectedInterval = 1e9 / Double(fps)
-        let jitter = zip(arrivals, arrivals.dropFirst()).map { first, second in
-            abs(Double(second - first) - expectedInterval) / 1e6
-        }.sorted()
+        let jitter = intervals.map { abs(Double($0) - expectedInterval) / 1e6 }.sorted()
+        let longestGap = try XCTUnwrap(intervals.max())
+        let targetIntervals = deliveryNs * UInt64(fps) / 1_000_000_000
+        let cadenceDeficit = max(targetIntervals, UInt64(intervals.count)) - UInt64(intervals.count)
         let p95 = (95 * jitter.count + 99) / 100 - 1
         let timings = stages.withLock { $0 }
         guard timings.count == arrivals.count else { throw BenchmarkEnd.incomplete }
         let stageP95 = (95 * timings.count + 99) / 100 - 1
         return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f " +
-                      "jitter_p95_ms=%.2f source_p95_ms=%.2f render_p95_ms=%.2f process_cpu_ms=%.2f " +
+                      "jitter_p95_ms=%.2f source_p95_ms=%.2f render_p95_ms=%.2f max_callback_gap_ms=%.2f " +
+                      "cadence_deficit_frames=%llu process_cpu_ms=%.2f " +
                       "peak_rss_bytes_before=%lld peak_rss_bytes_after=%lld",
                       width, height, fps, arrivals.count, deliveredFPS, Double(first - start) / 1e6, jitter[p95],
                       Double(timings.map { $0.source }.sorted()[stageP95]) / 1e6,
                       Double(timings.map { $0.render }.sorted()[stageP95]) / 1e6,
+                      Double(longestGap) / 1e6, cadenceDeficit,
                       after.cpuMilliseconds - before.cpuMilliseconds, before.peakResidentBytes, after.peakResidentBytes)
     }
 }

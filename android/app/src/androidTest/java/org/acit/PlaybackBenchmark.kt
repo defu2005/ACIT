@@ -157,16 +157,21 @@ internal object PlaybackBenchmark {
         }
         val after = PlaybackResourceSample.read()
         val expectedInterval = 1_000_000_000.0 / fps
-        val jitterMs = arrivals.toList().zipWithNext { a, b -> abs((b - a) - expectedInterval) / 1_000_000 }
-            .sorted()
-        val deliveredFps = (SAMPLE_COUNT - 1) * 1_000_000_000.0 / (arrivals.last() - arrivals.first())
+        val intervals = arrivals.toList().zipWithNext { a, b -> b - a }
+        check(intervals.all { it > 0 }) { "Benchmark callback clock did not advance." }
+        val jitterMs = intervals.map { abs(it - expectedInterval) / 1_000_000 }.sorted()
+        val deliveryNs = arrivals.last() - arrivals.first()
+        val deliveredFps = (SAMPLE_COUNT - 1) * 1_000_000_000.0 / deliveryNs
+        val cadenceDeficit = (deliveryNs * fps / 1_000_000_000L - intervals.size).coerceAtLeast(0)
         return String.format(Locale.ROOT,
             "android rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f " +
-                "source_p95_ms=%.2f render_p95_ms=%.2f process_cpu_ms=%d pss_kib_before=%d pss_kib_after=%d",
+                "source_p95_ms=%.2f render_p95_ms=%.2f max_callback_gap_ms=%.2f cadence_deficit_frames=%d " +
+                "process_cpu_ms=%d pss_kib_before=%d pss_kib_after=%d",
             width, height, fps, SAMPLE_COUNT, deliveredFps, (arrivals.first() - start) / 1_000_000.0,
             jitterMs[(95 * jitterMs.size + 99) / 100 - 1],
             sourceTimes.sorted()[(95 * SAMPLE_COUNT + 99) / 100 - 1] / 1_000_000.0,
             renderTimes.sorted()[(95 * SAMPLE_COUNT + 99) / 100 - 1] / 1_000_000.0,
+            intervals.max() / 1_000_000.0, cadenceDeficit,
             after.cpuMs - before.cpuMs, before.pssKiB, after.pssKiB)
     }
 }
