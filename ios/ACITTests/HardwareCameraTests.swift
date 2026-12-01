@@ -9,13 +9,23 @@ import XCTest
 
 final class HardwareCameraTests: XCTestCase {
     func testBGRAConsumerPreservesSamplePresentationTime() throws {
-        let frames = expectation(description: "Three BGRA sample buffers reach the native consumer")
-        let consumer = HardwareFrameConsumer(completion: frames)
+        try verifySamplePresentationTime(pixelFormat: kCVPixelFormatType_32BGRA)
+    }
+
+    func testNV12ConsumerPreservesPlanePixelsAndSamplePresentationTime() throws {
+        try verifySamplePresentationTime(pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+    }
+
+    private func verifySamplePresentationTime(pixelFormat: OSType) throws {
+        let frames = expectation(description: "Three sample buffers reach the native consumer")
+        let isNV12 = pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let yuv: (UInt8, UInt8, UInt8)? = isNV12 ? (81, 91, 237) : nil
+        let consumer = HardwareFrameConsumer(completion: frames, pixelFormat: pixelFormat, expectedYUV: yuv)
         var pixelBuffer: CVPixelBuffer?
-        XCTAssertEqual(CVPixelBufferCreate(nil, 2, 2, kCVPixelFormatType_32BGRA, nil, &pixelBuffer),
+        XCTAssertEqual(CVPixelBufferCreate(nil, 4, 4, pixelFormat, nil, &pixelBuffer),
                        kCVReturnSuccess)
         let image = try XCTUnwrap(pixelBuffer)
-        try fillOpaque(image)
+        try fillSample(image, yuv: yuv)
         var description: CMVideoFormatDescription?
         XCTAssertEqual(CMVideoFormatDescriptionCreateForImageBuffer(
             allocator: nil, imageBuffer: image, formatDescriptionOut: &description), 0)
@@ -35,13 +45,32 @@ final class HardwareCameraTests: XCTestCase {
         wait(for: [frames], timeout: 1)
         let evidence = try XCTUnwrap(consumer.result).get()
         XCTAssertTrue(evidence.contains("native presentation 94000191 ns from first sample"), evidence)
+        if isNV12 { XCTAssertTrue(evidence.contains("NV12 4x4") && evidence.contains("center YUV=81,91,237"), evidence) }
     }
 
-    private func fillOpaque(_ buffer: CVPixelBuffer) throws {
+    private func fillSample(_ buffer: CVPixelBuffer, yuv: (UInt8, UInt8, UInt8)?) throws {
         guard CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess else { throw HardwareFrameError.format }
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        let data = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
-        data.initializeMemory(as: UInt8.self, repeating: 255, count: CVPixelBufferGetDataSize(buffer))
+        if let yuv {
+            let (y, u, v) = yuv
+            let yBase = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(buffer, 0))
+            let uvBase = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(buffer, 1))
+            let yStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+            let uvStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)
+            let luma = yBase.initializeMemory(as: UInt8.self, repeating: 16,
+                                              count: yStride * CVPixelBufferGetHeightOfPlane(buffer, 0))
+            let chroma = uvBase.initializeMemory(as: UInt8.self, repeating: 128,
+                                                 count: uvStride * CVPixelBufferGetHeightOfPlane(buffer, 1))
+            let row = CVPixelBufferGetHeight(buffer) / 2
+            let column = CVPixelBufferGetWidth(buffer) / 2
+            luma[row * yStride + column] = y
+            let uvOffset = (row / 2) * uvStride + (column / 2) * 2
+            chroma[uvOffset] = u
+            chroma[uvOffset + 1] = v
+        } else {
+            let data = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
+            data.initializeMemory(as: UInt8.self, repeating: 255, count: CVPixelBufferGetDataSize(buffer))
+        }
     }
 
     func testRearCameraFramesReachNativeConsumer() async throws {
@@ -50,6 +79,14 @@ final class HardwareCameraTests: XCTestCase {
 
     func testFrontCameraFramesReachNativeConsumer() async throws {
         try await verifyCamera(at: .front)
+    }
+
+    func testRearCameraNV12FramesReachNativeConsumer() async throws {
+        try await verifyCamera(at: .back, pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+    }
+
+    func testFrontCameraNV12FramesReachNativeConsumer() async throws {
+        try await verifyCamera(at: .front, pixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
     }
 
     private func authorizedCamera(at position: AVCaptureDevice.Position) async throws -> AVCaptureDevice {
@@ -176,7 +213,8 @@ final class HardwareCameraTests: XCTestCase {
         return session
     }
 
-    private func verifyCamera(at position: AVCaptureDevice.Position) async throws {
+    private func verifyCamera(at position: AVCaptureDevice.Position,
+                              pixelFormat: OSType = kCVPixelFormatType_32BGRA) async throws {
         let device = try await authorizedCamera(at: position)
         let queue = DispatchQueue(label: "org.acit.hardware-camera")
         let session = AVCaptureSession()
@@ -196,16 +234,16 @@ final class HardwareCameraTests: XCTestCase {
             session.addInput(input)
             guard session.canAddOutput(output) else { throw HardwareFrameError.configuration }
             session.addOutput(output)
-            guard output.availableVideoPixelFormatTypes.contains(kCVPixelFormatType_32BGRA) else {
-                throw HardwareFrameError.format
+            guard output.availableVideoPixelFormatTypes.contains(pixelFormat) else {
+                throw XCTSkip("The capture output does not expose pixel format \(pixelFormat).")
             }
-            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: pixelFormat]
             output.alwaysDiscardsLateVideoFrames = true
         }
         var evidence: [String] = []
         for phase in ["initial capture", "after restart"] {
-            let frames = expectation(description: "Three BGRA buffers reach ACIT during \(phase)")
-            let consumer = HardwareFrameConsumer(completion: frames)
+            let frames = expectation(description: "Three camera buffers reach ACIT during \(phase)")
+            let consumer = HardwareFrameConsumer(completion: frames, pixelFormat: pixelFormat)
             let running = await withCheckedContinuation { (started: CheckedContinuation<Bool, Never>) in
                 queue.async {
                     output.setSampleBufferDelegate(consumer, queue: queue)
@@ -287,15 +325,20 @@ private final class HardwareMovieDelegate: NSObject, AVCaptureFileOutputRecordin
 
 private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let completion: XCTestExpectation
+    private let pixelFormat: OSType
+    private let expectedYUV: (UInt8, UInt8, UInt8)?
     private let native = acit_create()
     private var sequence = 0 as UInt64
     private var firstTimestamp: CMTime?
     private var previousTimestamp: CMTime?
     private var expectedPresentationNS: Int64 = 0
+    private var centerEvidence = ""
     private(set) var result: Result<String, Error>?
 
-    init(completion: XCTestExpectation) {
+    init(completion: XCTestExpectation, pixelFormat: OSType, expectedYUV: (UInt8, UInt8, UInt8)? = nil) {
         self.completion = completion
+        self.pixelFormat = pixelFormat
+        self.expectedYUV = expectedYUV
     }
 
     deinit { acit_destroy(native) }
@@ -331,39 +374,77 @@ private final class HardwareFrameConsumer: NSObject, AVCaptureVideoDataOutputSam
         guard elapsedNS.isNumeric, elapsedNS.value >= 0 else { throw HardwareFrameError.timestamp }
         expectedPresentationNS = elapsedNS.value
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer),
-              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferGetPixelFormatType(buffer) == pixelFormat,
               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
             throw HardwareFrameError.format
         }
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         let width = CVPixelBufferGetWidth(buffer)
         let height = CVPixelBufferGetHeight(buffer)
-        let stride = CVPixelBufferGetBytesPerRow(buffer)
-        guard let address = CVPixelBufferGetBaseAddress(buffer) else { throw HardwareFrameError.format }
+        let isNV12 = pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let format = isNV12 ? ACIT_NV12 : ACIT_BGRA8888
+        let planes: [acit_plane]
+        if isNV12 {
+            guard CVPixelBufferGetPlaneCount(buffer) == 2 else { throw HardwareFrameError.format }
+            planes = try (0..<2).map { index in
+                guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, index) else {
+                    throw HardwareFrameError.format
+                }
+                let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, index)
+                return acit_plane(data: UnsafeRawPointer(base).assumingMemoryBound(to: UInt8.self),
+                                  byte_count: stride * CVPixelBufferGetHeightOfPlane(buffer, index),
+                                  row_stride: stride, pixel_stride: index == 0 ? 1 : 2)
+            }
+        } else {
+            guard let base = CVPixelBufferGetBaseAddress(buffer) else { throw HardwareFrameError.format }
+            planes = [acit_plane(data: UnsafeRawPointer(base).assumingMemoryBound(to: UInt8.self),
+                                 byte_count: CVPixelBufferGetDataSize(buffer),
+                                 row_stride: CVPixelBufferGetBytesPerRow(buffer), pixel_stride: 4)]
+        }
         if sequence == 0 {
-            guard acit_start_format(native, UInt32(width), UInt32(height), 30, UInt32(ACIT_BGRA8888.rawValue))
+            guard acit_start_format(native, UInt32(width), UInt32(height), 30, UInt32(format.rawValue))
                     == ACIT_OK else { throw HardwareFrameError.nativeDelivery }
         }
-        var plane = acit_plane(data: UnsafeRawPointer(address).assumingMemoryBound(to: UInt8.self),
-                               byte_count: CVPixelBufferGetDataSize(buffer), row_stride: stride, pixel_stride: 4)
         let context = Unmanaged.passUnretained(self).toOpaque()
-        let result = acit_deliver_planes_at(native, &plane, 1, expectedPresentationNS, { context, frame in
-            guard let context, let frame else { return 1 }
-            let receiver = Unmanaged<HardwareFrameConsumer>.fromOpaque(context).takeUnretainedValue()
-            let value = frame.pointee
-            let plane = value.planes.0
-            let offset = Int(value.height / 2) * plane.row_stride + Int(value.width / 2) * plane.pixel_stride
-            guard value.format == ACIT_BGRA8888, value.plane_count == 1,
-                  value.sequence == receiver.sequence, let bytes = plane.data,
-                  value.presentation_ns == receiver.expectedPresentationNS,
-                  offset <= plane.byte_count - 4, bytes[offset + 3] == 255 else { return 1 }
-            return 0
-        }, context)
+        let result = planes.withUnsafeBufferPointer { layout in
+            acit_deliver_planes_at(native, layout.baseAddress, UInt32(layout.count), expectedPresentationNS,
+                                   { context, frame in
+                guard let context, let frame else { return 1 }
+                let receiver = Unmanaged<HardwareFrameConsumer>.fromOpaque(context).takeUnretainedValue()
+                return receiver.accept(frame.pointee)
+            }, context)
+        }
         guard result == ACIT_OK else { throw HardwareFrameError.nativeDelivery }
         previousTimestamp = timestamp
         sequence += 1
         guard sequence == 3 else { return nil }
-        return "BGRA \(width)x\(height), stride \(stride), frames \(sequence), " +
+        let label = isNV12 ? "NV12" : "BGRA"
+        let strides = planes.map { String($0.row_stride) }.joined(separator: "/")
+        return "\(label) \(width)x\(height), stride \(strides), frames \(sequence)\(centerEvidence), " +
             "last source time \(timestamp.seconds) s, native presentation \(expectedPresentationNS) ns from first sample"
+    }
+
+    private func accept(_ frame: acit_frame_view) -> Int32 {
+        let isNV12 = pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let lumaOrBGRA = frame.planes.0
+        let row = Int(frame.height / 2)
+        let column = Int(frame.width / 2)
+        let offset = row * lumaOrBGRA.row_stride + column * lumaOrBGRA.pixel_stride
+        guard frame.sequence == sequence, frame.presentation_ns == expectedPresentationNS,
+              let bytes = lumaOrBGRA.data else { return 1 }
+        if !isNV12 {
+            guard frame.format == ACIT_BGRA8888, frame.plane_count == 1,
+                  offset + 3 < lumaOrBGRA.byte_count, bytes[offset + 3] == 255 else { return 1 }
+            return 0
+        }
+        let chroma = frame.planes.1
+        let uvOffset = (row / 2) * chroma.row_stride + (column / 2) * chroma.pixel_stride
+        guard frame.format == ACIT_NV12, frame.plane_count == 2, lumaOrBGRA.pixel_stride == 1,
+              chroma.pixel_stride == 2, let uv = chroma.data, offset < lumaOrBGRA.byte_count,
+              uvOffset + 1 < chroma.byte_count else { return 1 }
+        let (y, u, v) = (bytes[offset], uv[uvOffset], uv[uvOffset + 1])
+        if let expectedYUV, (y != expectedYUV.0 || u != expectedYUV.1 || v != expectedYUV.2) { return 1 }
+        centerEvidence = ", center YUV=\(y),\(u),\(v)"
+        return 0
     }
 }

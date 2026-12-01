@@ -786,6 +786,14 @@
 - **Phương án khác.** Tăng timeout sẽ dời thời điểm xảy ra race. Đóng trên cả hai luồng làm quyền sở hữu khó xác định.
 - **Kiểm chứng.** Kotlin instrumentation đã biên dịch. Kiểm thử JVM cục bộ kiểm tra đường thành công, callback trước và sau khi hủy, lỗi đóng tài nguyên và lỗi future. [Ca ảnh](../android/test-support/src/main/java/org/acit/CameraFixture.kt) · [Ca video](../android/camera-test/src/androidTest/java/org/acit/cameratest/Camera2Recording.kt). Kết quả Camera2 trên AVD đang chờ.
 
+## 2026-12-01 — Đưa hai plane NV12 của Core Video tới đầu nhận native iOS
+
+- **Phạm vi.** Ca camera trước và sau với NV12 video-range và ca Core Video tổng hợp trên Simulator.
+- **Quyết định.** Đọc trực tiếp plane Y và UV xen kẽ của CVPixelBuffer trong thời gian khóa. Truyền địa chỉ, chiều dài và stride riêng tới C ABI, giữ timestamp gốc tương đối và kiểm tra byte tại tâm trong callback.
+- **Lý do.** Đường BGRA hiện có chỉ kiểm tra buffer đóng gói. Mẫu NV12 có pixel tâm khác nền, nên phát hiện sai plane, thứ tự U/V và vị trí đọc.
+- **Phương án khác.** Chuyển NV12 sang BGRA sẽ bỏ mất khả năng kiểm tra layout plane gốc.
+- **Kiểm chứng.** [XCTest](../ios/ACITTests/HardwareCameraTests.swift) · [Định dạng Core Video](https://developer.apple.com/documentation/corevideo/kcvpixelformattype_420ypcbcr8biplanarvideorange). Xcode CI và runtime thiết bị thật đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
