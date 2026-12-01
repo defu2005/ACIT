@@ -179,10 +179,11 @@ enum Playback {
     static func deliver(
         config: PlaybackConfig, control: PlaybackControl,
         videoPixelFormat: OSType = kCVPixelFormatType_32BGRA,
-        onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil,
+        omitOpaqueVideoComposite: Bool = true,
+        onFrameTiming: (@Sendable (_ sourceNs: UInt64, _ renderNs: UInt64, _ renderedOpaqueVideo: Bool) -> Void)? = nil,
         sink: @escaping FrameSink
     ) async throws {
-        try await run(config, control, nil, sink, videoPixelFormat, onFrameTiming)
+        try await run(config, control, nil, sink, videoPixelFormat, omitOpaqueVideoComposite, onFrameTiming)
     }
 
     private static func run(
@@ -190,7 +191,8 @@ enum Playback {
         _ continuation: AsyncThrowingStream<Preview, Error>.Continuation?,
         _ sink: FrameSink?,
         _ videoPixelFormat: OSType = kCVPixelFormatType_32BGRA,
-        _ onFrameTiming: (@Sendable (UInt64, UInt64) -> Void)? = nil
+        _ omitOpaqueVideoComposite: Bool = true,
+        _ onFrameTiming: (@Sendable (UInt64, UInt64, Bool) -> Void)? = nil
     ) async throws {
         guard (1...8192).contains(config.width), (1...8192).contains(config.height),
               (1...240).contains(config.fps) else { throw PlaybackError.session }
@@ -237,6 +239,7 @@ enum Playback {
                 var sourceEnd = sourceStart
                 var output: CIImage? = nil
                 var reuseBitmap = false
+                var renderedOpaqueVideo = false
                 if directBars == nil {
                     var frame = try source.frame(at: CMTime(value: Int64(position), timescale: Int32(config.fps)))
                     if frame == nil && config.loop {
@@ -251,7 +254,13 @@ enum Playback {
                     if onFrameTiming != nil { sourceEnd = DispatchTime.now().uptimeNanoseconds }
                     reuseBitmap = renderedFrame === frame
                     if !reuseBitmap {
-                        output = try renderInput(frame, bounds: bounds, config: config)
+                        if omitOpaqueVideoComposite, (source as? VideoSource)?.providesOpaqueFramesAtOrigin == true,
+                           config.quarterTurns == 0, !config.mirror, frame.extent == bounds {
+                            output = frame
+                            renderedOpaqueVideo = true
+                        } else {
+                            output = try renderInput(frame, bounds: bounds, config: config)
+                        }
                         renderedFrame = frame
                     }
                 }
@@ -267,7 +276,8 @@ enum Playback {
                         return ACIT_INVALID
                     }
                     if let onFrameTiming {
-                        onFrameTiming(sourceEnd - sourceStart, DispatchTime.now().uptimeNanoseconds - sourceEnd)
+                        onFrameTiming(sourceEnd - sourceStart, DispatchTime.now().uptimeNanoseconds - sourceEnd,
+                                      renderedOpaqueVideo)
                     }
                     return acit_deliver(session, bytes.baseAddress?.assumingMemoryBound(to: UInt8.self),
                                         bytes.count, stride, { context, frame in

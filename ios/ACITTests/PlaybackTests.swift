@@ -9,7 +9,7 @@ import XCTest
 @testable import ACIT
 
 final class PlaybackTests: XCTestCase {
-    private enum SinkError: Error { case intentionallyRejected, verifiedLoop }
+    private enum SinkError: Error { case intentionallyRejected, verifiedLoop, capturedFrame }
 
     func testStillImageFitAndFillReachConsumer() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
@@ -109,6 +109,42 @@ final class PlaybackTests: XCTestCase {
             }
         }
         XCTAssertEqual(count.withLock { $0 }, 15)
+    }
+
+    func testOpaqueAVCMatchesCompositedPixels() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "red", withExtension: "mp4"))
+        let config = PlaybackConfig(source: .video(url), width: 64, height: 48, fps: 15,
+                                    loop: false, quarterTurns: 0, mirror: false, fill: false)
+        let source = try await VideoSource(url: url)
+        XCTAssertTrue(source.providesOpaqueFramesAtOrigin)
+        XCTAssertEqual(try source.frame(at: .zero)?.extent, CGRect(x: 0, y: 0, width: 64, height: 48))
+        source.close()
+
+        func firstFrame(omitComposite: Bool) async throws -> [UInt8] {
+            let bytes = OSAllocatedUnfairLock(initialState: [UInt8]())
+            do {
+                try await Playback.deliver(config: config, control: PlaybackControl(),
+                                           omitOpaqueVideoComposite: omitComposite,
+                                           onFrameTiming: { _, _, renderedOpaqueVideo in
+                    XCTAssertEqual(renderedOpaqueVideo, omitComposite)
+                }) { frame in
+                    let data = try XCTUnwrap(frame.rgba)
+                    XCTAssertEqual(frame.sequence, 0)
+                    XCTAssertEqual(frame.presentation_ns, 0)
+                    bytes.withLock { $0 = Array(UnsafeBufferPointer(start: data, count: frame.byte_count)) }
+                    throw SinkError.capturedFrame
+                }
+            } catch SinkError.capturedFrame {
+            }
+            let result = bytes.withLock { $0 }
+            XCTAssertEqual(result.count, 64 * 48 * 4)
+            return result
+        }
+        let direct = try await firstFrame(omitComposite: true)
+        let composite = try await firstFrame(omitComposite: false)
+        let maxDelta = zip(direct, composite).map { abs(Int($0.0) - Int($0.1)) }.max()
+        XCTAssertLessThanOrEqual(try XCTUnwrap(maxDelta), 1)
+        XCTAssertTrue(stride(from: 3, to: direct.count, by: 4).allSatisfy { direct[$0] == 255 })
     }
 
     func testSequentialVideoReachesEOFAndLoopPreservesOutputClock() async throws {

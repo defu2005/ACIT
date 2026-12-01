@@ -721,6 +721,14 @@
 - **Lý do.** Cả hai môi trường dùng cùng định dạng instrumentation và cần thống nhất tiêu chí nghiệm thu.
 - **Bằng chứng.** [Công cụ soak](../tools/run_android_soak.py), [workflow](../.github/workflows/verification.yml), [kiểm thử parser](../tests/android_soak_evidence_test.py).
 
+## 2026-12-01 — Bỏ lớp nền khi khung H.264 phủ đủ đầu ra iOS
+
+- **Phạm vi.** Dựng khung AVC vào buffer RGBA của consumer iOS.
+- **Quyết định.** Với track H.264 và phép biến đổi identity, dựng trực tiếp bằng Core Image khi extent trùng đích. Giữ đường composite cho ảnh cần đổi kích thước, xoay, lật hoặc có thể có alpha. So sánh hai đường 1080p/30 trong cùng job và đếm lần dựng qua nhánh bỏ composite để xác nhận cả hai nhánh thực sự được đo.
+- **Lý do.** Khung đục phủ hết đích không cần nền đen. Vẫn dùng màu đích sRGB và bộ chuyển màu Core Image.
+- **Phương án khác.** Đọc BGRA từ decoder và đổi thứ tự kênh bằng CPU sẽ cần kiểm chứng thêm cách xử lý metadata màu và biên buffer.
+- **Bằng chứng.** [Probe so pixel](../ios/ACITTests/PlaybackTests.swift), [benchmark](../ios/ACITTests/PlaybackBenchmarkTests.swift), [metadata track của AVFoundation](https://developer.apple.com/documentation/avfoundation/avassettrack).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

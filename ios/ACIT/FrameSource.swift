@@ -125,6 +125,7 @@ final class VideoSource: FrameSource {
     private let duration: CMTime
     private let transform: CGAffineTransform
     private let pixelFormat: OSType
+    let providesOpaqueFramesAtOrigin: Bool
     private var firstPTS = CMTime.invalid
     private var current: CMSampleBuffer?
     private var next: CMSampleBuffer?
@@ -138,7 +139,12 @@ final class VideoSource: FrameSource {
         let duration = try await asset.load(.duration)
         guard duration.isNumeric, CMTimeCompare(duration, .zero) > 0 else { throw PlaybackError.invalidSource }
         self.duration = duration
-        self.transform = try await track.load(.preferredTransform)
+        let transform = try await track.load(.preferredTransform)
+        self.transform = transform
+        let formats = (try? await track.load(.formatDescriptions)) ?? []
+        try Task.checkCancellation()
+        providesOpaqueFramesAtOrigin = transform.isIdentity && !formats.isEmpty &&
+            formats.allSatisfy { CMFormatDescriptionGetMediaSubType($0) == kCMVideoCodecType_H264 }
         self.pixelFormat = pixelFormat
         reader = try AVAssetReader(asset: asset)
         output = AVAssetReaderTrackOutput(track: track, outputSettings: [

@@ -56,6 +56,8 @@ The three `AVC_BENCHMARK` lines identify the platform decoder and report deliver
 
 Run `sh tools/generate_avc_benchmark.sh ios/build/benchmark-assets` from the repository root, then generate the Xcode project. Run `ACITTests/PlaybackBenchmarkTests/testAVCDeliveryProfiles` on the selected Simulator or provisioned device. XcodeGen includes these optional files in the XCTest bundle. The test measures 60 consecutive callbacks through AVAssetReader, Core Image and native delivery for each profile and checks resolution, media time, sequence, center color and alpha. It publishes `AVC_BENCHMARK` lines and XCTest attachments. Hosted CI requires three reports and retains FFmpeg version, fixture checksums and the result bundle. The 1080p profiles exercise the headless test configuration.
 
+When H.264 fills the exact output bounds and the track and output transforms are identity, Core Image renders the source into the RGBA destination without adding the black compositing layer. Other inputs use the full pipeline. A Simulator 1080p/30 run with black compositing enabled emits `AVC_COMPOSITED` for a same-run comparison. The `opaque_video_renders` count records fresh renders that took the shorter path. CI verifies that the default comparison takes this path and the composited comparison does not. A separate XCTest checks RGBA parity within one byte per component and requires opaque output.
+
 ### First hosted AVC results
 
 Each sample passed the callback and fixture checks. Results are specific to the hosted guests. Startup includes opening the source and preparing the first output.

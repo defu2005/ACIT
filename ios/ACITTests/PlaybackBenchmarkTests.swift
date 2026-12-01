@@ -29,6 +29,10 @@ final class PlaybackBenchmarkTests: XCTestCase {
             attach(report, name: "AVC playback \(width)x\(height) at \(fps) FPS")
             #if targetEnvironment(simulator)
             if width == 1920 && fps == 30 {
+                let composited = try await measure(width: width, height: height, fps: fps, source: .video(url),
+                                                   omitOpaqueVideoComposite: false)
+                print("AVC_COMPOSITED: \(composited)")
+                attach(composited, name: "AVC 1080p/30 with black compositing")
                 let comparison = try await measure(width: width, height: height, fps: fps,
                                                    source: .video(url),
                                                    videoPixelFormat: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
@@ -48,17 +52,20 @@ final class PlaybackBenchmarkTests: XCTestCase {
 
     private func measure(width: Int, height: Int, fps: Int,
                          source: PlaybackConfig.Source = .synthetic,
-                         videoPixelFormat: OSType = kCVPixelFormatType_32BGRA) async throws -> String {
+                         videoPixelFormat: OSType = kCVPixelFormatType_32BGRA,
+                         omitOpaqueVideoComposite: Bool = true) async throws -> String {
         let config = PlaybackConfig(source: source, width: width, height: height, fps: fps,
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
         let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
-        let stages = OSAllocatedUnfairLock(initialState: [(source: UInt64, render: UInt64)]())
+        let stages = OSAllocatedUnfairLock(initialState: [(source: UInt64, render: UInt64, opaqueVideo: Bool)]())
         let before = try PlaybackResourceSample.read()
         let start = DispatchTime.now().uptimeNanoseconds
         do {
             try await Playback.deliver(config: config, control: PlaybackControl(),
-                                       videoPixelFormat: videoPixelFormat, onFrameTiming: { source, render in
-                stages.withLock { $0.append((source, render)) }
+                                       videoPixelFormat: videoPixelFormat,
+                                       omitOpaqueVideoComposite: omitOpaqueVideoComposite,
+                                       onFrameTiming: { source, render, opaqueVideo in
+                stages.withLock { $0.append((source, render, opaqueVideo)) }
             }) { frame in
                 let arrival = DispatchTime.now().uptimeNanoseconds
                 let complete = try samples.withLock { times in
@@ -103,14 +110,15 @@ final class PlaybackBenchmarkTests: XCTestCase {
         let timings = stages.withLock { $0 }
         guard timings.count == arrivals.count else { throw BenchmarkEnd.incomplete }
         let stageP95 = (95 * timings.count + 99) / 100 - 1
+        let opaqueVideoRenders = timings.filter { $0.opaqueVideo }.count
         return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f " +
                       "jitter_p95_ms=%.2f source_p95_ms=%.2f render_p95_ms=%.2f max_callback_gap_ms=%.2f " +
-                      "cadence_deficit_frames=%llu process_cpu_ms=%.2f " +
+                      "cadence_deficit_frames=%llu opaque_video_renders=%d process_cpu_ms=%.2f " +
                       "peak_rss_bytes_before=%lld peak_rss_bytes_after=%lld",
                       width, height, fps, arrivals.count, deliveredFPS, Double(first - start) / 1e6, jitter[p95],
                       Double(timings.map { $0.source }.sorted()[stageP95]) / 1e6,
                       Double(timings.map { $0.render }.sorted()[stageP95]) / 1e6,
-                      Double(longestGap) / 1e6, cadenceDeficit,
+                      Double(longestGap) / 1e6, cadenceDeficit, opaqueVideoRenders,
                       after.cpuMilliseconds - before.cpuMilliseconds, before.peakResidentBytes, after.peakResidentBytes)
     }
 }

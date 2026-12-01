@@ -408,7 +408,9 @@ jobs:
           grep -Eq '^SOAK: ios .* max_callback_gap_ms=[0-9]+\.[0-9]+ ' evidence/xcodebuild.log
           test "$(grep -c '^AVC_BENCHMARK: ios' evidence/xcodebuild.log)" -eq 3
           grep -Eq '^AVC_YUV_DECODE: ios rgba=1920x1080 target_fps=30 frames=60 ' evidence/xcodebuild.log
-          test "$(grep -Ec '^(BENCHMARK|AVC_BENCHMARK|AVC_YUV_DECODE): ios .* max_callback_gap_ms=[0-9]+\.[0-9]+ cadence_deficit_frames=[0-9]+ process_cpu_ms=[0-9]+\.[0-9]+ peak_rss_bytes_before=[0-9]+ peak_rss_bytes_after=[0-9]+$' evidence/xcodebuild.log)" -eq 7
+          grep -Eq '^AVC_BENCHMARK: ios rgba=1920x1080 target_fps=30 frames=60 .* opaque_video_renders=[1-9][0-9]* ' evidence/xcodebuild.log
+          grep -Eq '^AVC_COMPOSITED: ios rgba=1920x1080 target_fps=30 frames=60 .* opaque_video_renders=0 ' evidence/xcodebuild.log
+          test "$(grep -Ec '^(BENCHMARK|AVC_BENCHMARK|AVC_YUV_DECODE|AVC_COMPOSITED): ios .* max_callback_gap_ms=[0-9]+\.[0-9]+ cadence_deficit_frames=[0-9]+ opaque_video_renders=[0-9]+ process_cpu_ms=[0-9]+\.[0-9]+ peak_rss_bytes_before=[0-9]+ peak_rss_bytes_after=[0-9]+$' evidence/xcodebuild.log)" -eq 8
       - name: Build unsigned iOS device app and XCTest bundle
         run: |
           mkdir -p device-evidence
