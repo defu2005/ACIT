@@ -802,6 +802,7 @@
 - **Quyết định.** Đổi dấu hệ số chéo và thành phần tịnh tiến theo trục Y khi chuyển từ tọa độ video sang tọa độ Core Image. Bước bố trí tiếp theo tiếp tục đưa extent đã xoay về gốc.
 - **Lý do.** Hai job Simulator độc lập cho thấy xanh phía trên và đỏ phía dưới. FFmpeg đọc cùng display matrix cho đỏ phía trên và xanh phía dưới.
 - **Bằng chứng.** [Mã nguồn](../ios/ACIT/FrameSource.swift), [log lỗi ban đầu](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549321), [fixture và lệnh tạo](CODE_PROVENANCE.md).
+- **Phép kiểm tra bổ sung.** XCTest dựng clip sang đích ngang với một góc xoay người dùng 90° theo chiều kim đồng hồ. Ca này yêu cầu màu trở về vị trí mã hóa ban đầu, xanh bên trái và đỏ bên phải. [XCTest](../ios/ACITTests/PlaybackTests.swift).
 
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 

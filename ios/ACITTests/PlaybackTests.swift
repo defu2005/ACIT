@@ -149,9 +149,15 @@ final class PlaybackTests: XCTestCase {
 
     func testAVCTrackRotationShapesTheFrameAtTheNativeConsumer() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "split-color-rotated", withExtension: "mp4"))
-        for (width, height, expectBlackEdge) in [(48, 64, false), (64, 48, true)] {
+        typealias Sample = (x: Int, y: Int, channel: Int?)
+        let cases: [(width: Int, height: Int, turns: UInt32, samples: [Sample])] = [
+            (48, 64, 0, [(24, 16, 0), (24, 48, 2), (3, 3, 0)]),
+            (64, 48, 0, [(32, 12, 0), (32, 36, 2), (3, 3, nil)]),
+            (64, 48, 1, [(16, 24, 2), (48, 24, 0), (3, 3, 2)]),
+        ]
+        for (width, height, turns, samples) in cases {
             let config = PlaybackConfig(source: .video(url), width: width, height: height, fps: 15,
-                                        loop: false, quarterTurns: 0, mirror: false, fill: false)
+                                        loop: false, quarterTurns: turns, mirror: false, fill: false)
             do {
                 try await Playback.deliver(config: config, control: PlaybackControl(),
                                            onFrameTiming: { _, _, renderedOpaqueVideo in
@@ -162,20 +168,17 @@ final class PlaybackTests: XCTestCase {
                     XCTAssertEqual(frame.sequence, 0)
                     XCTAssertEqual(frame.presentation_ns, 0)
                     let rgba = try XCTUnwrap(frame.rgba)
-                    let samples: [(Int, Int, Int?)] = [
-                        (width / 2, height / 4, 0), (width / 2, height * 3 / 4, 2),
-                        (3, 3, expectBlackEdge ? nil : 0),
-                    ]
                     for (x, y, channel) in samples {
                         let start = y * frame.row_stride + x * 4
+                        let location = "\(width)x\(height), user quarter turns \(turns), pixel (\(x), \(y))"
                         if let channel {
-                            XCTAssertGreaterThan(rgba[start + channel], 190)
-                            XCTAssertLessThan(rgba[start + 1], 55)
-                            XCTAssertLessThan(rgba[start + (2 - channel)], 55)
+                            XCTAssertGreaterThan(rgba[start + channel], 190, location)
+                            XCTAssertLessThan(rgba[start + 1], 55, location)
+                            XCTAssertLessThan(rgba[start + (2 - channel)], 55, location)
                         } else {
-                            XCTAssertTrue((0..<3).allSatisfy { rgba[start + $0] == 0 })
+                            XCTAssertTrue((0..<3).allSatisfy { rgba[start + $0] == 0 }, location)
                         }
-                        XCTAssertEqual(rgba[start + 3], 255)
+                        XCTAssertEqual(rgba[start + 3], 255, location)
                     }
                     throw SinkError.capturedFrame
                 }
