@@ -10,6 +10,13 @@ on:
           - drm_virgl
           - guest_swiftshader
           - gfxstream_guest_angle_host_swiftshader
+      gfxstream_backend:
+        description: Gfxstream library for the Rutabaga QEMU mode
+        type: choice
+        default: host_package
+        options:
+          - host_package
+          - qemu_bundle
   push:
     branches: ['codex/acit-cross-platform']
     paths: ['.github/workflows/cuttlefish-lab.yml']
@@ -23,6 +30,7 @@ jobs:
     timeout-minutes: 40
     env:
       GPU_MODE: ${{ inputs.gpu_mode || 'gfxstream_guest_angle_host_swiftshader' }}
+      GFXSTREAM_BACKEND: ${{ inputs.gfxstream_backend || 'host_package' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -156,10 +164,26 @@ jobs:
             mkdir -p "$swiftshader_deps"
             ln -s "$PWD/lib64/libc++.so" "$swiftshader_deps/libc++.so"
             ln -s "$PWD/lib64/libc++.so" "$swiftshader_deps/libc++.so.1"
+            printf 'gfxstream_backend=%s\n' "$GFXSTREAM_BACKEND" >> "$evidence/build.txt"
+            if [[ "$GFXSTREAM_BACKEND" == host_package ]]; then
+              candidate="$PWD/lib64/libgfxstream_backend.so"
+              test -f "$candidate"
+              sha256sum "$candidate" | tee "$evidence/host-gfxstream-sha256.txt"
+              readelf -d "$candidate" > "$evidence/host-gfxstream-elf.txt"
+              ln -s "$candidate" "$swiftshader_deps/libgfxstream_backend.so.0"
+            fi
             launch_env=(env "LD_LIBRARY_PATH=$swiftshader_deps")
-            run_cuttlefish "${launch_env[@]}" ldd "$qemu_binary_dir/qemu-system-x86_64" |
+            run_cuttlefish "${launch_env[@]}" ldd -r "$qemu_binary_dir/qemu-system-x86_64" 2>&1 |
               tee "$evidence/aosp-qemu-linked-libraries.txt"
+            if grep -Eqi 'not found|undefined symbol' "$evidence/aosp-qemu-linked-libraries.txt"; then
+              echo '::error::QEMU has unresolved library relocations.'
+              exit 1
+            fi
             grep -Fq "libc++.so.1 => $swiftshader_deps/libc++.so.1" "$evidence/aosp-qemu-linked-libraries.txt"
+            if [[ "$GFXSTREAM_BACKEND" == host_package ]]; then
+              grep -Fq "libgfxstream_backend.so.0 => $swiftshader_deps/libgfxstream_backend.so.0" \
+                "$evidence/aosp-qemu-linked-libraries.txt"
+            fi
             run_cuttlefish "${launch_env[@]}" timeout 30 env \
               "VK_DRIVER_FILES=$icd" "VK_ICD_FILENAMES=$icd" VK_LOADER_DEBUG=error,warn,driver \
               vulkaninfo --summary 2>&1 | tee "$evidence/swiftshader-vulkaninfo.txt"

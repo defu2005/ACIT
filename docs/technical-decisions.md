@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Thử backend Gfxstream từ host package AOSP
+
+- **Phạm vi.** QEMU Rutabaga trong lab camera AOSP 16968706.
+- **Quyết định.** Thử thư viện Gfxstream ở `lib64/` trong cùng host package, với kiểm tra relocation và đường dẫn nạp trước khi boot. Giữ tùy chọn dùng Gfxstream đi kèm QEMU để đối chứng.
+- **Lý do.** Lần chạy `5b64838` đã khởi tạo Vulkan, sau đó QEMU abort tại hàm xử lý cấu trúc extension của Gfxstream. Manifest dựng QEMU và manifest ảnh AOSP ghim các revision Gfxstream khác nhau. Khả năng tương thích của thư viện thay thế vẫn cần kiểm chứng.
+- **Bằng chứng.** [Log job](https://github.com/defu2005/ACIT/actions/runs/46674210746/job/142737422055) · [Workflow](../.github/workflows/cuttlefish-lab.yml) · [Manifest QEMU](https://android.googlesource.com/device/google/cuttlefish_vmm/+/360473222a8700b6a935054b0c882cfbc2ba5701/qemu/manifest.xml).
+
 ## 2026-12-01 — Tóm tắt log lỗi Cuttlefish ngay trong job
 
 - **Phạm vi.** Bước boot và kiểm tra provider trong lab Cuttlefish.
