@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Nạp liblog cùng backend Gfxstream từ host package
+
+- **Phạm vi.** Kiểm tra phụ thuộc của backend Gfxstream từ host package AOSP khi chạy QEMU Rutabaga.
+- **Quyết định.** Bổ sung `lib64/liblog.so` của cùng gói vào thư mục tìm kiếm thư viện riêng của lab. Ghi checksum và kiểm tra đường dẫn `ldd -r` báo cáo trước khi boot. Kiểm tra tên `libc++.so` cho backend từ host package và `libc++.so.1` cho backend đi kèm QEMU.
+- **Lý do.** Lượt `f57a841` đã chọn đúng backend thử nghiệm nhưng không tìm thấy `liblog.so`. Gói host đã đối chiếu SHA-256 có sẵn thư viện này. Thêm riêng `liblog.so` giữ thứ tự tìm kiếm hiện tại cho các phụ thuộc còn lại.
+- **Bằng chứng.** [Log job](https://github.com/defu2005/ACIT/actions/runs/46676656279/job/142746278918) · [Kiểm tra WSL](TEST_REPORT.md#hosted-verification) · [Workflow](../.github/workflows/cuttlefish-lab.yml).
+
 ## 2026-12-01 — Thử backend Gfxstream từ host package AOSP
 
 - **Phạm vi.** QEMU Rutabaga trong lab camera AOSP 16968706.

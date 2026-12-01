@@ -167,10 +167,13 @@ jobs:
             printf 'gfxstream_backend=%s\n' "$GFXSTREAM_BACKEND" >> "$evidence/build.txt"
             if [[ "$GFXSTREAM_BACKEND" == host_package ]]; then
               candidate="$PWD/lib64/libgfxstream_backend.so"
+              host_log="$PWD/lib64/liblog.so"
               test -f "$candidate"
-              sha256sum "$candidate" | tee "$evidence/host-gfxstream-sha256.txt"
+              test -f "$host_log"
+              sha256sum "$candidate" "$host_log" | tee "$evidence/host-gfxstream-sha256.txt"
               readelf -d "$candidate" > "$evidence/host-gfxstream-elf.txt"
               ln -s "$candidate" "$swiftshader_deps/libgfxstream_backend.so.0"
+              ln -s "$host_log" "$swiftshader_deps/liblog.so"
             fi
             launch_env=(env "LD_LIBRARY_PATH=$swiftshader_deps")
             run_cuttlefish "${launch_env[@]}" ldd -r "$qemu_binary_dir/qemu-system-x86_64" 2>&1 |
@@ -179,10 +182,13 @@ jobs:
               echo '::error::QEMU has unresolved library relocations.'
               exit 1
             fi
-            grep -Fq "libc++.so.1 => $swiftshader_deps/libc++.so.1" "$evidence/aosp-qemu-linked-libraries.txt"
             if [[ "$GFXSTREAM_BACKEND" == host_package ]]; then
+              grep -Fq "libc++.so => $swiftshader_deps/libc++.so" "$evidence/aosp-qemu-linked-libraries.txt"
               grep -Fq "libgfxstream_backend.so.0 => $swiftshader_deps/libgfxstream_backend.so.0" \
                 "$evidence/aosp-qemu-linked-libraries.txt"
+              grep -Fq "liblog.so => $swiftshader_deps/liblog.so" "$evidence/aosp-qemu-linked-libraries.txt"
+            else
+              grep -Fq "libc++.so.1 => $swiftshader_deps/libc++.so.1" "$evidence/aosp-qemu-linked-libraries.txt"
             fi
             run_cuttlefish "${launch_env[@]}" timeout 30 env \
               "VK_DRIVER_FILES=$icd" "VK_ICD_FILENAMES=$icd" VK_LOADER_DEBUG=error,warn,driver \

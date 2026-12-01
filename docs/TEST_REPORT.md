@@ -4,6 +4,12 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+At `f57a841`, the Cuttlefish job built both independent Camera2 APKs and verified the pinned host and guest packages. The dynamic loader selected the test Gfxstream library from the host package, but `ldd -r` reported that `liblog.so` could not be found. The preflight stopped before launching QEMU. [Job log](https://github.com/defu2005/ACIT/actions/runs/46676656279/job/142746278918) · [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46676656279/artifacts/15502099568)
+
+A local WSL check used `liblog.so` from the same checksum-verified host package. `ldd -r` resolved all dependencies and reported the expected locations for `liblog.so`, `libc++.so` and the Gfxstream backend. QEMU with guest CPUs paused then selected SwiftShader, created the Vulkan compositor and initialized Gfxstream. Guest boot and camera capture require the hosted lab.
+
+At `5b64838`, the renderer initialized host Vulkan with SwiftShader. QEMU then aborted with signal 6 in `goldfish_vk_extension_struct_size_with_stream_features`, reporting Gfxstream fatal code `4300000000`. Cuttlefish timed out with exit 124 and recorded no guest kernel output. The dedicated virtual camera test did not run. [Job log](https://github.com/defu2005/ACIT/actions/runs/46674210746/job/142737422055) · [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46674210746/artifacts/15501924107)
+
 The [Gfxstream retry](https://github.com/defu2005/ACIT/actions/runs/46639343364/job/142614113331) at `8ec8b06` verified the loaded QEMU C++ library and enumerated the bundled SwiftShader device on the hosted runner. The boot step timed out with exit 124 before producing a verified camera result. [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46639343364/artifacts/15486171569)
 
 [iOS job 142490081550](https://github.com/defu2005/ACIT/actions/runs/46603429821/job/142490081550) at `4a95f57` passed the EOF and double-rewind XCTest with a 0.8-second video track and 2 seconds of audio. The test checked decoded colors, contiguous sequence and presentation time across both rewinds. The same job built the unsigned physical-device test bundle. [Full verification](https://github.com/defu2005/ACIT/actions/runs/46603429821)
