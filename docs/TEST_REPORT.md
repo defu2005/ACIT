@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android job 142384394497](https://github.com/defu2005/ACIT/actions/runs/46571769943/job/142384394497) at `4204b5a` passed repeated Start, Pause and Resume on API 29, standard API 35 and the API 35 guest confirmed at 16384-byte pages. Instrumentation checked that the headless sink received no frames during Pause and resumed with contiguous frame sequence and presentation timestamps while the preview recovered from backpressure. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46571769943/artifacts/15455415077)
+
 The [Cuttlefish job at `0a76721`](https://github.com/defu2005/ACIT/actions/runs/46591755183/job/142451052917) booted Android 17 userdebug build 16968706 under QEMU/KVM. The bounded `cmd -w` request moved Virtual Camera to init state `running`. Binder reported the AIDL `virtual/0` provider, and CameraService listed it with zero registered devices. SELinux reported `Enforcing`. Test camera registration and independent YUV/JPEG capture remain pending. [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46591755183/artifacts/15460371674)
 
 [Android job 142383156582](https://github.com/defu2005/ACIT/actions/runs/46571397821/job/142383156582) at `6488a41` passed Camera2 JPEG orientation on both API 35 AVD facings. Rear camera 10 and front camera 1 both returned a decoded JPEG with the requested 90° EXIF orientation and supplied YUV data to the native consumer. The same job passed IPC layout negotiation on API 29, standard API 35 and API 35 with 16384-byte pages. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46571397821/artifacts/15453728533)

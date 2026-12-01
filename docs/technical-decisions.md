@@ -768,7 +768,7 @@
 - **Quyết định.** Giữ phiên native đang hoạt động khi nhận Start trùng. Bỏ qua Pause hoặc Resume nếu trạng thái đã đúng.
 - **Lý do.** Start trùng có thể thay handle và lịch gửi frame. Lệnh Pause hoặc Resume trùng có thể bị native từ chối và kết thúc phiên đang dùng.
 - **Phương án khác.** Tạo phiên mới sẽ đặt lại sequence. Đổi quy tắc trạng thái trong C ABI sẽ ảnh hưởng các caller native khác.
-- **Kiểm chứng.** Instrumentation lặp ba lệnh điều khiển, kiểm tra đầu nhận im lặng khi pause và tiếp tục với đúng sequence và timestamp. [Playback](../android/app/src/main/java/org/acit/Playback.kt) · [Probe](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt). Runtime đang chờ.
+- **Kiểm chứng.** Instrumentation tại `4204b5a` đã qua trên API 29, API 35 chuẩn và API 35 16 KB. Ca kiểm tra đầu nhận im lặng khi pause và tiếp tục với đúng sequence và timestamp. [Playback](../android/app/src/main/java/org/acit/Playback.kt) · [Kết quả](TEST_REPORT.md#hosted-verification).
 
 ## 2026-12-01 — Giữ thứ tự lệnh Pause và Resume trong phiên iOS
 
