@@ -766,6 +766,13 @@
 - **Lý do.** Bản ghi thiết bị và bản ghi build cùng cần dẫn đến đúng hai tệp APK đã thực thi.
 - **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hồ sơ soak](BENCHMARK.md#continuous-playback-and-restart).
 
+## 2026-12-01 — Kiểm tra khởi động lại phiên capture iOS
+
+- **Phạm vi.** XCTest AVCaptureSession cho camera trước và sau trên thiết bị thật.
+- **Quyết định.** Chạy, dừng và chạy lại cùng cấu hình AVCaptureSession trên hàng đợi capture. Mỗi lượt dùng một đầu nhận native mới để kiểm tra vùng nhớ BGRA và timestamp tính từ khung đầu của lượt đó.
+- **Lý do.** Ba khung trong lượt đầu chỉ xác nhận khởi động ban đầu. Bài kiểm tra cần xác nhận session và output có thể sử dụng lại sau khi dừng.
+- **Bằng chứng.** [XCTest thiết bị](../ios/ACITTests/HardwareCameraTests.swift), [điều kiện chạy](IOS.md).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

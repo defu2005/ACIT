@@ -179,8 +179,6 @@ final class HardwareCameraTests: XCTestCase {
     private func verifyCamera(at position: AVCaptureDevice.Position) async throws {
         let device = try await authorizedCamera(at: position)
         let queue = DispatchQueue(label: "org.acit.hardware-camera")
-        let frames = expectation(description: "Camera delivers three BGRA buffers through ACIT")
-        let consumer = HardwareFrameConsumer(completion: frames)
         let session = AVCaptureSession()
         let output = AVCaptureVideoDataOutput()
         defer {
@@ -203,20 +201,30 @@ final class HardwareCameraTests: XCTestCase {
             }
             output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             output.alwaysDiscardsLateVideoFrames = true
-            output.setSampleBufferDelegate(consumer, queue: queue)
         }
-        await withCheckedContinuation { (started: CheckedContinuation<Void, Never>) in
-            queue.async {
-                session.startRunning()
-                started.resume()
+        var evidence: [String] = []
+        for phase in ["initial capture", "after restart"] {
+            let frames = expectation(description: "Three BGRA buffers reach ACIT during \(phase)")
+            let consumer = HardwareFrameConsumer(completion: frames)
+            let running = await withCheckedContinuation { (started: CheckedContinuation<Bool, Never>) in
+                queue.async {
+                    output.setSampleBufferDelegate(consumer, queue: queue)
+                    session.startRunning()
+                    started.resume(returning: session.isRunning)
+                }
             }
+            guard running else { throw HardwareFrameError.configuration }
+            await fulfillment(of: [frames], timeout: 15)
+            let sequenceEvidence = try queue.sync {
+                output.setSampleBufferDelegate(nil, queue: nil)
+                session.stopRunning()
+                guard !session.isRunning else { throw HardwareFrameError.configuration }
+                return try XCTUnwrap(consumer.result).get()
+            }
+            evidence.append("\(phase): \(sequenceEvidence)")
         }
-        guard queue.sync(execute: { session.isRunning }) else { throw HardwareFrameError.configuration }
-        await fulfillment(of: [frames], timeout: 15)
-        let completion = queue.sync { consumer.result }
-        let evidence = try XCTUnwrap(completion).get()
-        let attachment = XCTAttachment(string: evidence)
-        attachment.name = "AVCaptureSession frame evidence"
+        let attachment = XCTAttachment(string: evidence.joined(separator: "\n"))
+        attachment.name = "AVCaptureSession frame and restart evidence"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
