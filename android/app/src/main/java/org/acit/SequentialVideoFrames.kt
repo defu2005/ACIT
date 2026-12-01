@@ -6,6 +6,7 @@ import android.graphics.ImageFormat
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
@@ -57,7 +58,7 @@ internal class SequentialVideoFrames private constructor(
         }
         requestedUs = positionUs
         if (current == null) {
-            current = checkNotNull(decode()) { "The decoder did not produce a video frame." }
+            current = checkNotNull(decode()) { "Decoder ${codec.name} did not produce a video frame." }
         }
         if (next == null) next = decode()
         while (true) {
@@ -203,10 +204,12 @@ internal class SequentialVideoFrames private constructor(
                 check(width in 1..8192 && height in 1..8192 && width.toLong() * height <= MAX_PIXELS)
                 val duration = format.getLong(MediaFormat.KEY_DURATION)
                 check(duration > 0)
-                val mime = checkNotNull(format.getString(MediaFormat.KEY_MIME))
                 ensureVideoActive(isCancelled)
                 format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-                val decoder = MediaCodec.createDecoderByType(mime)
+                val decoderName = checkNotNull(MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)) {
+                    "No sequential decoder supports the video track at ${width}x$height."
+                }
+                val decoder = MediaCodec.createByCodecName(decoderName)
                 codec = decoder
                 decoder.configure(format, null, null, 0)
                 decoder.start()

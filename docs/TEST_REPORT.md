@@ -148,6 +148,32 @@ The 4096 MB guest later reproduced a disconnect at `3c3d93f`. The logcat for job
 
 [Run 46389481662](https://github.com/defu2005/ACIT/actions/runs/46389481662) checked commit `ad2c53d0be9461bedc2ea8c2772eec9742c192de`. Linux Release and sanitizer jobs passed. Android could not find the hosted SDK command-line tools on PATH. The iOS application compiled, but the XCTest target could not resolve a header through the application module's bridging header. The workflow now finds the installed SDK tools and the XcodeGen project applies the C include path to both targets.
 
+## Physical Android device
+
+The CI debug APKs at `8cc5cab` were installed via USB on a Redmi K40G running LineageOS 21 (Android 14, API 34, arm64-v8a, 4096-byte pages, userdebug, SELinux enforcing). The device reports a Redmi Android 12 build fingerprint even though the runtime SDK reports API 34. The APKs came from the successful hosted run, and the archive SHA-256 matched the GitHub artifact metadata. [APK artifact](https://github.com/defu2005/ACIT/actions/runs/46577791432/artifacts/15462082852)
+
+| Independent camera probe | Camera | Native YUV | JPEG |
+| --- | --- | --- | --- |
+| Camera2 rear | 0 | 3 frames at 160×96, sequence 2 at 70,437,000 ns, center `3,127,128`. Preview resumed. | 160×96, center RGB `136,109,90` |
+| Camera2 front | 1 | 3 frames at 160×96, sequence 2 at 56,676,000 ns, center `106,124,133`. Preview resumed. | 160×96, center RGB `114,103,101` |
+| NDK rear | 0 | 3 frames at 160×96, sequence 2 at 140,433,000 ns, center `121,120,134` | 160×96, center RGB `130,110,101` |
+| NDK front | 1 | 3 frames at 160×96, sequence 2 at 66,672,000 ns, center `99,123,134` | 160×96, center RGB `106,95,91` |
+
+Each listed probe returned instrumentation code `-1`. The relative nanoseconds are measured from the first frame at the native consumer. Set `API` to `camera2` or `ndk` and `FACING` to `back` or `front` after installing the test APKs and granting the camera test app access. [Install guide](INSTALLATION.md)
+
+```sh
+adb -s "$SERIAL" shell am instrument -w -r -e camera_api "$API" -e facing "$FACING" \
+  org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation
+```
+
+Camera2 switched from rear ID 0 to front ID 1 and back to rear ID 0. Both facings passed the owned disconnect and reopen test and returned 96×160 JPEG pixels for a requested 90° rotation. Rear recording produced decodable 640×480 MP4 at 1103 ms through Camera2 and 969 ms through NDK.
+
+During the first foreground-preview trial, the lock screen held window focus. Camera1 capture timed out, Camera1 recording reported an invalid preview surface, CameraX timed out waiting for its preview stream, and NDK display preview timed out on surface sizing. These probes require an unlocked foreground run.
+
+The short synthetic soak delivered 1,948 frames in 65.03 seconds, recorded one checkpoint and passed three restarts. Wall-clock startup was 21.4 ms, maximum callback gap was 156.0 ms, and sampled PSS ranged from 22,098 KiB at start to a peak of 27,415 KiB. USB power was connected and the device reported thermal status 0 at the beginning and end. [Runner](../tools/run_android_soak.py)
+
+The strict 64×48 AVC playback fixture failed to deliver a frame. The codec log shows it allocated `c2.mtk.avc.decoder`. The device's codec configuration advertises a 64×64 minimum for that decoder. The three larger AVC benchmark profiles passed using the same decoder. The format-aware decoder selection change requires an APK rebuild and another device run. [Benchmark results](BENCHMARK.md#android-redmi-k40g) · [Decoder selection](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt)
+
 ## Native host
 
 The pinned libyuv static target built on Ubuntu 24.04 with GCC 13.3.0, both from the upstream CMake project and through the ACIT integration with a locally unpacked archive. The host CTest suite passed 2/2 after the build changes. Android ABI and sequential decode runtime verification use the hosted AVD.

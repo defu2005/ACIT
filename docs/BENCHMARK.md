@@ -103,6 +103,20 @@ The same job passed the native-size AVC pixel check on API 29, API 35 and the AP
 
 The benchmark now also reports `source_p95_ms` for per-frame source acquisition and `render_p95_ms` for preparing the output bitmap. Android source timing includes MediaCodec and libyuv. The iOS direct synthetic path generates pixels in the render interval. The intervals exclude stream opening, pacing waits and consumer work. The transfer microbenchmark remains the measurement for Android JNI callback delivery.
 
+### Android Redmi K40G
+
+The Redmi K40G ran the debug APK and instrumentation at `8cc5cab` on Android 14 (API 34, arm64-v8a) over USB. Each row examined 60 AVC frames with `c2.mtk.avc.decoder` and the existing per-frame pixel, sequence and pacing checks. The cadence deficit was zero in all three probes. [Test environment](TEST_REPORT.md#physical-android-device)
+
+| Target | AVC FPS | Startup (ms) | Callback jitter p95 (ms) | Maximum callback gap (ms) | Synthetic FPS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 720p/30 | 30.38 | 156.21 | 7.95 | 43.56 | 30.00 |
+| 1080p/30 | 30.28 | 124.89 | 8.95 | 42.46 | 30.00 |
+| 1080p/60 | 60.30 | 173.18 | 7.06 | 24.75 | 59.84 |
+
+These short probes and the separate 65-second synthetic soak cover one device and firmware. The 24-hour run remains pending.
+
+### iOS Simulator stage timing
+
 On iOS Simulator at `0c7c5ce`, the measured stages were:
 
 | Target | Source p95 (ms) | Render p95 (ms) |

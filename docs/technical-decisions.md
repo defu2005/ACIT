@@ -1,5 +1,13 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Chọn bộ giải mã Android theo định dạng track
+
+- **Phạm vi.** Đường giải mã tuần tự dùng MediaCodec, gồm phát lại tương thích và đường AVC nghiêm ngặt trong phép thử.
+- **Quyết định.** Chọn decoder qua `MediaCodecList.findDecoderForFormat` với metadata track và yêu cầu YUV linh hoạt.
+- **Lý do.** APK `8cc5cab` chọn `c2.mtk.avc.decoder` theo MIME trên Redmi K40G. Giới hạn thấp nhất firmware công bố là 64×64, nhưng fixture AVC có kích thước 64×48. Codec khởi động rồi kết thúc mà không trả khung. Cùng máy chạy được ba cấu hình AVC lớn hơn.
+- **Phương án khác.** Mã hóa ngoại lệ theo model hoặc theo tên codec. Dùng khả năng do Android công bố áp dụng được cho cả thiết bị và codec khác.
+- **Bằng chứng.** [Mã chọn decoder](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt) · [Kiểm thử thiết bị thật](TEST_REPORT.md#physical-android-device) · [Tài liệu Android MediaCodecList](https://developer.android.com/reference/android/media/MediaCodecList#findDecoderForFormat(android.media.MediaFormat)).
+
 ## 2026-12-01 — Đóng gói giấy phép Kotlin trong APK phát lại
 
 - **Phạm vi.** APK debug và release của ứng dụng Android phát lại.
