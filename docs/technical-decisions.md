@@ -811,6 +811,14 @@
 - **Phương án khác.** Build AOSP đầy đủ cần máy có đủ bộ nhớ và dung lượng cho source checkout.
 - **Kiểm chứng.** Đã xác nhận cả hai artifact tải được qua HTTP range. Boot và đăng ký Binder đang chờ. [Workflow](../.github/workflows/cuttlefish-lab.yml) · [Build AOSP](https://ci.android.com/builds/submitted/16968706/aosp_cf_x86_64_only_phone-userdebug/latest/view/BUILD_INFO).
 
+## 2026-12-01 — Bỏ máy ảo OpenWrt khỏi ca boot camera Cuttlefish
+
+- **Phạm vi.** Lệnh boot userdebug trên runner GitHub.
+- **Quyết định.** Đặt `--enable_wifi=false` và tắt gửi thống kê ẩn danh. Kiểm tra SHA-256 của hai archive trước khi giải nén.
+- **Lý do.** Lần boot đầu ghi nhận OpenWrt crosvm thoát khi tạo PCI root hub. Cấu hình upstream chỉ khởi động máy ảo phụ này khi bật đường Wi-Fi mô phỏng. Ca camera dùng ADB qua kết nối cục bộ.
+- **Phương án khác.** Tăng timeout sẽ kéo dài thời gian đợi sau khi tiến trình phụ đã thoát.
+- **Kiểm chứng.** [Log và SHA-256 lần đầu](https://github.com/defu2005/ACIT/actions/runs/46574534768/artifacts/15452043895) · [Workflow](../.github/workflows/cuttlefish-lab.yml). Boot với cấu hình mới đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

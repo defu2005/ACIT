@@ -30,6 +30,10 @@ jobs:
               --output "$artifact" "$source/$artifact"
           done
           sha256sum cvd-host_package.tar.gz "$image" "manifest_$BUILD_ID.xml" BUILD_INFO installed-files.txt > "$evidence/sha256.txt"
+          sha256sum -c <<EOF
+          ee82ac50bbd1307238eb1193211af71c1dc0b6bdddf0562346ff06891f3351e8  cvd-host_package.tar.gz
+          810863433bfa6e6cde2c880d3e2f7692a2b045c45a5e592fc58415316d15d81b  $image
+          EOF
           cp "manifest_$BUILD_ID.xml" BUILD_INFO installed-files.txt "$evidence/"
           grep -E ' /system/(bin/virtual_camera|etc/init/virtual_camera\.hal\.rc)$' installed-files.txt |
             tee "$evidence/virtual-camera-build-files.txt"
@@ -67,6 +71,7 @@ jobs:
           }
           trap collect_and_stop EXIT
           run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode=guest_swiftshader \
+            --enable_wifi=false --report_anonymous_usage_stats=n \
             2>&1 | tee "$evidence/launch-cvd.txt"
           adb() { run_cuttlefish ./bin/adb -s 127.0.0.1:6520 "$@"; }
           run_cuttlefish timeout 30 ./bin/adb connect 127.0.0.1:6520 | tee "$evidence/adb-connect.txt"
