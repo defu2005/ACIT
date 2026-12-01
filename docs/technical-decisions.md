@@ -699,3 +699,10 @@
 - **Lý do.** Mục tiêu là đo tải và độ ổn định trong cùng một phiên foreground. Giới hạn mặc định của XCTest khi bật timeout là 600 giây.
 - **Phương án khác.** Đổi Auto-Lock toàn thiết bị sẽ ảnh hưởng cả các ứng dụng khác.
 - **Bằng chứng.** [Bài soak iOS](../ios/ACITTests/PlaybackSoakTests.swift), [lệnh chạy](BENCHMARK.md#continuous-playback-and-restart), [XCTest executionTimeAllowance](https://developer.apple.com/documentation/xctest/xctestcase/executiontimeallowance).
+
+## 2026-12-01 — Xác thực số đo restart trong báo cáo soak Android
+
+- **Phạm vi.** Công cụ thu bằng chứng soak từ thiết bị Android.
+- **Quyết định.** Chỉ ghi bản tổng kết khi báo cáo có đủ ba thời gian restart và có checkpoint với lượt chạy từ 60 giây.
+- **Lý do.** Thời lượng và mã thoát không xác nhận các phần số đo này đã được ghi. Hai trường đã có sẵn trong báo cáo instrumentation.
+- **Bằng chứng.** [Công cụ thu bằng chứng](../tools/run_android_soak.py), [kiểm thử bộ đọc](../tests/android_soak_evidence_test.py).

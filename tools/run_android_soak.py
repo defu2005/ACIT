@@ -61,15 +61,19 @@ def run(serial, seconds, evidence):
 def completed_soak(output, seconds):
     codes = re.findall(r"^INSTRUMENTATION_CODE: (-?[0-9]+)$", output, re.MULTILINE)
     reports = list(re.finditer(
-        rf"^SOAK: android seconds={seconds} frames=([0-9]+) elapsed_ms=([0-9]+\.[0-9]+) .*$",
+        rf"^SOAK: android seconds={seconds} frames=(?P<frames>[0-9]+) elapsed_ms=(?P<elapsed>[0-9]+\.[0-9]+) "
+        r"startup_ms=[0-9]+\.[0-9]+ max_callback_gap_ms=[0-9]+\.[0-9]+ checkpoints=(?P<checkpoints>[0-9]+) "
+        r"restart_startup_ms=[0-9]+\.[0-9]+(?:,[0-9]+\.[0-9]+){2}(?: [^\r\n]*)?$",
         output, re.MULTILINE,
     ))
     if codes != ["-1"] or len(reports) != 1:
         return None
-    frames, elapsed_ms = reports[0].groups()
-    if int(frames) < 3 or Decimal(elapsed_ms) < seconds * 1000:
+    report = reports[0]
+    if int(report["frames"]) < 3 or Decimal(report["elapsed"]) < seconds * 1000:
         return None
-    return reports[0].group(0)
+    if seconds >= 60 and int(report["checkpoints"]) == 0:
+        return None
+    return report.group(0)
 
 
 def main():
