@@ -58,6 +58,14 @@ Run `sh tools/generate_avc_benchmark.sh ios/build/benchmark-assets` from the rep
 
 When H.264 fills the exact output bounds and the track and output transforms are identity, Core Image renders the source into the RGBA destination without adding the black compositing layer. Other inputs use the full pipeline. A Simulator 1080p/30 run with black compositing enabled emits `AVC_COMPOSITED` for a same-run comparison. The `opaque_video_renders` count records fresh renders that took the shorter path. CI verifies that the default comparison takes this path and the composited comparison does not. A separate XCTest checks RGBA parity within one byte per component and requires opaque output.
 
+The iOS Simulator comparison at `64c6525` passed pixel parity and measured the following 60-callback profiles. Removing black compositing with BGRA input improved delivered rate from 0.87 to 1.17 FPS and reduced p95 render time from 1559.62 to 1257.60 ms. Bi-planar YUV input reached 1.66 FPS in the same run. All three profiles remained below the 30 FPS target. These results describe this hosted Simulator run. [iOS job](https://github.com/defu2005/ACIT/actions/runs/46558328424/job/142338981044)
+
+| 1080p/30 path | Delivered FPS | p95 render (ms) | Process CPU (ms) | Fresh renders without compositing |
+| --- | ---: | ---: | ---: | ---: |
+| BGRA with compositing | 0.87 | 1559.62 | 7779.54 | 0 |
+| BGRA without compositing | 1.17 | 1257.60 | 6041.77 | 60 |
+| Bi-planar YUV without compositing | 1.66 | 872.38 | 3531.43 | 60 |
+
 ### First hosted AVC results
 
 Each sample passed the callback and fixture checks. Results are specific to the hosted guests. Startup includes opening the source and preparing the first output.

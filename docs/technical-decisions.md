@@ -728,6 +728,7 @@
 - **Lý do.** Khung đục phủ hết đích không cần nền đen. Vẫn dùng màu đích sRGB và bộ chuyển màu Core Image.
 - **Phương án khác.** Đọc BGRA từ decoder và đổi thứ tự kênh bằng CPU sẽ cần kiểm chứng thêm cách xử lý metadata màu và biên buffer.
 - **Bằng chứng.** [Probe so pixel](../ios/ACITTests/PlaybackTests.swift), [benchmark](../ios/ACITTests/PlaybackBenchmarkTests.swift), [metadata track của AVFoundation](https://developer.apple.com/documentation/avfoundation/avassettrack).
+- **Kiểm chứng.** Giữ nhánh bỏ composite cho đích đúng kích thước. Tại `64c6525`, ca so pixel đã qua và benchmark BGRA đạt 1,17 FPS so với 0,87 FPS của nhánh có composite trên cùng Simulator. Giữ BGRA mặc định trong khi còn thiếu đối chiếu decoder trên thiết bị thật. [Số liệu](BENCHMARK.md#ios-avc-playback).
 
 ## 2026-12-01 — Kiểm tra metadata xoay AVC tại đầu nhận iOS
 
