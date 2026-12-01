@@ -34,6 +34,7 @@ internal class SequentialVideoFrames private constructor(
     private val bufferInfo = MediaCodec.BufferInfo()
     private var inputEnded = false
     private var outputEnded = false
+    private var queuedSamples = 0L
     private var firstPts: Long? = null
     private var lastPts = Long.MIN_VALUE
     private var requestedUs = 0L
@@ -49,6 +50,7 @@ internal class SequentialVideoFrames private constructor(
             extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             inputEnded = false
             outputEnded = false
+            queuedSamples = 0
             firstPts = null
             lastPts = Long.MIN_VALUE
             clearFrames()
@@ -71,12 +73,20 @@ internal class SequentialVideoFrames private constructor(
 
     private fun decode(): Decoded? {
         val deadline = SystemClock.elapsedRealtime() + 5_000
+        var lastOutputStatus = MediaCodec.INFO_TRY_AGAIN_LATER
         while (!outputEnded) {
             ensureVideoActive(isCancelled)
-            check(SystemClock.elapsedRealtime() < deadline) { "Timed out decoding a video frame." }
+            check(SystemClock.elapsedRealtime() < deadline) {
+                "Timed out decoding a video frame (decoder=${codec.name}, positionUs=$requestedUs, " +
+                    "queuedSamples=$queuedSamples, inputEnded=$inputEnded, lastPtsUs=${firstPts?.let { lastPts }}, " +
+                    "lastOutputStatus=$lastOutputStatus)."
+            }
             if (!inputEnded) queueInput()
             val index = codec.dequeueOutputBuffer(bufferInfo, 10_000)
-            if (index < 0) continue
+            if (index < 0) {
+                lastOutputStatus = index
+                continue
+            }
             try {
                 outputEnded = bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                 ensureVideoActive(isCancelled)
@@ -118,6 +128,7 @@ internal class SequentialVideoFrames private constructor(
         } else {
             check(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0)
             codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0)
+            queuedSamples++
             extractor.advance()
         }
     }

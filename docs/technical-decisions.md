@@ -714,6 +714,14 @@
 - **Lý do.** Mỗi cấu hình có thể đối chiếu FPS, thời gian xử lý và tài nguyên từ cùng lượt thử. Lấy mẫu ở hai đầu giúp tránh đưa phép đọc bộ nhớ vào callback từng khung.
 - **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml).
 
+## 2026-12-01 — Thu thập trạng thái MediaCodec khi hết thời gian chờ AVC
+
+- **Phạm vi.** Giải mã video tuần tự Android và lỗi chờ khung đầu tiên trên AVD API 35 với trang 16 KB.
+- **Quyết định.** Ghi tên decoder, vị trí đọc, số mẫu đã nạp, cờ cuối luồng, PTS cuối và mã dequeue khi hết thời gian chờ. Đặt lại bộ đếm sau khi tua lùi.
+- **Lý do.** Log ghi nhận `c2.goldfish.h264.decoder` đã cấu hình xong nhưng chưa rõ decoder hết input hay còn chờ output. Một job trước đã qua cùng kiểm tra và cũng có cảnh báo FFmpeg của emulator, nên cảnh báo đó chưa giải thích được lỗi.
+- **Phương án khác.** Tăng giới hạn chờ hoặc thử lại tự động có thể che mất sự cố trước khi tìm được điều kiện tái hiện. Giữ nguyên 5 giây và kiểm tra pixel nghiêm ngặt.
+- **Kiểm chứng.** Kotlin biên dịch với API 35. Kết quả runtime của thay đổi đang chờ. [Job lỗi](https://github.com/defu2005/ACIT/actions/runs/46566344834/job/142366148188) · [Job qua cùng kiểm tra](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549455) · [Mã decoder](../android/app/src/main/java/org/acit/SequentialVideoFrames.kt)
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
