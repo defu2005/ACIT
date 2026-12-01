@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142343787948](https://github.com/defu2005/ACIT/actions/runs/46559728944/job/142343787948) at `3f13c90` built the unsigned arm64 app and XCTest bundle with the front and rear capture restart probes. Simulator XCTest passed, with both physical streaming cases skipped. The new stop/start behavior requires a signed device run. [Device build artifact](https://github.com/defu2005/ACIT/actions/runs/46559728944/artifacts/15445513805)
+
 [iOS job 142342274828](https://github.com/defu2005/ACIT/actions/runs/46559285344/job/142342274828) at `7fca00c` passed Simulator XCTest, track rotation, opaque AVC pixel parity and the unsigned arm64 build. The comparable 1080p/30 AVC trials delivered 1.00 FPS with BGRA and no black layer, 1.24 FPS with BGRA and the layer, and 1.23 FPS with bi-planar YUV. The default BGRA trial and the control respectively recorded 60 and zero fresh renders without compositing. [Results and device command](BENCHMARK.md#ios-avc-playback)
 
 [Android job 142342274739](https://github.com/defu2005/ACIT/actions/runs/46559285344/job/142342274739) at the same commit passed after accepting the decoder suffix in AVC benchmark reports. API 29, API 35 and the 16 KB guest passed the playback probes. The separate standard API 35 soak delivered 1951 frames with a longest callback gap of 65.5 ms and three restarts. The installed playback and instrumentation hashes in the soak evidence were independently matched to the two archived build outputs. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46559285344/artifacts/15445122615)

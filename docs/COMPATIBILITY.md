@@ -9,6 +9,7 @@
 | Android API 35 AVD | x86_64 | Camera1, Camera2, CameraX and NDK in separate test APK | Explicit debug CAMERA grant | Front/rear capture and video/image emulator inputs | Debug APK passed | VERIFIED in hosted KVM CI for the commits in the test report. |
 | Android custom AOSP or Cuttlefish | arm64 or x86_64 planned | Official provider integration, separate lab camera | System privileges and lab image | Upstream documents YUV/JPEG. ACIT formats unverified. | None | BLOCKED |
 | iOS/iPadOS 17+ | arm64 target, simulator varies | Owned preview and synthetic app emulation | Xcode and signing for physical device, system picker for files | RGBA8888, same UI presets as Android | iOS 18.5 Simulator built at `829fdad` | Simulator XCTest passed at that commit. Physical devices untested. |
+| iOS/iPadOS physical | arm64 | Owned AVCaptureSession test host | Development signing and camera permission | Source-timed BGRA before and after restart, rear JPEG and MOV capture | Unsigned app and XCTest at `3f13c90` | Physical cases skipped on Simulator. Signed runtime evidence pending. [CI build](https://github.com/defu2005/ACIT/actions/runs/46559728944/job/142343787948) |
 | iOS/iPadOS stock and simulator | Varies | Public camera HAL provider | No public provider API | No target | N/A | UNSUPPORTED |
 | Other Android firmware and iOS devices | Varies | Camera API adapters / other targets | Varies by owned app and environment | No tested contract | None | UNTESTED |
 
