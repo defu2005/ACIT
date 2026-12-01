@@ -714,6 +714,14 @@
 - **Lý do.** Mỗi cấu hình có thể đối chiếu FPS, thời gian xử lý và tài nguyên từ cùng lượt thử. Lấy mẫu ở hai đầu giúp tránh đưa phép đọc bộ nhớ vào callback từng khung.
 - **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml).
 
+## 2026-12-01 — Giữ CPU thức trong bài soak Android
+
+- **Phạm vi.** Instrumentation chạy dài trên APK playback debug.
+- **Quyết định.** Dùng partial wake lock trong lúc chạy probe, tự hết hạn sau thời lượng yêu cầu cộng ba phút và giải phóng khi test kết thúc hoặc lỗi. CI kiểm tra quyền `WAKE_LOCK` trong debug và kiểm tra APK release không có quyền này.
+- **Lý do.** Bài đo headless cần tiếp tục xử lý khi màn hình tắt. CPU ngủ sẽ cộng khoảng trống không thuộc pipeline vào phép đo.
+- **Phương án khác.** Buộc màn hình luôn sáng sẽ thay đổi tải pin và nhiệt của bài đo.
+- **Bằng chứng.** [Instrumentation](../android/app/src/androidTest/java/org/acit/PlaybackSoak.kt), [workflow](../.github/workflows/verification.yml), [Android PowerManager](https://developer.android.com/reference/android/os/PowerManager#PARTIAL_WAKE_LOCK).
+
 ## 2026-12-01 — Đo khoảng hụt nhịp callback trong benchmark
 
 - **Phạm vi.** Các cấu hình thử phát Android và iOS có đầu nhận trực tiếp.

@@ -160,8 +160,11 @@ jobs:
           assert all(service.get(android + "name") not in consumer_names
                      for service in release.findall("application/service")), "Debug consumer leaked into release"
           debug_permissions = {"android.permission.CAMERA", "android.permission.RECORD_AUDIO", permission}
+          wake_lock = "android.permission.WAKE_LOCK"
+          assert any(item.get(android + "name") == wake_lock for item in debug.findall("uses-permission")), "Debug soak wake lock permission is missing"
+          debug_permissions.add(wake_lock)
           assert not any(item.get(android + "name") in debug_permissions for item in release
-                         if item.tag.startswith("uses-permission")), "Unexpected release capture or IPC permission"
+                         if item.tag.startswith("uses-permission")), "Unexpected release capture, IPC or soak permission"
           print("Playback manifest checks passed")
           PY
           for apk in "$debug" "$release" "$camera"; do

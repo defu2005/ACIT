@@ -121,6 +121,8 @@ python3 tools/run_android_soak.py --serial TEST_SERIAL --seconds 86400 \
 
 The runner records the device fingerprint, ABI, Android API, model, source checkout and exact instrumentation command. It streams the ACIT soak checkpoints into the evidence directory while instrumentation runs. A valid summary requires success, the requested duration, three restart measurements and at least one checkpoint for runs of 60 seconds or longer. Record the APK build commit alongside the evidence if the installed APK came from a different checkout.
 
+Android soak instrumentation holds a timed partial wake lock in the debug APK until the continuous trial and restarts end. This keeps the CPU awake while allowing the display to turn off. For battery measurements record display state and power connection alongside the result. [Android PowerManager](https://developer.android.com/reference/android/os/PowerManager#PARTIAL_WAKE_LOCK)
+
 On a provisioned iOS device, run the XcodeGen-generated scheme with normal development signing. XCTest forwards the duration from `TEST_RUNNER_ACIT_SOAK_SECONDS`. The command allows 24 hours for playback plus five minutes for startup and restart checks. The test host keeps the display awake and restores its previous idle timer setting on exit. [Xcode timeout options](https://developer.apple.com/documentation/xcode-release-notes/xcode-11_4-release-notes) · [UIKit idle timer](https://developer.apple.com/documentation/uikit/uiapplication/isidletimerdisabled)
 
 ```sh

@@ -32,8 +32,21 @@ internal object PlaybackSoak {
 
     fun run(context: Context, seconds: Long): String {
         require(seconds in 1..86_400) { "soak_seconds must be between 1 and 86400" }
-        val battery = context.getSystemService(BatteryManager::class.java)
         val power = context.getSystemService(PowerManager::class.java)
+        val wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ACIT:PlaybackSoak")
+        wakeLock.setReferenceCounted(false)
+        wakeLock.acquire((seconds + 180) * 1_000)
+        try {
+            val report = runContinuous(context, seconds, power)
+            check(wakeLock.isHeld) { "Soak wake lock expired before the run completed." }
+            return report
+        } finally {
+            if (wakeLock.isHeld) wakeLock.release()
+        }
+    }
+
+    private fun runContinuous(context: Context, seconds: Long, power: PowerManager): String {
+        val battery = context.getSystemService(BatteryManager::class.java)
         val conditionsBefore = conditions(battery, power)
         val before = PlaybackResourceSample.read()
         val continuous = measure(context, durationNs = seconds * 1_000_000_000L)
