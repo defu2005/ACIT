@@ -268,6 +268,10 @@ jobs:
                 grep -Eq 'rotation=(0|90|180|270) native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log" &&
                   grep -Eq 'rotation_after=(0|90|180|270) native_sequence=([3-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log"
                 ;;
+              camera2-orientation)
+                grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log" &&
+                  grep -Eq 'requested_orientation=90 orientation_mode=(exif|pixels)' "$log"
+                ;;
               camera2-switch|camera2-interrupt|unavailable)
                 local captures=1
                 if [[ "$api" == camera2-switch ]]; then captures=3; fi
@@ -337,7 +341,7 @@ jobs:
           for facing in back front; do
             red=false
             if [[ "$facing" == back ]]; then red="$expect_red"; fi
-            for api in camera2 camera1 camerax ndk ndk-preview; do
+            for api in camera2 camera2-orientation camera1 camerax ndk ndk-preview; do
               log="evidence/$api-$facing.txt"
               if ! verify_camera "$api" "$facing" "$red" "$log"; then
                 echo "::error::$api $facing failed. See $log."

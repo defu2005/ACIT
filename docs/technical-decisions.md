@@ -754,6 +754,14 @@
 - **Phương án khác.** Công bố danh sách nhiều định dạng chỉ có ích khi đầu nhận có thể đọc từng định dạng. Đầu nhận debug hiện hỗ trợ RGBA8888.
 - **Kiểm chứng.** Instrumentation buộc đầu nhận từ chối BGRA8888 và 1281×360, sau đó xác nhận ba frame tại từng layout hợp lệ. [Luồng IPC](CAMERA_INJECTION.md) · [Probe](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt). Kết quả runtime đang chờ.
 
+## 2026-12-01 — Kiểm tra hướng JPEG từ Camera2 trong APK độc lập
+
+- **Phạm vi.** Ảnh chụp từ Camera2 ở phiên kiểm thử trước và sau trên AVD.
+- **Quyết định.** Yêu cầu hướng JPEG 90° ở kích thước không vuông. Xác minh EXIF xoay 90° với kích thước gốc hoặc raster đổi chiều rộng và chiều cao cùng EXIF trung tính. Giữ kiểm tra YUV và pixel JPEG.
+- **Lý do.** Camera2 cho phép ghi hướng trong EXIF hoặc xoay dữ liệu ảnh. Kích thước ImageReader vẫn là kích thước gốc khi HAL xoay raster.
+- **Phương án khác.** Chỉ xem `CaptureRequest` sẽ bỏ qua kết quả ảnh. Chỉ nhận EXIF sẽ loại bỏ cách xoay raster mà Camera2 hỗ trợ.
+- **Kiểm chứng.** [Probe Camera2](../android/test-support/src/main/java/org/acit/CameraFixture.kt) · [Cổng CI](../.github/workflows/verification.yml) · [Hợp đồng JPEG Camera2](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#JPEG_ORIENTATION). Runtime đang chờ. Màu đồng nhất của fixture hiện tại chỉ chứng minh việc đổi trục ở nhánh raster.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

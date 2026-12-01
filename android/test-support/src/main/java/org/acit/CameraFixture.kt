@@ -11,10 +11,12 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
+import android.media.ExifInterface
 import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
+import java.io.ByteArrayInputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -60,6 +62,7 @@ internal object CameraFixture {
     @Suppress("DEPRECATION")
     fun verify(
         context: Context, facing: Int, expectRed: Boolean, requestedId: String? = null, interrupt: Boolean = false,
+        rotateJpeg: Boolean = false,
         inspectYuv: ((Image) -> YuvSample)? = null,
     ): String {
         val manager = context.getSystemService(CameraManager::class.java)
@@ -76,8 +79,9 @@ internal object CameraFixture {
             ?.minByOrNull { it.width.toLong() * it.height }
             ?: error("Camera $id exposes no YUV capture sizes.")
         val stillSize = configurations.getOutputSizes(ImageFormat.JPEG)
+            ?.filter { !rotateJpeg || it.width != it.height }
             ?.minByOrNull { it.width.toLong() * it.height }
-            ?: error("Camera $id exposes no JPEG capture sizes.")
+            ?: error("Camera $id exposes no JPEG capture size for this probe.")
         val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
         val stillReader = try {
             ImageReader.newInstance(stillSize.width, stillSize.height, ImageFormat.JPEG, 2)
@@ -129,7 +133,7 @@ internal object CameraFixture {
                     available.acquireNextImage()?.use { image ->
                         check(image.format == ImageFormat.JPEG &&
                             image.width == stillSize.width && image.height == stillSize.height)
-                        captured.complete(inspectJpeg(image, expectRed))
+                        captured.complete(inspectJpeg(image, expectRed, rotateJpeg))
                     }
                 } catch (failure: Exception) {
                     captured.completeExceptionally(failure)
@@ -203,6 +207,7 @@ internal object CameraFixture {
                     val resumedTimestamp = resumed.get(20, TimeUnit.SECONDS)
                     val still = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(stillReader.surface)
+                        if (rotateJpeg) set(CaptureRequest.JPEG_ORIENTATION, 90)
                     }.build()
                     stream.capture(still, object : CameraCaptureSession.CaptureCallback() {
                         override fun onCaptureFailed(
@@ -264,7 +269,7 @@ internal object CameraFixture {
         closed.get(10, TimeUnit.SECONDS)
     }
 
-    private fun inspectJpeg(image: Image, expectRed: Boolean): String {
+    private fun inspectJpeg(image: Image, expectRed: Boolean, rotateJpeg: Boolean): String {
         check(image.timestamp > 0)
         val compressed = image.planes.single().buffer
         val data = ByteArray(compressed.remaining()).also { compressed.get(it) }
@@ -272,15 +277,33 @@ internal object CameraFixture {
             "Could not decode Camera2 JPEG"
         }
         try {
-            check(bitmap.width == image.width && bitmap.height == image.height)
+            val originalSize = bitmap.width == image.width && bitmap.height == image.height
+            val orientationEvidence = if (rotateJpeg) {
+                val orientation = ByteArrayInputStream(data).use {
+                    ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED)
+                }
+                val swappedSize = bitmap.width == image.height && bitmap.height == image.width
+                val mode = when {
+                    originalSize && orientation == ExifInterface.ORIENTATION_ROTATE_90 -> "exif"
+                    swappedSize && (orientation == ExifInterface.ORIENTATION_NORMAL ||
+                        orientation == ExifInterface.ORIENTATION_UNDEFINED) -> "pixels"
+                    else -> error("Unexpected JPEG orientation $orientation at ${bitmap.width}x${bitmap.height} " +
+                        "for a 90-degree request at ${image.width}x${image.height}.")
+                }
+                " requested_orientation=90 orientation_mode=$mode"
+            } else {
+                check(originalSize)
+                ""
+            }
             val pixel = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
             val red = Color.red(pixel)
             val green = Color.green(pixel)
             val blue = Color.blue(pixel)
             check(!expectRed || (red >= 175 && green <= 75 && blue <= 75)) {
-                "Rear fixture is not red in Camera2 JPEG: $red,$green,$blue"
+                "Fixture is not red in Camera2 JPEG: $red,$green,$blue"
             }
-            return "jpeg=${bitmap.width}x${bitmap.height} jpeg_timestamp_ns=${image.timestamp} jpeg_RGB=$red,$green,$blue"
+            return "jpeg=${bitmap.width}x${bitmap.height} jpeg_timestamp_ns=${image.timestamp} " +
+                "jpeg_RGB=$red,$green,$blue$orientationEvidence"
         } finally {
             bitmap.recycle()
         }
