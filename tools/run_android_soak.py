@@ -59,16 +59,18 @@ def run(serial, seconds, evidence):
 
 
 def completed_soak(output, seconds):
-    codes = re.findall(r"^INSTRUMENTATION_CODE: (-?[0-9]+)$", output, re.MULTILINE)
+    codes = list(re.finditer(r"^INSTRUMENTATION_CODE: (-?[0-9]+)$", output, re.MULTILINE))
     reports = list(re.finditer(
         rf"^SOAK: android seconds={seconds} frames=(?P<frames>[0-9]+) elapsed_ms=(?P<elapsed>[0-9]+\.[0-9]+) "
         r"startup_ms=[0-9]+\.[0-9]+ max_callback_gap_ms=[0-9]+\.[0-9]+ checkpoints=(?P<checkpoints>[0-9]+) "
         r"restart_startup_ms=[0-9]+\.[0-9]+(?:,[0-9]+\.[0-9]+){2}(?: [^\r\n]*)?$",
         output, re.MULTILINE,
     ))
-    if codes != ["-1"] or len(reports) != 1:
+    if len(codes) != 1 or codes[0][1] != "-1" or len(reports) != 1:
         return None
     report = reports[0]
+    if report.end() >= codes[0].start():
+        return None
     if int(report["frames"]) < 3 or Decimal(report["elapsed"]) < seconds * 1000:
         return None
     if seconds >= 60 and int(report["checkpoints"]) == 0:
@@ -78,14 +80,25 @@ def completed_soak(output, seconds):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--serial", required=True, help="ADB serial of the authorized test device")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--serial", help="ADB serial of the authorized test device")
+    source.add_argument("--validate-log", type=Path, help="Validate existing instrumentation output without ADB")
     parser.add_argument("--seconds", type=int, default=86_400)
-    parser.add_argument("--evidence", required=True, type=Path, help="New evidence directory")
+    parser.add_argument("--evidence", type=Path, help="New evidence directory when running on a device")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 86_400:
         parser.error("--seconds must be between 1 and 86400")
+    if (args.serial is not None) != (args.evidence is not None):
+        parser.error("--evidence is required with --serial and unavailable with --validate-log")
     try:
-        run(args.serial, args.seconds, args.evidence)
+        if args.validate_log is not None:
+            output = args.validate_log.read_text(encoding="utf-8", errors="replace")
+            report = completed_soak(output, args.seconds)
+            if report is None:
+                raise RuntimeError(f"No complete Android soak report in {args.validate_log}")
+            print(report)
+        else:
+            run(args.serial, args.seconds, args.evidence)
     except (OSError, RuntimeError, subprocess.SubprocessError) as failure:
         print(f"Soak evidence failed: {failure}", file=sys.stderr)
         return 1

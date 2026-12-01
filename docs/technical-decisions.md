@@ -714,6 +714,13 @@
 - **Lý do.** Mỗi cấu hình có thể đối chiếu FPS, thời gian xử lý và tài nguyên từ cùng lượt thử. Lấy mẫu ở hai đầu giúp tránh đưa phép đọc bộ nhớ vào callback từng khung.
 - **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml).
 
+## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
+
+- **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
+- **Quyết định.** Thêm chế độ kiểm tra log đã lưu vào công cụ chạy soak. CI dùng chế độ này và lưu bản tổng kết khi khớp thời lượng, restart, checkpoint và mã hoàn thành.
+- **Lý do.** Cả hai môi trường dùng cùng định dạng instrumentation và cần thống nhất tiêu chí nghiệm thu.
+- **Bằng chứng.** [Công cụ soak](../tools/run_android_soak.py), [workflow](../.github/workflows/verification.yml), [kiểm thử parser](../tests/android_soak_evidence_test.py).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

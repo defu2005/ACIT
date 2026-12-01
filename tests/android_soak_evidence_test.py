@@ -23,6 +23,7 @@ class AndroidSoakEvidenceTest(unittest.TestCase):
         self.assertIsNone(completed_soak(self.report + "\nINSTRUMENTATION_CODE: 0\n", 65))
         log = self.report + "\nINSTRUMENTATION_CODE: -1\nINSTRUMENTATION_CODE: 0\n"
         self.assertIsNone(completed_soak(log, 65))
+        self.assertIsNone(completed_soak("INSTRUMENTATION_CODE: -1\n" + self.report, 65))
 
     def test_rejects_short_elapsed_time_and_incomplete_start(self):
         log = self.report + "\nINSTRUMENTATION_CODE: -1\n"

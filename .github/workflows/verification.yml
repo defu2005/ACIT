@@ -293,8 +293,8 @@ jobs:
           test "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 ' evidence/instrumentation.txt)" -eq \
             "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 .* max_callback_gap_ms=[0-9]+\.[0-9]+ cadence_deficit_frames=[0-9]+ process_cpu_ms=[0-9]+ pss_kib_before=[0-9]+ pss_kib_after=[0-9]+$' evidence/instrumentation.txt)"
           test "$(grep -c '^TRANSFER: android' evidence/instrumentation.txt)" -eq 2
-          grep -Eq "^SOAK: android seconds=$ACIT_CI_SOAK_SECONDS .* checkpoints=[1-9][0-9]* " evidence/instrumentation.txt
-          grep -Eq '^SOAK: android .* max_callback_gap_ms=[0-9]+\.[0-9]+ ' evidence/instrumentation.txt
+          python3 tools/run_android_soak.py --validate-log evidence/instrumentation.txt \
+            --seconds "$ACIT_CI_SOAK_SECONDS" | tee evidence/soak-summary.txt
           install_camera_test
           failed=0
           for facing in back front; do
