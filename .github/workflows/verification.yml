@@ -259,9 +259,9 @@ jobs:
             adb shell pm grant org.acit.cameratest android.permission.CAMERA
           }
           install_playback_test() {
-            adb install -r -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk
-            adb install -t android/app/build/outputs/apk/debug/app-debug.apk
-            adb install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb install -r -t android/camera-test/build/outputs/apk/debug/camera-test-debug.apk &&
+            adb install -r -t android/app/build/outputs/apk/debug/app-debug.apk &&
+            adb install -r -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           }
           verify_playback() {
             local log="$1"
@@ -337,11 +337,19 @@ jobs:
           sdkmanager "$page_size_image"
           avdmanager create avd --force --name acit-16k --path "$ANDROID_AVD_HOME/acit-16k.avd" \
             --package "$page_size_image" <<< no
-          boot page-size-16k none none acit-16k 4096
+          boot page-size-16k-first none none acit-16k 4096
+          if ! install_playback_test 2>&1 | tee evidence/install-16k-first.txt; then
+            if ! grep -Eq "Failure calling service package: Broken pipe|Can't find service: package" evidence/install-16k-first.txt; then
+              exit 1
+            fi
+            echo '::notice::Restarting the 16 KB guest once after its package service died during installation.'
+            cleanup
+            boot page-size-16k-retry none none acit-16k 4096
+            install_playback_test 2>&1 | tee evidence/install-16k-retry.txt
+          fi
           adb shell getconf PAGE_SIZE | tr -d '\r' | tee evidence/page-size-16k.txt
           grep -Fxq '16384' evidence/page-size-16k.txt
           adb shell cat /proc/meminfo > evidence/meminfo-16k-before.txt
-          install_playback_test
           verify_playback evidence/instrumentation-16k.txt
           exit "$failed"
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0

@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[Android job 142275284216](https://github.com/defu2005/ACIT/actions/runs/46539826636/job/142275284216) at `7045c7e` verified both Messenger sender UIDs on standard API 35 (producer 10210, consumer 10209) and API 29 (producer 10147, consumer 10146). The 16 KB guest reported a 16384-byte page size, then failed during APK installation. Its logcat recorded a `system_server` crash followed by the package-service broken pipe, before instrumentation ran on that guest. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46539826636/artifacts/15437142553)
+
 [Android job 142270297358](https://github.com/defu2005/ACIT/actions/runs/46538384541/job/142270297358) at `0d778e2` passed on API 29, API 35 and the API 35 guest with 16 KB pages. The independently installed camera-test APK verified three H.264 frames from shared memory on each guest. The test asserted that its PID and UID differed from the playback app's and checked the returned RGBA pixels, dimensions, sequence and presentation time. The APK manifest checks verified the debug receiver's signature permission and its absence from the playback release APK.
 
 [iOS job 142270297152](https://github.com/defu2005/ACIT/actions/runs/46538384541/job/142270297152) at `0d778e2` verified that 90° clockwise rotation moved the first and last synthetic bars to the top and bottom at the native RGBA consumer. The Simulator suite and unsigned arm64 device build passed.

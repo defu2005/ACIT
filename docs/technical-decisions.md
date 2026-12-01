@@ -660,3 +660,10 @@
 - **Lý do.** Nhịp camera có thể dao động và khung có thể bị bỏ. Ánh xạ theo sequence/FPS làm mất các khoảng thời gian đó tại đầu nhận.
 - **Phương án khác.** Đính thời gian nguồn ngoài frame view sẽ để đầu nhận native tiếp tục dùng thời gian tạo theo FPS.
 - **Bằng chứng.** [Hợp đồng C](API_REFERENCE.md), [bài kiểm tra core](../tests/session_test.cpp), [XCTest BGRA](../ios/ACITTests/HardwareCameraTests.swift), [Android NDK YUV](../android/camera-test/src/main/cpp/ndk_camera.cpp), [CMTime](https://developer.apple.com/documentation/coremedia/cmtime-api).
+
+## 2026-12-01 — Khôi phục giới hạn khi dịch vụ cài APK của máy ảo 16 KB dừng
+
+- **Phạm vi.** Bước chuẩn bị máy ảo 16 KB trên GitHub Actions.
+- **Quyết định.** Khi cài APK báo dịch vụ `package` mất kết nối hoặc vắng mặt, khởi động lại cùng máy ảo một lần và lưu log từng lần. Kiểm tra trang nhớ và instrumentation trên máy ảo đã cài đủ APK.
+- **Lý do.** Job ghi nhận `system_server` dừng trước khi instrumentation bắt đầu. Giới hạn lần thử giữ cho lỗi APK và lỗi kiểm thử tiếp tục làm CI thất bại.
+- **Bằng chứng.** [Log job](https://github.com/defu2005/ACIT/actions/runs/46539826636/job/142275284216), [logcat và hiện trạng bộ nhớ](https://github.com/defu2005/ACIT/actions/runs/46539826636/artifacts/15437142553), [workflow](../.github/workflows/verification.yml).
