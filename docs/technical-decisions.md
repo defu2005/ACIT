@@ -789,6 +789,13 @@
 - **Lý do.** Clip đỏ đồng nhất cho biết kích thước và vùng đệm sau xoay 90°, nhưng cho cùng pixel nếu xoay ngược chiều.
 - **Bằng chứng.** [Lệnh tạo và checksum](CODE_PROVENANCE.md), [probe Android](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [XCTest](../ios/ACITTests/PlaybackTests.swift).
 
+## 2026-12-01 — Đối chiếu lại hiệu năng nhánh AVC trên iOS
+
+- **Phạm vi.** So sánh hai đường dựng BGRA và đường giải mã YUV ở 1080p/30.
+- **Quyết định.** Cập nhật nhận định hiệu năng của mục “Bỏ lớp nền khi khung H.264 phủ đủ đầu ra iOS”. Giữ nhánh đã qua kiểm tra pixel. Mở cờ XCTest để đo cả ba đường trên thiết bị thật. Chưa có kết luận đường BGRA nào nhanh hơn ổn định.
+- **Lý do.** Lượt `7fca00c` ghi 1,00 FPS khi bỏ composite và 1,24 FPS khi giữ composite, đảo thứ tự của lượt `64c6525`.
+- **Bằng chứng.** [Số liệu và lệnh thử](BENCHMARK.md#ios-avc-playback), [log lặp](https://github.com/defu2005/ACIT/actions/runs/46559285344/job/142342274828).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

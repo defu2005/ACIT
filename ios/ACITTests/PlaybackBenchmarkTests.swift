@@ -27,8 +27,7 @@ final class PlaybackBenchmarkTests: XCTestCase {
             let report = try await measure(width: width, height: height, fps: fps, source: .video(url))
             print("AVC_BENCHMARK: \(report)")
             attach(report, name: "AVC playback \(width)x\(height) at \(fps) FPS")
-            #if targetEnvironment(simulator)
-            if width == 1920 && fps == 30 {
+            if width == 1920 && fps == 30 && Self.compareAVCPaths {
                 let composited = try await measure(width: width, height: height, fps: fps, source: .video(url),
                                                    omitOpaqueVideoComposite: false)
                 print("AVC_COMPOSITED: \(composited)")
@@ -39,8 +38,15 @@ final class PlaybackBenchmarkTests: XCTestCase {
                 print("AVC_YUV_DECODE: \(comparison)")
                 attach(comparison, name: "AVC 1080p/30 with bi-planar YUV decode")
             }
-            #endif
         }
+    }
+
+    private static var compareAVCPaths: Bool {
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return ProcessInfo.processInfo.environment["ACIT_COMPARE_AVC_PATHS"] == "1"
+        #endif
     }
 
     private func attach(_ report: String, name: String) {

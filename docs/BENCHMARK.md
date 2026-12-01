@@ -66,6 +66,17 @@ The iOS Simulator comparison at `64c6525` passed pixel parity and measured the f
 | BGRA without compositing | 1.17 | 1257.60 | 6041.77 | 60 |
 | Bi-planar YUV without compositing | 1.66 | 872.38 | 3531.43 | 60 |
 
+A repeat at `7fca00c` passed the same parity and path-selection checks. It measured 1.00 FPS without compositing, 1.24 FPS with compositing and 1.23 FPS with bi-planar YUV. Render p95 was 1418.17, 1217.19 and 1079.60 ms, respectively. The ranking of the two BGRA paths changed across Simulator runs. [Repeat iOS job](https://github.com/defu2005/ACIT/actions/runs/46559285344/job/142342274828)
+
+To measure all three paths on a signed iPhone or iPad, generate the benchmark fixtures and run the same XCTest with the comparison flag. Preserve the result bundle and the device's OS, model and power conditions.
+
+```sh
+TEST_RUNNER_ACIT_COMPARE_AVC_PATHS=1 xcodebuild test \
+  -project ios/ACIT.xcodeproj -scheme ACIT -destination 'id=TEST_DEVICE_UDID' \
+  -only-testing:ACITTests/PlaybackBenchmarkTests/testAVCDeliveryProfiles \
+  -resultBundlePath build/evidence/ios-avc-device.xcresult
+```
+
 ### First hosted AVC results
 
 Each sample passed the callback and fixture checks. Results are specific to the hosted guests. Startup includes opening the source and preparing the first output.
