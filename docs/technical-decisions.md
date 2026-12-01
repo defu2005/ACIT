@@ -778,6 +778,14 @@
 - **Phương án khác.** Hủy Task cũ vẫn cần xác định lệnh nào được áp dụng nếu Task đã đến actor. Số thứ tự cũng kiểm tra được khi cố tình gửi đảo thứ tự.
 - **Kiểm chứng.** XCTest gửi lệnh cũ sau cả Pause và Resume rồi xác nhận trạng thái, số thứ tự và timestamp vẫn đúng. [Điều khiển phiên](../ios/ACIT/Playback.swift) · [Giao diện](../ios/ACIT/ACITApp.swift) · [XCTest](../ios/ACITTests/PlaybackTests.swift). Runtime đang chờ.
 
+## 2026-12-01 — Giải phóng tài nguyên Camera2 khi callback đến sát hạn chờ
+
+- **Phạm vi.** Mở thiết bị và cấu hình session trong ca Camera2 chụp ảnh và quay video.
+- **Quyết định.** Khi chờ thất bại, hủy future để callback đến sau tự đóng tài nguyên. Nếu callback đã hoàn tất ngay sau khi hết hạn, luồng đang chờ nhận và đóng tài nguyên trước khi báo lỗi.
+- **Lý do.** Callback có thể hoàn tất giữa lúc thao tác chờ ném lỗi và lúc future bị hủy. Khi đó tài nguyên chưa vào khối `use` và callback đã chuyển quyền sở hữu.
+- **Phương án khác.** Tăng timeout sẽ dời thời điểm xảy ra race. Đóng trên cả hai luồng làm quyền sở hữu khó xác định.
+- **Kiểm chứng.** Kotlin instrumentation đã biên dịch. Kiểm thử JVM cục bộ kiểm tra đường thành công, callback trước và sau khi hủy, lỗi đóng tài nguyên và lỗi future. [Ca ảnh](../android/test-support/src/main/java/org/acit/CameraFixture.kt) · [Ca video](../android/camera-test/src/androidTest/java/org/acit/cameratest/Camera2Recording.kt). Kết quả Camera2 trên AVD đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

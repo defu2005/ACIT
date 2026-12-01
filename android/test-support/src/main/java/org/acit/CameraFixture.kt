@@ -169,7 +169,7 @@ internal object CameraFixture {
                     captured.completeExceptionally(failure)
                 }
             }, handler)
-            val evidence = opened.get(25, TimeUnit.SECONDS).use { device ->
+            val evidence = awaitCameraResource(opened, 25).use { device ->
                 device.createCaptureSession(listOf(reader.surface, stillReader.surface),
                     object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(session: CameraCaptureSession) {
@@ -189,7 +189,7 @@ internal object CameraFixture {
                             if (sessionActive) drained.complete(Unit)
                         }
                     }, handler)
-                configured.get(25, TimeUnit.SECONDS).use { stream ->
+                awaitCameraResource(configured, 25).use { stream ->
                     val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                         addTarget(reader.surface)
                     }.build()
@@ -316,5 +316,18 @@ internal object CameraFixture {
         val y = image.height / (2 * scale)
         val offset = pixels.buffer.position() + y * pixels.rowStride + x * pixels.pixelStride
         return pixels.buffer.get(offset).toInt() and 0xff
+    }
+}
+
+internal fun <T : AutoCloseable> awaitCameraResource(completion: CompletableFuture<T>, seconds: Long): T {
+    try {
+        return completion.get(seconds, TimeUnit.SECONDS)
+    } catch (failure: Exception) {
+        // Cancel before a late callback can hand off its resource. If the callback
+        // already completed after get failed, take ownership here and close it.
+        if (!completion.cancel(false) && !completion.isCompletedExceptionally) {
+            runCatching { completion.getNow(null)?.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+        }
+        throw failure
     }
 }

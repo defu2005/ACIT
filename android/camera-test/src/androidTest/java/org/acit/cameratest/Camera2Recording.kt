@@ -15,6 +15,7 @@ import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.acit.CameraFixture
+import org.acit.awaitCameraResource
 
 internal object Camera2Recording {
     @Suppress("DEPRECATION") // Keep the API 29 constructor and Handler capture API.
@@ -85,7 +86,7 @@ internal object Camera2Recording {
                     closed.complete(Unit)
                 }
             }, handler)
-            opened.get(20, TimeUnit.SECONDS).use { device ->
+            awaitCameraResource(opened, 20).use { device ->
                 val output = recorder.surface
                 device.createCaptureSession(listOf(output), object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: CameraCaptureSession) {
@@ -105,7 +106,7 @@ internal object Camera2Recording {
                         if (active) drained.complete(Unit)
                     }
                 }, handler)
-                configured.get(20, TimeUnit.SECONDS).use { session ->
+                awaitCameraResource(configured, 20).use { session ->
                     val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
                         addTarget(output)
                     }.build()
