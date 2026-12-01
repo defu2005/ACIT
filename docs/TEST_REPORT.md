@@ -167,6 +167,20 @@ Environment: Linux x86_64, GCC 14.2.0, CMake 3.31.6, Python 3.12 and FFmpeg 7.1.
 
 Decoded MP4 RGBA SHA-256 `0f1057b30c0ad8a7cbea2d8fd96e214951cd853737b6e5855fdecfcdbd76fccc`. Decoded PNG RGBA SHA-256 `a4baf174e9eb652f5b90402d643228f02e5168f352596aedeffbb167c11b4823`.
 
+## Android native build outside Gradle
+
+A direct CMake Release build at `86b1175` used the checksum-verified Linux NDK r27c (27.2.12479018) and API 29 in WSL Ubuntu 24.04. For `arm64-v8a` and `x86_64`, the `acit_android` target built `libyuv.a` and `libacit_android.so`. The build produced zero `libyuv.so` files. Both JNI libraries have 16 KiB ELF load segment alignment and list only `libjnigraphics.so`, `libm.so`, `libdl.so` and `libc.so` in `DT_NEEDED`. Gradle packaging has its own check. [NDK release and checksum](https://github.com/android/ndk/releases/tag/r27c) · [Packaging workflow](../.github/workflows/verification.yml)
+
+```sh
+cmake -S . -B "build/android-native-audit/$ABI" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-29 \
+  -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+cmake --build "build/android-native-audit/$ABI" --target acit_android
+readelf -W -l -d -p .note.android.ident "build/android-native-audit/$ABI/libacit_android.so"
+```
+
 ## Local mobile trial
 
 This table records the earlier local trial. See hosted verification above for subsequent Android and iOS results.
