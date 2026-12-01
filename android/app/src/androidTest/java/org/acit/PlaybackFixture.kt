@@ -77,6 +77,7 @@ internal object PlaybackFixture {
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
                     "Sequential playback applied H.264 track rotation and a user rotation. Damaged PNG and MP4 reported errors and recovered. " +
                     "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
+                    "Repeated start, pause and resume preserved playback sequence. " +
                     "Consumer process ${consumer.pid} verified three shared-memory H.264 frames.$external"
             } finally {
                 context.contentResolver.delete(video, null, null)
@@ -116,10 +117,12 @@ internal object PlaybackFixture {
         val previewEntered = CountDownLatch(1)
         val releasePreview = CountDownLatch(1)
         val headlessProgress = CompletableFuture<Unit>()
+        val headlessResumed = CompletableFuture<Unit>()
         val previewRecovered = CompletableFuture<Long>()
         val config = PlaybackConfig(null, 320, 180, 30, false)
         var firstPreview = true
         var nextSequence = 0L
+        var resumeSequence = Long.MAX_VALUE
         val playback = Playback(context, config, worker, main, { bitmap, message ->
             try {
                 check(bitmap.getPixel(2, 2) == Color.WHITE)
@@ -140,16 +143,29 @@ internal object PlaybackFixture {
         }, { message ->
             val failure = IllegalStateException(message)
             headlessProgress.completeExceptionally(failure)
+            headlessResumed.completeExceptionally(failure)
             previewRecovered.completeExceptionally(failure)
         }, PlaybackSink { pixels, width, height, stride, sequence, timestamp ->
             check(pixels.isReadOnly && width == 320 && height == 180 && stride >= width * 4)
             check(sequence == nextSequence++ && timestamp == sequence * 1_000_000_000L / 30)
             if (previewEntered.count == 0L && sequence >= 4L) headlessProgress.complete(Unit)
+            if (sequence > resumeSequence) headlessResumed.complete(Unit)
         })
         try {
             playback.start()
+            playback.start()
             headlessProgress.get(10, TimeUnit.SECONDS)
+            playback.setPaused(true)
+            playback.setPaused(true)
+            val pausedAt = worker.submit<Long> { nextSequence }.get(5, TimeUnit.SECONDS)
+            worker.schedule({
+                check(nextSequence == pausedAt) { "The paused session delivered another frame." }
+                resumeSequence = pausedAt
+            }, 125, TimeUnit.MILLISECONDS).get(5, TimeUnit.SECONDS)
+            playback.setPaused(false)
+            playback.setPaused(false)
             releasePreview.countDown()
+            headlessResumed.get(10, TimeUnit.SECONDS)
             return previewRecovered.get(10, TimeUnit.SECONDS)
         } finally {
             releasePreview.countDown()

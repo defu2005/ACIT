@@ -762,6 +762,14 @@
 - **Phương án khác.** Chỉ xem `CaptureRequest` sẽ bỏ qua kết quả ảnh. Chỉ nhận EXIF sẽ loại bỏ cách xoay raster mà Camera2 hỗ trợ.
 - **Kiểm chứng.** [Probe Camera2](../android/test-support/src/main/java/org/acit/CameraFixture.kt) · [Cổng CI](../.github/workflows/verification.yml) · [Hợp đồng JPEG Camera2](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest#JPEG_ORIENTATION). Runtime đang chờ. Màu đồng nhất của fixture hiện tại chỉ chứng minh việc đổi trục ở nhánh raster.
 
+## 2026-12-01 — Bảo toàn phiên playback Android khi nhận lệnh lặp
+
+- **Phạm vi.** Vòng đời của một đối tượng Playback do worker Android quản lý.
+- **Quyết định.** Giữ phiên native đang hoạt động khi nhận Start trùng. Bỏ qua Pause hoặc Resume nếu trạng thái đã đúng.
+- **Lý do.** Start trùng có thể thay handle và lịch gửi frame. Lệnh Pause hoặc Resume trùng có thể bị native từ chối và kết thúc phiên đang dùng.
+- **Phương án khác.** Tạo phiên mới sẽ đặt lại sequence. Đổi quy tắc trạng thái trong C ABI sẽ ảnh hưởng các caller native khác.
+- **Kiểm chứng.** Instrumentation lặp ba lệnh điều khiển, kiểm tra đầu nhận im lặng khi pause và tiếp tục với đúng sequence và timestamp. [Playback](../android/app/src/main/java/org/acit/Playback.kt) · [Probe](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt). Runtime đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

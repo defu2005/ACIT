@@ -60,6 +60,7 @@ internal class Playback(
 
     fun start() = worker.execute {
         guarded {
+            if (handle != 0L) return@guarded
             require(onFrame != null || sink != null) { "Select an output for playback." }
             require(config.quarterTurns in 0..3) { "Invalid frame transform." }
             source = FrameSource.open(context, config.uri, config.width, config.height,
@@ -75,6 +76,7 @@ internal class Playback(
 
     fun setPaused(value: Boolean) = worker.execute {
         guarded {
+            if (value == paused) return@guarded
             val status = if (value) NativeSession.pause(handle) else NativeSession.resume(handle)
             check(status == 0) { "Cannot change playback state." }
             paused = value

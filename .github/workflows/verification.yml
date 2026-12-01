@@ -304,6 +304,7 @@ jobs:
             grep -Fq 'ipc_layouts=RGBA8888:320x180,640x360 ipc_rejected=BGRA8888,1281x360.' "$log"
             grep -Fq 'restored settings and the selected image URI on recreation, and rendered green pixels after restart' "$log"
             grep -Fq 'Sequential playback applied H.264 track rotation and a user rotation.' "$log"
+            grep -Fq 'Repeated start, pause and resume preserved playback sequence.' "$log"
           }
           boot video "$back_camera" emulated
           install_playback_test
