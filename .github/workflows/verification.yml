@@ -261,6 +261,14 @@ jobs:
                 grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) ' "$log" &&
                   grep -Eq 'native_presentation_ns=[1-9][0-9]* ' "$log"
                 ;;
+              camera2-switch|camera2-interrupt|unavailable)
+                local captures=1
+                if [[ "$api" == camera2-switch ]]; then captures=3; fi
+                if [[ "$api" == camera2-interrupt ]]; then captures=2; fi
+                test "$(grep -F "PASS: $api consumer" "$log" |
+                  grep -Eo 'native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' |
+                  wc -l)" -eq "$captures"
+                ;;
             esac
           }
           install_camera_test() {

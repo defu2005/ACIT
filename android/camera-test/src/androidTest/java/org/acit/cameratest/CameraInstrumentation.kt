@@ -2,6 +2,7 @@ package org.acit.cameratest
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.content.Context
 import android.content.Intent
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
@@ -59,12 +60,10 @@ class CameraInstrumentation : Instrumentation() {
                         targetContext, foreground.previewSurface.get(10, TimeUnit.SECONDS),
                         facing == CameraCharacteristics.LENS_FACING_FRONT, expectRed,
                     )
-                    "camera2" -> NativeYuvConsumer().use { consumer ->
-                        CameraFixture.verify(cameraContext, facing, expectRed, cameraId,
-                            inspectYuv = consumer::inspect)
-                    }
-                    "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed)
-                    "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed)
+                    "camera2" -> verifyNativeCamera2(cameraContext, facing, expectRed, cameraId)
+                    "camera2-switch" -> CameraFixture.verifySwitching(targetContext, expectRed, ::verifyNativeCamera2)
+                    "camera2-interrupt" -> CameraFixture.verifyInterruption(targetContext, facing, expectRed,
+                        ::verifyNativeCamera2)
                     "camera2-record" -> Camera2Recording.verify(targetContext, facing, expectRed)
                     "ndk-record" -> NdkRecording.verify(targetContext, facing, expectRed)
                     "ndk-preview" -> NdkPreview.verify(this, foreground, facing, expectRed)
@@ -72,7 +71,7 @@ class CameraInstrumentation : Instrumentation() {
                         val unavailable = CameraFixture.verifyUnavailable(targetContext, facing)
                         val remaining = if (facing == CameraCharacteristics.LENS_FACING_FRONT)
                             CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
-                        val recovered = CameraFixture.verify(targetContext, remaining, expectRed)
+                        val recovered = verifyNativeCamera2(targetContext, remaining, expectRed)
                         "$unavailable recovered=[$recovered]"
                     }
                     "camerax" -> CameraXFixture.verify(this, foreground,
@@ -96,5 +95,10 @@ class CameraInstrumentation : Instrumentation() {
                 putString("stream", failure.stackTraceToString())
             })
         }
+    }
+    private fun verifyNativeCamera2(
+        context: Context, facing: Int, expectRed: Boolean, cameraId: String? = null, interrupt: Boolean = false,
+    ): String = NativeYuvConsumer().use { consumer ->
+        CameraFixture.verify(context, facing, expectRed, cameraId, interrupt, inspectYuv = consumer::inspect)
     }
 }

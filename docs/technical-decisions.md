@@ -811,6 +811,13 @@
 - **Lý do.** Mã thành công và tên các trường chưa đủ chứng minh JPEG và khung tại đầu nhận có đúng pixel.
 - **Bằng chứng.** [Trình kiểm tra](../tools/check_camera_lab.py), [kiểm thử host](../tests/camera_lab_test.py), [log AVD](https://github.com/defu2005/ACIT/actions/runs/46560506197/job/142346457990).
 
+## 2026-12-01 — Kiểm tra đầu nhận native qua các bước phục hồi Camera2
+
+- **Phạm vi.** Instrumentation chuyển camera, ngắt kết nối và phục hồi khi một phía không khả dụng.
+- **Quyết định.** Mỗi lượt mở camera dùng một đầu nhận YUV native riêng. CI đếm các lượt xác nhận số thứ tự và timestamp trong log của từng kịch bản.
+- **Lý do.** Đầu nhận mới kiểm tra được khung sau khi chuyển camera hoặc mở lại, kể cả khi độ phân giải hoặc mốc thời gian đổi theo phiên capture.
+- **Bằng chứng.** [Instrumentation Camera2](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraInstrumentation.kt), [workflow](../.github/workflows/verification.yml).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

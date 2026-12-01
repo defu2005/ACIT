@@ -33,24 +33,26 @@ internal object CameraFixture {
         return "facing unavailable, visible camera IDs=${manager.cameraIdList.joinToString(",")}"
     }
 
-    fun verifySwitching(context: Context, expectRed: Boolean): String {
+    fun verifySwitching(context: Context, expectRed: Boolean,
+        capture: (Context, Int, Boolean, String?, Boolean) -> String): String {
         val manager = context.getSystemService(CameraManager::class.java)
         val back = CameraCharacteristics.LENS_FACING_BACK
         val front = CameraCharacteristics.LENS_FACING_FRONT
         val backId = checkNotNull(cameraId(manager, back)) { "Rear camera unavailable" }
         val frontId = checkNotNull(cameraId(manager, front)) { "Front camera unavailable" }
         check(backId != frontId)
-        val first = verify(context, back, expectRed, backId)
-        val switched = verify(context, front, false, frontId)
-        val reopened = verify(context, back, expectRed, backId)
+        val first = capture(context, back, expectRed, backId, false)
+        val switched = capture(context, front, false, frontId, false)
+        val reopened = capture(context, back, expectRed, backId, false)
         return "back=$backId front=$frontId reopened=$backId first=[$first] switched=[$switched] reopened_capture=[$reopened]"
     }
 
-    fun verifyInterruption(context: Context, facing: Int, expectRed: Boolean): String {
+    fun verifyInterruption(context: Context, facing: Int, expectRed: Boolean,
+        capture: (Context, Int, Boolean, String?, Boolean) -> String): String {
         val manager = context.getSystemService(CameraManager::class.java)
         val id = checkNotNull(cameraId(manager, facing)) { "The requested camera facing is unavailable." }
-        val interrupted = verify(context, facing, expectRed, id, interrupt = true)
-        val recovered = verify(context, facing, expectRed, id)
+        val interrupted = capture(context, facing, expectRed, id, true)
+        val recovered = capture(context, facing, expectRed, id, false)
         return "camera=$id onDisconnected=true interrupted=[$interrupted] recovered=[$recovered]"
     }
 
