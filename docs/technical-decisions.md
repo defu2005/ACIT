@@ -759,6 +759,13 @@
 - **Lý do.** Job đã ghi đủ sáu dòng số đo nhưng regex kết thúc ngay sau PSS, khiến ba dòng AVC bị loại trước khi CI chuyển sang các AVD kế tiếp.
 - **Bằng chứng.** [Log Android](https://github.com/defu2005/ACIT/actions/runs/46557046950/job/142334645908), [workflow](../.github/workflows/verification.yml).
 
+## 2026-12-01 — Đối chiếu APK đã cài trên AVD với bản dựng CI
+
+- **Phạm vi.** Bài soak chạy với hai APK nguyên khối do cùng job Android cài trên AVD.
+- **Quyết định.** Tính checksum của APK instrumentation trong bước đóng gói và đối chiếu SHA-256 của hai gói đã cài với tệp do job dựng. Lưu kết quả đối chiếu trong artifact soak.
+- **Lý do.** Bản ghi thiết bị và bản ghi build cùng cần dẫn đến đúng hai tệp APK đã thực thi.
+- **Bằng chứng.** [Workflow](../.github/workflows/verification.yml), [hồ sơ soak](BENCHMARK.md#continuous-playback-and-restart).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

@@ -125,10 +125,11 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           readelf="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objdump"
           debug="android/app/build/outputs/apk/debug/app-debug.apk"
+          instrumentation="android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
           release="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           camera="android/camera-test/build/outputs/apk/debug/camera-test-debug.apk"
           exec > >(tee evidence/apk-packaging.txt) 2>&1
-          sha256sum "$debug" "$release" "$camera" > evidence/apk-sha256.txt
+          sha256sum "$debug" "$release" "$camera" "$instrumentation" > evidence/apk-sha256.txt
           "$tools/apksigner" verify --verbose "$debug"
           "$tools/apksigner" verify --verbose "$camera"
           apkanalyzer manifest print "$debug" > evidence/playback-debug-manifest.xml
@@ -295,6 +296,25 @@ jobs:
           test "$(grep -c '^TRANSFER: android' evidence/instrumentation.txt)" -eq 2
           python3 tools/run_android_soak.py --serial "$ANDROID_SERIAL" \
             --seconds "$ACIT_CI_SOAK_SECONDS" --evidence evidence/soak
+          python3 -I - <<'PY' | tee evidence/soak/apk-verification.txt
+          import hashlib
+          import json
+          from pathlib import Path
+
+          environment = json.loads(Path("evidence/soak/environment.json").read_text())
+          packages = {
+              "org.acit": "android/app/build/outputs/apk/debug/app-debug.apk",
+              "org.acit.test": "android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk",
+          }
+          for package, apk in packages.items():
+              installed = environment["installed_apks"][package]
+              files = installed.get("files", [])
+              with Path(apk).open("rb") as stream:
+                  expected = hashlib.file_digest(stream, "sha256").hexdigest()
+              if len(files) != 1 or files[0].get("sha256") != expected:
+                  raise SystemExit(f"Installed APK evidence for {package} does not match {apk}: {installed}")
+              print(f"Verified installed APK SHA-256 for {package}: {expected}")
+          PY
           install_camera_test
           failed=0
           for facing in back front; do
