@@ -5,7 +5,7 @@ ACIT is an Android and iOS camera QA toolkit for feeding synthetic patterns and 
 | Target | Current scope |
 | --- | --- |
 | Linux x86_64 | Headless RGBA consumer, native lifecycle tests, and FFmpeg media integration tests |
-| Android API 29+ | Kotlin playback app, JNI sink, private debug consumer in a separate process, and a standalone Camera1, Camera2, CameraX and NDK test APK |
+| Android API 29+ | Kotlin playback app and JNI sink. A separately installed debug Camera1, Camera2, CameraX and NDK test APK can also verify playback frames through shared memory. |
 | iOS/iPadOS 17+ | SwiftUI playback app with AVFoundation and Core Image. Hosted CI verifies Simulator operation and an unsigned arm64 device build. |
 
 ## Quick start
