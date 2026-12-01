@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+The [Gfxstream retry](https://github.com/defu2005/ACIT/actions/runs/46639343364/job/142614113331) at `8ec8b06` verified the loaded QEMU C++ library and enumerated the bundled SwiftShader device on the hosted runner. The boot step timed out with exit 124 before producing a verified camera result. [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46639343364/artifacts/15486171569)
+
 [iOS job 142490081550](https://github.com/defu2005/ACIT/actions/runs/46603429821/job/142490081550) at `4a95f57` passed the EOF and double-rewind XCTest with a 0.8-second video track and 2 seconds of audio. The test checked decoded colors, contiguous sequence and presentation time across both rewinds. The same job built the unsigned physical-device test bundle. [Full verification](https://github.com/defu2005/ACIT/actions/runs/46603429821)
 
 The [Android job on the same commit](https://github.com/defu2005/ACIT/actions/runs/46603429821/job/142490081460) passed APK packaging and instrumentation on API 29, API 35 and a guest that reported 16384-byte pages. Camera1, CameraX and NDK display preview passed on both facings after the foreground lock-screen check was added. This run covered the unlocked path. On the standard API 35 AVD, the three AVC profiles measured 30.38, 28.05 and 59.50 FPS. The 1080p/30 case delivered 60 frames with a cadence deficit of four. The 65-second synthetic soak delivered 1,947 frames and completed three restarts.

@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Tóm tắt log lỗi Cuttlefish ngay trong job
+
+- **Phạm vi.** Bước boot và kiểm tra provider trong lab Cuttlefish.
+- **Quyết định.** Khi bước này thất bại, ghi trạng thái thoát, thông báo QEMU/Vulkan và phần cuối log kernel vào job log. Tiếp tục lưu log đầy đủ trong artifact.
+- **Lý do.** Lần chạy `8ec8b06` đã nhận SwiftShader trên host nhưng hết thời hạn boot. Job log cần cho biết có dữ liệu từ kernel hay chưa để phân biệt lỗi khởi tạo VM với lỗi trong Android guest.
+- **Bằng chứng.** [Job bị timeout](https://github.com/defu2005/ACIT/actions/runs/46639343364/job/142614113331) · [Workflow](../.github/workflows/cuttlefish-lab.yml).
+
 ## 2026-12-01 — Đối chiếu tính liên tục của báo cáo soak Android
 
 - **Phạm vi.** Trình xác minh báo cáo cuối của soak Android.

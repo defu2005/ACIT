@@ -122,9 +122,24 @@ jobs:
               env "HOME=$PWD" "ANDROID_HOST_OUT=$PWD" "$@"
           }
           collect_and_stop() {
+            local exit_status=$?
             find cuttlefish -type f \( -name launcher.log -o -name kernel.log -o -name logcat -o -name console.log \) \
               -exec cp --parents '{}' "$evidence/" \; 2>/dev/null || true
             run_cuttlefish timeout 45 ./bin/stop_cvd > "$evidence/stop-cvd.txt" 2>&1 || true
+            if (( exit_status != 0 )); then
+              local instance="$evidence/cuttlefish/instances/cvd-1"
+              printf 'Cuttlefish step exited with status %s\n' "$exit_status"
+              if [[ -f "$instance/logs/launcher.log" ]]; then
+                grep -Ei 'VkCommonOperations|Vulkan emulation|qemu-system.*:|kernel panic|KVM.*(fail|error)' \
+                  "$instance/logs/launcher.log" | tail -n 25 || true
+                tail -n 12 "$instance/logs/launcher.log"
+              fi
+              if [[ -s "$instance/kernel.log" ]]; then
+                tail -n 20 "$instance/kernel.log"
+              else
+                echo 'Guest kernel log is empty or unavailable.'
+              fi
+            fi
           }
           trap collect_and_stop EXIT
           printf 'gpu_mode=%s\n' "$GPU_MODE" >> "$evidence/build.txt"
