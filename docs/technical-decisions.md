@@ -857,7 +857,8 @@
 - **Phạm vi.** Khởi tạo fixture Virtual Camera trên cùng image và backend QEMU/KVM.
 - **Quyết định.** Thử `drm_virgl` theo tài liệu Cuttlefish và lưu thiết bị DRM có sẵn trên runner. Giữ `guest_swiftshader` làm tùy chọn chạy thủ công.
 - **Lý do.** SurfaceFlinger trên ANGLE/SwiftShader không liệt kê `GL_EXT_YUV_target`, một trong ba extension mà provider kiểm tra. Log trả mã 95 chưa chứng minh được nhánh nào của provider thất bại.
-- **Kiểm chứng.** [Log SwiftShader](https://github.com/defu2005/ACIT/actions/runs/46593423701/artifacts/15461120649) · [Chế độ GPU Cuttlefish](https://source.android.com/docs/devices/cuttlefish/gpu). Boot và capture với Virgl đang chờ.
+- **Kiểm chứng.** QEMU Virgl dừng ở `egl: no drm render node available`. Runner có `card1` và thiếu render node. [Log Virgl](https://github.com/defu2005/ACIT/actions/runs/46594409467/artifacts/15460918059) · [Log SwiftShader](https://github.com/defu2005/ACIT/actions/runs/46593423701/artifacts/15461120649).
+- **Bổ sung.** Trả mặc định về SwiftShader và kiểm tra render node trước khi chạy Virgl. Thu capture camera vendor trước khi tạo fixture để có bằng chứng đường camera Cuttlefish ngay cả khi tạo Virtual Camera thất bại. Điều kiện nghiệm thu fixture vẫn yêu cầu đúng ID và nội dung YUV/JPEG. [Workflow](../.github/workflows/cuttlefish-lab.yml).
 
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 

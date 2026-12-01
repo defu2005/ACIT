@@ -5,7 +5,7 @@ on:
       gpu_mode:
         description: Cuttlefish GPU backend
         type: choice
-        default: drm_virgl
+        default: guest_swiftshader
         options:
           - drm_virgl
           - guest_swiftshader
@@ -90,7 +90,7 @@ jobs:
           sudo systemctl status --no-pager cuttlefish-host-resources.service | tee evidence/host-service.txt
       - name: Boot userdebug and check the framework provider
         env:
-          GPU_MODE: ${{ inputs.gpu_mode || 'drm_virgl' }}
+          GPU_MODE: ${{ inputs.gpu_mode || 'guest_swiftshader' }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/acit-cuttlefish"
@@ -107,6 +107,10 @@ jobs:
           }
           trap collect_and_stop EXIT
           printf 'gpu_mode=%s\n' "$GPU_MODE" >> "$evidence/build.txt"
+          if [[ "$GPU_MODE" == drm_virgl ]] && ! compgen -G '/dev/dri/renderD*' >/dev/null; then
+            echo '::error::Cuttlefish Virgl requires a DRM render node on this runner.'
+            exit 1
+          fi
           run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode="$GPU_MODE" \
             --vm_manager=qemu_cli --qemu_binary_dir=/usr/bin --console=true \
             --enable_wifi=false --report_anonymous_usage_stats=n \
@@ -129,6 +133,21 @@ jobs:
           grep -Fx "Service $provider: found" "$evidence/provider.txt"
           baseline='^== Camera HAL device device@[0-9]+\.[0-9]+/internal/0 \(v[0-9]+\.[0-9]+\) static information: ==$'
           grep -Eq "$baseline" "$evidence/camera-service.txt"
+          apk_root="$GITHUB_WORKSPACE/android/camera-test/build/outputs/apk"
+          adb install -t "$apk_root/debug/camera-test-debug.apk" | tee "$evidence/camera-test-install.txt"
+          adb install -t "$apk_root/androidTest/debug/camera-test-debug-androidTest.apk" |
+            tee -a "$evidence/camera-test-install.txt"
+          adb shell pm grant org.acit.cameratest android.permission.CAMERA
+          capture() {
+            local id="$1" log="$2" pattern="$3"
+            adb shell timeout 150 am instrument -w -r -e camera_api camera2 -e camera_id "$id" \
+              -e expect_pattern "$pattern" \
+              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tr -d '\r' | tee "$log"
+            grep -Fxq 'INSTRUMENTATION_CODE: -1' "$log"
+            grep -Fq "PASS: camera2 consumer camera=$id " "$log"
+            grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log"
+          }
+          capture 0 "$evidence/baseline-camera-capture-before.txt" false
           if ! adb shell cmd virtual_camera enable_test_camera --camera_id=9007 --lens_facing=external --input_fps=30 2>&1 |
             tr -d '\r' | tee "$evidence/test-camera-enable.txt"; then
             adb shell logcat -d -b all > "$evidence/test-camera-registration-logcat.txt" 2>&1 || true
@@ -152,20 +171,6 @@ jobs:
             return 1
           }
           wait_for_camera present "$evidence/camera-service-registered.txt"
-          apk_root="$GITHUB_WORKSPACE/android/camera-test/build/outputs/apk"
-          adb install -t "$apk_root/debug/camera-test-debug.apk" | tee "$evidence/camera-test-install.txt"
-          adb install -t "$apk_root/androidTest/debug/camera-test-debug-androidTest.apk" |
-            tee -a "$evidence/camera-test-install.txt"
-          adb shell pm grant org.acit.cameratest android.permission.CAMERA
-          capture() {
-            local id="$1" log="$2" pattern="$3"
-            adb shell timeout 150 am instrument -w -r -e camera_api camera2 -e camera_id "$id" \
-              -e expect_pattern "$pattern" \
-              org.acit.cameratest.test/org.acit.cameratest.CameraInstrumentation | tr -d '\r' | tee "$log"
-            grep -Fxq 'INSTRUMENTATION_CODE: -1' "$log"
-            grep -Fq "PASS: camera2 consumer camera=$id " "$log"
-            grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log"
-          }
           capture "${device##*/}" "$evidence/test-camera-capture.txt" true
           grep -Eq 'pattern_luma_samples=[3-9] .*pattern_jpeg_samples=[3-9]$' "$evidence/test-camera-capture.txt"
           adb shell cmd virtual_camera disable_test_camera > "$evidence/test-camera-disable.txt" 2>&1
