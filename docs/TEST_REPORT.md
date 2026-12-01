@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142367833887](https://github.com/defu2005/ACIT/actions/runs/46566844668/job/142367833887) at `a05ecb4` passed the AVC profile comparisons and the split-color orientation test on Simulator. The unsigned arm64 app and XCTest bundle also built with the device comparison option. Hardware measurements require signing and installation on a provisioned device. [Device build artifact](https://github.com/defu2005/ACIT/actions/runs/46566844668/artifacts/15448024329)
+
 [iOS job 142366148029](https://github.com/defu2005/ACIT/actions/runs/46566344834/job/142366148029) at `e4b4233` passed the split-color AVC rotation test after adapting the display transform to Core Image coordinates. The native RGBA consumer saw red above blue in both fits, with black at the landscape corner. The opaque AVC parity test and unsigned arm64 device build also passed. [Simulator artifact](https://github.com/defu2005/ACIT/actions/runs/46566344834/artifacts/15448303275)
 
 [iOS job 142366965662](https://github.com/defu2005/ACIT/actions/runs/46566588642/job/142366965662) at `3c3d93f` passed the extended direction test. A clockwise user quarter turn canceled the track's counterclockwise rotation, restoring blue at the left and red at the right in the 64×48 native RGBA output. The unsigned arm64 device build passed.

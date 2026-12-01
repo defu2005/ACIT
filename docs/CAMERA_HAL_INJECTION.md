@@ -10,6 +10,8 @@ After selecting the lab product and release configuration with `lunch`, build `m
 
 The revision above is the source reference. A Cuttlefish build that contains it has yet to be verified here.
 
+The local WSL environment was checked on 2026-12-01. Its account could not open `/dev/kvm` or `/dev/vhost-vsock`, and ADB listed no lab target. The volume backing WSL had 65 GiB free, and WSL exposed 7.6 GiB of memory. A full source build needs a host sized for the checkout and image build. An authorized lab can also start with Google's matching Cuttlefish host package and device images, provided the image contains the upstream Virtual Camera provider. [AOSP build requirements](https://source.android.com/docs/setup/start) · [Cuttlefish images and host package](https://source.android.com/docs/devices/cuttlefish/get-started)
+
 For a VirtualDeviceManager lab, the upstream `VirtualCameraDemo` Soong target is a candidate producer. It uses platform APIs and requests a companion association with the app-streaming role. Its Canvas producer draws a changing pattern. Its video producer uses MediaPlayer to supply a Surface and can supply a solid-red AVC fixture. Build the sample only with a matching platform checkout and provision its normal companion role and association as part of the authorized lab. ACIT has no packaged producer for this provider. [Sample build target](https://android.googlesource.com/platform/development/+/30f7e6b62cd79fa98d242b162fb689e2db46477a/samples/VirtualDeviceManager/Android.bp) · [Sample sources](https://android.googlesource.com/platform/development/+/30f7e6b62cd79fa98d242b162fb689e2db46477a/samples/VirtualDeviceManager/virtualcamera/)
 
 ## Verify a registered lab camera
