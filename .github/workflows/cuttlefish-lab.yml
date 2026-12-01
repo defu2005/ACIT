@@ -51,7 +51,8 @@ jobs:
           curl --fail --silent --show-error --location --retry 2 --max-time 120 --output "$package" "$url"
           echo "1104dca43de1cdbe59060338757c31a03970e8db36316f2d5eeff80385dd23f8  $package" | sha256sum -c
           sudo apt-get update
-          sudo apt-get install -y "$package" 2>&1 | tee evidence/host-install.txt
+          sudo apt-get install -y "$package" qemu-system-x86 2>&1 | tee evidence/host-install.txt
+          qemu-system-x86_64 --version | tee evidence/qemu-version.txt
           sudo systemctl start cuttlefish-host-resources.service
           sudo systemctl status --no-pager cuttlefish-host-resources.service | tee evidence/host-service.txt
       - name: Boot userdebug and check the framework provider
@@ -65,12 +66,13 @@ jobs:
               env "HOME=$PWD" "ANDROID_HOST_OUT=$PWD" "$@"
           }
           collect_and_stop() {
-            find cuttlefish -type f \( -name launcher.log -o -name kernel.log -o -name logcat \) \
+            find cuttlefish -type f \( -name launcher.log -o -name kernel.log -o -name logcat -o -name console.log \) \
               -exec cp --parents '{}' "$evidence/" \; 2>/dev/null || true
             run_cuttlefish timeout 45 ./bin/stop_cvd > "$evidence/stop-cvd.txt" 2>&1 || true
           }
           trap collect_and_stop EXIT
           run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode=guest_swiftshader \
+            --vm_manager=qemu_cli --qemu_binary_dir=/usr/bin --console=true \
             --enable_wifi=false --report_anonymous_usage_stats=n \
             2>&1 | tee "$evidence/launch-cvd.txt"
           adb() { run_cuttlefish ./bin/adb -s 127.0.0.1:6520 "$@"; }

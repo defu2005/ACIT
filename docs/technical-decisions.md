@@ -827,6 +827,14 @@
 - **Phương án khác.** Retry cho mọi lỗi instrumentation có thể che lỗi pixel, codec hoặc IPC. Chỉ retry theo dấu hiệu lỗi hạ tầng đã quan sát.
 - **Kiểm chứng.** [Logcat và cấu hình bộ nhớ](https://github.com/defu2005/ACIT/actions/runs/46570541839/artifacts/15452169477) · [Workflow](../.github/workflows/verification.yml). Kết quả CI với nhánh khôi phục mới đang chờ.
 
+## 2026-12-01 — Thử boot cùng image Cuttlefish bằng QEMU/KVM
+
+- **Phạm vi.** Workflow camera lab với build AOSP 16968706.
+- **Quyết định.** Dùng backend `qemu_cli` có sẵn trong Cuttlefish và QEMU x86 từ Ubuntu. Bật console để thu chẩn đoán guest sớm.
+- **Lý do.** Tắt Wi-Fi mô phỏng đã bỏ lỗi OpenWrt khỏi log. crosvm chính vẫn dừng tiến triển ở bước dựng thiết bị ảo, còn kernel log và logcat trống khi hết hạn. QEMU dùng đường khởi tạo thiết bị khác trên cùng KVM và cùng guest image.
+- **Phương án khác.** Giữ crosvm và tăng timeout không có căn cứ khi gần bảy phút không có thêm log.
+- **Kiểm chứng.** [Log crosvm không Wi-Fi](https://github.com/defu2005/ACIT/actions/runs/46575798280/artifacts/15453261152) · [QEMU backend upstream](https://android.googlesource.com/device/google/cuttlefish/+/283645aacf6cdb56cc31a9362f54d412dbc132a1/host/libs/vm_manager/qemu_manager.cpp). Runtime QEMU đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
