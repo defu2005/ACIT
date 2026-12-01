@@ -20,6 +20,8 @@ For a VirtualDeviceManager lab, the upstream `VirtualCameraDemo` Soong target is
 
 ## Verify a registered lab camera
 
+The [Cuttlefish lab workflow](../.github/workflows/cuttlefish-lab.yml) selects official userdebug build `16968706`. Its installed-file list contains the provider executable and init definition, and its manifest records `frameworks/av` revision `475269ec44acec82792be6b01fb8e16357d4d2c8`. The hosted runner opened KVM and vhost-vsock under the existing `kvm` group and reported KVM API version 12. The workflow downloads the matching host package and guest image, then checks boot and Binder provider registration. Fixture registration and independent content capture remain pending. [Upstream build metadata](https://ci.android.com/builds/submitted/16968706/aosp_cf_x86_64_only_phone-userdebug/latest/view/BUILD_INFO) · [Runner artifact](https://github.com/defu2005/ACIT/actions/runs/46573499975/artifacts/15451926163)
+
 Use an authorized AOSP/Cuttlefish userdebug target with the provider, its fixture producer and a dedicated camera ID already configured. Install the ACIT standalone camera-test APK and its instrumentation APK, then grant the test package the standard CAMERA permission. Supply a solid red fixture to the lab camera. Run the independent check:
 
 ```sh

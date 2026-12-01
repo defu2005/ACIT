@@ -1,0 +1,86 @@
+name: AOSP Cuttlefish lab
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/acit-cross-platform']
+    paths: ['.github/workflows/cuttlefish-lab.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Download matching AOSP host and guest artifacts
+        env:
+          BUILD_ID: '16968706'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/acit-cuttlefish" evidence
+          cd "$RUNNER_TEMP/acit-cuttlefish"
+          target=aosp_cf_x86_64_only_phone-userdebug
+          source="https://ci.android.com/builds/submitted/$BUILD_ID/$target/latest/raw"
+          image="aosp_cf_x86_64_only_phone-img-$BUILD_ID.zip"
+          evidence="$GITHUB_WORKSPACE/evidence"
+          printf 'build_id=%s\ntarget=%s\nworkflow_commit=%s\n' "$BUILD_ID" "$target" "$GITHUB_SHA" > "$evidence/build.txt"
+          for artifact in cvd-host_package.tar.gz "$image" "manifest_$BUILD_ID.xml" BUILD_INFO installed-files.txt; do
+            curl --fail --silent --show-error --location --retry 2 --max-time 600 \
+              --output "$artifact" "$source/$artifact"
+          done
+          sha256sum cvd-host_package.tar.gz "$image" "manifest_$BUILD_ID.xml" BUILD_INFO installed-files.txt > "$evidence/sha256.txt"
+          cp "manifest_$BUILD_ID.xml" BUILD_INFO installed-files.txt "$evidence/"
+          grep -E ' /system/(bin/virtual_camera|etc/init/virtual_camera\.hal\.rc)$' installed-files.txt |
+            tee "$evidence/virtual-camera-build-files.txt"
+          test "$(wc -l < "$evidence/virtual-camera-build-files.txt")" = 2
+          tar -xf cvd-host_package.tar.gz
+          unzip -q "$image"
+          test -x bin/launch_cvd
+          test -x bin/stop_cvd
+          test -x bin/adb
+      - name: Provision Cuttlefish host tools on the ephemeral runner
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/cuttlefish-base.deb"
+          url='https://us-apt.pkg.dev/projects/android-cuttlefish-artifacts/pool/android-cuttlefish/cuttlefish-base_1.25.0_amd64_92f84684d30eacffcbc9086141245706.deb'
+          curl --fail --silent --show-error --location --retry 2 --max-time 120 --output "$package" "$url"
+          echo "1104dca43de1cdbe59060338757c31a03970e8db36316f2d5eeff80385dd23f8  $package" | sha256sum -c
+          sudo apt-get update
+          sudo apt-get install -y "$package" 2>&1 | tee evidence/host-install.txt
+          sudo systemctl start cuttlefish-host-resources.service
+          sudo systemctl status --no-pager cuttlefish-host-resources.service | tee evidence/host-service.txt
+      - name: Boot userdebug and check the framework provider
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/acit-cuttlefish"
+          evidence="$GITHUB_WORKSPACE/evidence"
+          runner_user=$(id -un)
+          run_cuttlefish() {
+            sudo -n runuser -u "$runner_user" -g kvm -G cvdnetwork -G render -- \
+              env "HOME=$PWD" "ANDROID_HOST_OUT=$PWD" "$@"
+          }
+          collect_and_stop() {
+            find cuttlefish -type f \( -name launcher.log -o -name kernel.log -o -name logcat \) \
+              -exec cp --parents '{}' "$evidence/" \; 2>/dev/null || true
+            run_cuttlefish timeout 45 ./bin/stop_cvd > "$evidence/stop-cvd.txt" 2>&1 || true
+          }
+          trap collect_and_stop EXIT
+          run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode=guest_swiftshader \
+            2>&1 | tee "$evidence/launch-cvd.txt"
+          adb() { run_cuttlefish ./bin/adb -s 127.0.0.1:6520 "$@"; }
+          run_cuttlefish timeout 30 ./bin/adb connect 127.0.0.1:6520 | tee "$evidence/adb-connect.txt"
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell getprop > "$evidence/device-properties.txt"
+          test "$(adb shell getprop ro.build.type | tr -d '\r')" = userdebug
+          adb shell ls -l /system/bin/virtual_camera /system/etc/init/virtual_camera.hal.rc |
+            tee "$evidence/guest-provider-files.txt"
+          adb shell dumpsys -t 15 media.camera > "$evidence/camera-service.txt"
+          provider=android.hardware.camera.provider.ICameraProvider/virtual/0
+          adb shell service check "$provider" | tr -d '\r' | tee "$evidence/provider.txt"
+          grep -Fx "Service $provider: found" "$evidence/provider.txt"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: cuttlefish-lab-${{ github.sha }}
+          path: evidence/

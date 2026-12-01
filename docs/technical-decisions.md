@@ -801,7 +801,15 @@
 - **Lý do.** Có cờ ảo hóa CPU hoặc một thiết bị KVM chưa đủ để biết tài khoản runner có mở được thiết bị và các đường phụ trợ. Dữ liệu này giúp chọn host cho lần thử boot.
 - **Phương án khác.** Tải image và cài host package ngay từ đầu sẽ tốn dung lượng trước khi biết quyền truy cập thiết bị kernel.
 - **Kiểm chứng.** Trên WSL và runner, probe ghi nhận module vhost-vsock có mặt, TUN mở được và tài khoản mặc định bị từ chối truy cập KVM và vhost-vsock. Runner có 15 GiB RAM và 88 GiB đĩa khả dụng. [Runner artifact](https://github.com/defu2005/ACIT/actions/runs/46573071883/artifacts/15451840718) · [Điều kiện Cuttlefish](https://source.android.com/docs/devices/cuttlefish/get-started).
-- **Bổ sung.** Dùng quyền sudo có sẵn của runner để thử cùng UID với nhóm quản lý thiết bị trong tiến trình probe. Việc này kiểm tra liệu nhóm hiện có đủ cho KVM và vsock. Cuttlefish có lựa chọn vsock userspace trên một số bản crosvm, vẫn cần xác nhận bằng host package và image tương ứng. [Workflow](../.github/workflows/verification.yml) · [Cấu hình vsock upstream](https://android.googlesource.com/device/google/cuttlefish/+/392b2cd96b4ebdb7597326a8d0c398beba5bc9bb/host/commands/assemble_cvd/flags.cc).
+- **Bổ sung.** Cùng UID runner và nhóm `kvm`, probe đã mở được cả KVM và vhost-vsock. [Artifact](https://github.com/defu2005/ACIT/actions/runs/46573499975/artifacts/15451926163).
+
+## 2026-12-01 — Thử boot Cuttlefish với cặp artifact AOSP 16968706
+
+- **Phạm vi.** Runner Linux GitHub Actions và image AOSP userdebug x86_64.
+- **Quyết định.** Dùng host package và guest image cùng build ID. Lưu manifest, SHA-256, log khởi động và trạng thái Binder của provider.
+- **Lý do.** Danh sách cài đặt xác nhận executable và init file của Virtual Camera có trong build. Runner đã chứng minh có quyền mở thiết bị kernel cần thiết với nhóm `kvm`.
+- **Phương án khác.** Build AOSP đầy đủ cần máy có đủ bộ nhớ và dung lượng cho source checkout.
+- **Kiểm chứng.** Đã xác nhận cả hai artifact tải được qua HTTP range. Boot và đăng ký Binder đang chờ. [Workflow](../.github/workflows/cuttlefish-lab.yml) · [Build AOSP](https://ci.android.com/builds/submitted/16968706/aosp_cf_x86_64_only_phone-userdebug/latest/view/BUILD_INFO).
 
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
