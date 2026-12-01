@@ -774,6 +774,14 @@
 - **Lý do.** Ba khung trong lượt đầu chỉ xác nhận khởi động ban đầu. Bài kiểm tra cần xác nhận session và output có thể sử dụng lại sau khi dừng.
 - **Bằng chứng.** [XCTest thiết bị](../ios/ACITTests/HardwareCameraTests.swift), [điều kiện chạy](IOS.md).
 
+## 2026-12-01 — Áp dụng góc xoay của track trong đường giải mã tuần tự Android
+
+- **Phạm vi.** Playback Android dùng MediaCodec và libyuv.
+- **Quyết định.** Giữ góc xoay bội 90° từ MediaExtractor. Áp dụng cùng góc người dùng chọn trong phép đổi tọa độ Canvas hiện có. Theo dõi góc trong cache ma trận để đổi đúng khi nguồn chuyển sang bộ giải mã tương thích.
+- **Lý do.** Bộ giải mã trả plane không xoay khi không có output surface. Xoay trong bước dựng hiện có giữ đường đọc PTS tuần tự cho tệp có metadata xoay.
+- **Phương án khác.** Xoay riêng bitmap đã giải mã sẽ cần thêm buffer trung gian trước bước fit, fill hoặc mirror.
+- **Bằng chứng.** [ADR](ADR/0003-android-sequential-video.md), [probe RGBA](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt), [MediaFormat](https://developer.android.com/reference/android/media/MediaFormat#KEY_ROTATION).
+
 ## 2026-12-01 — Giữ CPU thức trong bài soak Android
 
 - **Phạm vi.** Instrumentation chạy dài trên APK playback debug.

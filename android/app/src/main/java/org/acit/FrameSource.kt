@@ -18,6 +18,7 @@ import kotlin.math.roundToInt
 internal interface FrameSource : AutoCloseable {
     // An opaque software RGBA8888 bitmap in sRGB can be submitted without compositing.
     val providesOpaqueSrgb: Boolean get() = false
+    val trackQuarterTurns: Int get() = 0
     fun frame(positionUs: Long): Bitmap?
     override fun close() {}
 
@@ -54,6 +55,7 @@ private class CompatibleVideo(
     }
 
     override val providesOpaqueSrgb: Boolean get() = active?.providesOpaqueSrgb == true
+    override val trackQuarterTurns: Int get() = active?.trackQuarterTurns ?: 0
 
     private fun compatibilitySource(failure: Exception): FrameSource {
         if (failure is CancellationException) throw failure

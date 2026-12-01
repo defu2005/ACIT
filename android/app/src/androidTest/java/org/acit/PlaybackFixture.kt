@@ -73,7 +73,7 @@ internal object PlaybackFixture {
                 } else ""
                 return "synthetic, mirrored and rotated bars, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +
-                    "Compatibility playback delivered the rotated H.264 fixture. Damaged PNG and MP4 reported errors and recovered. " +
+                    "Sequential playback applied H.264 track rotation and a user rotation. Damaged PNG and MP4 reported errors and recovered. " +
                     "The headless sink continued while preview dropped $previewDrops frames and recovered. " +
                     "Consumer process ${consumer.pid} verified three shared-memory H.264 frames.$external"
             } finally {
@@ -202,15 +202,18 @@ internal object PlaybackFixture {
             assets.assets.open("red-rotated.mp4").use { it.copyTo(output) }
         }
         try {
-            val failure = runCatching {
-                FrameSource.open(context, uri, 320, 180, requireSequentialVideo = true).use { }
-            }.exceptionOrNull()
-            check(failure is IllegalStateException && failure.message == "Rotated video requires compatibility playback.") {
-                "The rotated fixture did not select compatibility playback: $failure"
+            FrameSource.open(context, uri, 48, 64, requireSequentialVideo = true).use { source ->
+                check(source.trackQuarterTurns % 2 == 1) { "The fixture track did not report a 90° orientation." }
             }
-            val pixel = capture(context, uri, 160, 90)
-            check(Color.red(pixel) > 190 && Color.green(pixel) < 55 && Color.blue(pixel) < 55) {
-                "The rotated fixture did not deliver red at the headless consumer."
+            val portrait = capture(context, uri, 3, 3, requireSequential = true, outputWidth = 48, outputHeight = 64)
+            val letterbox = capture(context, uri, 3, 3, requireSequential = true, outputWidth = 64, outputHeight = 48)
+            val userRotation = capture(context, uri, 3, 3, requireSequential = true, quarterTurns = 1,
+                outputWidth = 64, outputHeight = 48)
+            check(letterbox == Color.BLACK) { "Track rotation did not letterbox the landscape output." }
+            for (pixel in listOf(portrait, userRotation)) {
+                check(Color.red(pixel) > 190 && Color.green(pixel) < 55 && Color.blue(pixel) < 55) {
+                    "The rotated AVC fixture did not cover the expected corner."
+                }
             }
         } finally {
             context.contentResolver.delete(uri, null, null)

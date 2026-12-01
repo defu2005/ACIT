@@ -24,6 +24,7 @@ internal class SequentialVideoFrames private constructor(
     private val codec: MediaCodec,
     private val format: MediaFormat,
     private val durationUs: Long,
+    override val trackQuarterTurns: Int,
     private val isCancelled: () -> Boolean,
 ) : FrameSource {
     override val providesOpaqueSrgb = true
@@ -183,7 +184,9 @@ internal class SequentialVideoFrames private constructor(
                 } ?: error("No video track.")
                 extractor.selectTrack(track)
                 val format = extractor.getTrackFormat(track)
-                check(format.integerOr(MediaFormat.KEY_ROTATION, 0) == 0) { "Rotated video requires compatibility playback." }
+                val rotation = format.integerOr(MediaFormat.KEY_ROTATION, 0)
+                check(rotation in 0..270 && rotation % 90 == 0) { "Video track rotation is not a quarter turn." }
+                if (rotation != 0) format.setInteger(MediaFormat.KEY_ROTATION, 0)
                 val width = format.getInteger(MediaFormat.KEY_WIDTH)
                 val height = format.getInteger(MediaFormat.KEY_HEIGHT)
                 check(width in 1..8192 && height in 1..8192 && width.toLong() * height <= MAX_PIXELS)
@@ -197,7 +200,7 @@ internal class SequentialVideoFrames private constructor(
                 decoder.configure(format, null, null, 0)
                 decoder.start()
                 ensureVideoActive(isCancelled)
-                return SequentialVideoFrames(extractor, decoder, format, duration, isCancelled)
+                return SequentialVideoFrames(extractor, decoder, format, duration, rotation / 90, isCancelled)
             } catch (failure: Exception) {
                 runCatching { codec?.release() }.exceptionOrNull()?.let(failure::addSuppressed)
                 runCatching { extractor.release() }.exceptionOrNull()?.let(failure::addSuppressed)

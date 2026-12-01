@@ -61,6 +61,7 @@ internal class Playback(
     fun start() = worker.execute {
         guarded {
             require(onFrame != null || sink != null) { "Select an output for playback." }
+            require(config.quarterTurns in 0..3) { "Invalid frame transform." }
             source = FrameSource.open(context, config.uri, config.width, config.height,
                 config.requireSequentialVideo, stopped::get)
             if (stopped.get()) return@guarded
@@ -103,13 +104,14 @@ internal class Playback(
                     return@guarded
                 }
                 val sourceEndedNs = if (onFrameTiming != null) SystemClock.elapsedRealtimeNanos() else 0L
-                val direct = config.quarterTurns == 0 && !config.mirror && currentSource.providesOpaqueSrgb &&
+                val quarterTurns = (currentSource.trackQuarterTurns + config.quarterTurns) % 4
+                val direct = quarterTurns == 0 && !config.mirror && currentSource.providesOpaqueSrgb &&
                     frame.width == config.width && frame.height == config.height
                 val output = if (direct) frame else {
                     val buffers = renderTarget ?: Buffers(
                         Bitmap.createBitmap(config.width, config.height, Bitmap.Config.ARGB_8888),
                     ).also { renderTarget = it }
-                    buffers.draw(frame, config)
+                    buffers.draw(frame, config, quarterTurns)
                     buffers.bitmap
                 }
                 submittedStride = output.rowBytes
@@ -214,16 +216,18 @@ internal class Playback(
         private val transform = FloatArray(9)
         private var sourceWidth = 0
         private var sourceHeight = 0
+        private var lastQuarterTurns = -1
 
-        fun draw(frame: Bitmap, config: PlaybackConfig) {
-            if (sourceWidth != frame.width || sourceHeight != frame.height) {
+        fun draw(frame: Bitmap, config: PlaybackConfig, quarterTurns: Int) {
+            if (sourceWidth != frame.width || sourceHeight != frame.height || lastQuarterTurns != quarterTurns) {
                 check(NativeSession.frameTransform(frame.width, frame.height, config.width,
-                    config.height, config.quarterTurns, config.mirror, config.fill, transform) == 0) {
+                    config.height, quarterTurns, config.mirror, config.fill, transform) == 0) {
                     "Invalid frame transform."
                 }
                 destination.setValues(transform)
                 sourceWidth = frame.width
                 sourceHeight = frame.height
+                lastQuarterTurns = quarterTurns
             }
             canvas.drawColor(Color.BLACK)
             canvas.drawBitmap(frame, destination, paint)
