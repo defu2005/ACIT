@@ -23,7 +23,9 @@ class FrameConsumerService : Service() {
         }
         Messenger(Handler(Looper.getMainLooper()) { message ->
             if (message.sendingUid != producerUid) return@Handler true
-            val reply = Message.obtain().apply { data = inspect(message.data) }
+            val reply = Message.obtain().apply {
+                data = if (message.what == NEGOTIATE) negotiate(message.data) else inspect(message.data)
+            }
             try {
                 message.replyTo?.send(reply)
             } catch (_: RemoteException) {
@@ -38,7 +40,25 @@ class FrameConsumerService : Service() {
     companion object {
         const val PLAYBACK_PACKAGE = "org.acit"
         const val CAMERA_TEST_PACKAGE = "org.acit.cameratest"
+        const val NEGOTIATE = 1
+        const val RGBA8888 = "RGBA8888"
     }
+
+    private fun negotiate(request: Bundle): Bundle = Bundle().apply {
+        val width = request.getInt("width")
+        val height = request.getInt("height")
+        when {
+            request.getString("format") != RGBA8888 -> putString("error", "Unsupported frame format.")
+            !supportsSize(width, height) -> putString("error", "Unsupported frame resolution.")
+            else -> {
+                putString("format", RGBA8888)
+                putInt("width", width)
+                putInt("height", height)
+            }
+        }
+    }
+
+    private fun supportsSize(width: Int, height: Int) = width in 1..1280 && height in 1..720
 
     @Suppress("DEPRECATION") // The Typed Parcelable overload requires API 33.
     private fun inspect(request: Bundle): Bundle = Bundle().apply {
@@ -50,7 +70,8 @@ class FrameConsumerService : Service() {
                 val stride = request.getInt("stride")
                 val sequence = request.getLong("sequence", -1)
                 val timestamp = request.getLong("timestamp_ns", -1)
-                check(width in 1..1280 && height in 1..720 && stride == width * 4)
+                check(request.getString("format", RGBA8888) == RGBA8888)
+                check(supportsSize(width, height) && stride == width * 4)
                 check(shared.size == stride * height && sequence >= 0 && timestamp >= 0)
                 val bytes = shared.mapReadOnly()
                 try {
@@ -61,6 +82,7 @@ class FrameConsumerService : Service() {
                 }
                 putInt("width", width)
                 putInt("height", height)
+                putString("format", RGBA8888)
                 putLong("sequence", sequence)
                 putLong("timestamp_ns", timestamp)
                 putInt("pid", Process.myPid())

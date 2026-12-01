@@ -69,7 +69,9 @@ internal object PlaybackFixture {
                 val external = if (independentConsumer) {
                     val independent = ProcessPlaybackFixture.verify(context, video, FrameConsumerService.CAMERA_TEST_PACKAGE)
                     " Separate camera-test APK process ${independent.pid} verified three shared-memory H.264 frames. " +
-                        "producer_uid=${Process.myUid()} consumer_uid=${independent.uid}."
+                        "producer_uid=${Process.myUid()} consumer_uid=${independent.uid}. " +
+                        "ipc_layouts=RGBA8888:${consumer.width}x${consumer.height},${independent.width}x${independent.height} " +
+                        "ipc_rejected=BGRA8888,1281x360."
                 } else ""
                 return "synthetic, mirrored and rotated bars, PNG fit/fill and sequential H.264 pixels reached the headless consumer with frame metadata. " +
                     "The red/blue fixture advanced by PTS, reached EOF and rewound to red. " +

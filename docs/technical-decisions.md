@@ -746,6 +746,14 @@
 - **Phương án khác.** Chạy lại IPC sau khi mất kết nối sẽ không phân biệt được sự cố thiếu RAM. Giữ các cổng xác nhận kích thước trang, IPC và pixel.
 - **Kiểm chứng.** [Logcat và kết quả instrumentation](https://github.com/defu2005/ACIT/actions/runs/46566588642/artifacts/15450211163) · [Cấu hình CI](../.github/workflows/verification.yml) · [Cấu hình runner GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Runtime với 6144 MB đang chờ.
 
+## 2026-12-01 — Thỏa thuận layout trước khi cấp bộ nhớ cho đầu nhận debug Android
+
+- **Phạm vi.** Đường truyền Binder và SharedMemory giữa các tiến trình debug, gồm APK kiểm thử camera độc lập.
+- **Quyết định.** Yêu cầu và xác nhận định dạng cùng kích thước qua Messenger trước khi cấp bộ nhớ. Kiểm tra lại format, stride và kích thước ở mỗi frame. Dùng RGBA8888 với 320×180 trong APK phát và 640×360 khi gửi sang APK độc lập.
+- **Lý do.** Đầu nhận có thể báo cấu hình không hỗ trợ trước khi producer khởi động decoder hoặc cấp bộ đệm. Hai kích thước kiểm tra producer dùng đúng layout đã thống nhất.
+- **Phương án khác.** Công bố danh sách nhiều định dạng chỉ có ích khi đầu nhận có thể đọc từng định dạng. Đầu nhận debug hiện hỗ trợ RGBA8888.
+- **Kiểm chứng.** Instrumentation buộc đầu nhận từ chối BGRA8888 và 1281×360, sau đó xác nhận ba frame tại từng layout hợp lệ. [Luồng IPC](CAMERA_INJECTION.md) · [Probe](../android/app/src/androidTest/java/org/acit/ProcessPlaybackFixture.kt). Kết quả runtime đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.

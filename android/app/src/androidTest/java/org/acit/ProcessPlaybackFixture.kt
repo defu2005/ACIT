@@ -20,7 +20,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal object ProcessPlaybackFixture {
-    data class Consumer(val pid: Int, val uid: Int)
+    data class Consumer(val pid: Int, val uid: Int, val width: Int, val height: Int)
 
     fun verify(context: Context, redVideo: Uri, consumerPackage: String = context.packageName): Consumer {
         val consumerUid = context.packageManager.getPackageUid(consumerPackage, 0)
@@ -41,31 +41,57 @@ internal object ProcessPlaybackFixture {
         val service = Intent().setClassName(consumerPackage, FrameConsumerService::class.java.name)
         check(context.bindService(service, connection, Context.BIND_AUTO_CREATE))
         try {
-            val pid = deliver(context, redVideo, bound.get(10, TimeUnit.SECONDS), received, consumerUid)
-            return Consumer(pid, consumerUid)
+            return deliver(context, redVideo, bound.get(10, TimeUnit.SECONDS), received, consumerUid,
+                independent = consumerPackage != context.packageName)
         } finally {
             context.unbindService(connection)
         }
     }
 
     private fun deliver(context: Context, video: Uri, remote: Messenger, received: CompletableFuture<Int>,
-        consumerUid: Int): Int {
-        val config = PlaybackConfig(video, 320, 180, 15, false, requireSequentialVideo = true)
+        consumerUid: Int, independent: Boolean): Consumer {
+        val main = Handler(Looper.getMainLooper())
+        val replies = ArrayBlockingQueue<Bundle>(1)
+        val callback = Messenger(Handler(main.looper) { response ->
+            if (response.sendingUid == consumerUid) {
+                replies.offer(response.data)
+            } else {
+                received.completeExceptionally(IllegalStateException("Unexpected IPC reply sender UID."))
+            }
+            true
+        })
+        fun exchange(request: Bundle, operation: Int = 0): Bundle {
+            remote.send(Message.obtain().apply {
+                what = operation
+                replyTo = callback
+                data = request
+            })
+            return checkNotNull(replies.poll(5, TimeUnit.SECONDS)) { "Consumer reply timed out." }
+        }
+        fun negotiate(format: String, width: Int, height: Int): Bundle =
+            exchange(Bundle().apply {
+                putString("format", format)
+                putInt("width", width)
+                putInt("height", height)
+            }, FrameConsumerService.NEGOTIATE)
+
+        val width = if (independent) 640 else 320
+        val height = if (independent) 360 else 180
+        val format = FrameConsumerService.RGBA8888
+        if (independent) {
+            check(negotiate("BGRA8888", width, height).getString("error") == "Unsupported frame format.")
+            check(negotiate(format, 1281, height).getString("error") == "Unsupported frame resolution.")
+        }
+        val accepted = negotiate(format, width, height)
+        check(!accepted.containsKey("error")) { accepted.getString("error").orEmpty() }
+        check(accepted.getString("format") == format &&
+            accepted.getInt("width") == width && accepted.getInt("height") == height)
+        val config = PlaybackConfig(video, width, height, 15, false, requireSequentialVideo = true)
         return SharedMemory.create("acit-test-rgba", config.width * config.height * 4).use { shared ->
             val mapped = shared.mapReadWrite()
             val worker = Executors.newSingleThreadScheduledExecutor()
             try {
                 check(shared.setProtect(OsConstants.PROT_READ))
-                val main = Handler(Looper.getMainLooper())
-                val replies = ArrayBlockingQueue<Bundle>(1)
-                val callback = Messenger(Handler(main.looper) { response ->
-                    if (response.sendingUid == consumerUid) {
-                        replies.offer(response.data)
-                    } else {
-                        received.completeExceptionally(IllegalStateException("Unexpected IPC reply sender UID."))
-                    }
-                    true
-                })
                 var expected = 0L
                 val playback = Playback(context, config, worker, main, null, { message ->
                     received.completeExceptionally(IllegalStateException(message))
@@ -75,20 +101,18 @@ internal object ProcessPlaybackFixture {
                     check(sequence == expected)
                     mapped.clear()
                     mapped.put(pixels)
-                    remote.send(Message.obtain().apply {
-                        replyTo = callback
-                        data = Bundle().apply {
-                            putParcelable("pixels", shared)
-                            putInt("width", width)
-                            putInt("height", height)
-                            putInt("stride", stride)
-                            putLong("sequence", sequence)
-                            putLong("timestamp_ns", time)
-                        }
-                    })
                     // The producer cannot reuse the shared slot until the consumer returns.
-                    val reply = checkNotNull(replies.poll(5, TimeUnit.SECONDS)) { "Consumer reply timed out." }
+                    val reply = exchange(Bundle().apply {
+                        putParcelable("pixels", shared)
+                        putString("format", format)
+                        putInt("width", width)
+                        putInt("height", height)
+                        putInt("stride", stride)
+                        putLong("sequence", sequence)
+                        putLong("timestamp_ns", time)
+                    })
                     check(!reply.containsKey("error")) { reply.getString("error").orEmpty() }
+                    check(reply.getString("format") == format)
                     check(reply.getInt("width") == config.width && reply.getInt("height") == config.height)
                     check(reply.getLong("sequence", -1) == expected)
                     check(reply.getLong("timestamp_ns", -1) == expected * 1_000_000_000L / config.fps)
@@ -103,7 +127,7 @@ internal object ProcessPlaybackFixture {
                 })
                 try {
                     playback.start()
-                    received.get(25, TimeUnit.SECONDS)
+                    Consumer(received.get(25, TimeUnit.SECONDS), consumerUid, width, height)
                 } finally {
                     playback.stop()
                 }

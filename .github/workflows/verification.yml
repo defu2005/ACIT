@@ -297,6 +297,7 @@ jobs:
             grep -q 'INSTRUMENTATION_CODE: -1' "$log"
             test "$(grep -c '^\(INSTRUMENTATION_RESULT: stream=\)\?PASS:' "$log")" -eq 3
             grep -Eq 'Separate camera-test APK process [1-9][0-9]* verified three shared-memory H.264 frames\. producer_uid=[1-9][0-9]* consumer_uid=[1-9][0-9]*\.' "$log"
+            grep -Fq 'ipc_layouts=RGBA8888:320x180,640x360 ipc_rejected=BGRA8888,1281x360.' "$log"
             grep -Fq 'restored settings and the selected image URI on recreation, and rendered green pixels after restart' "$log"
             grep -Fq 'Sequential playback applied H.264 track rotation and a user rotation.' "$log"
           }
