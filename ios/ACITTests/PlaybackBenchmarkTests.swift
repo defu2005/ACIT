@@ -53,6 +53,7 @@ final class PlaybackBenchmarkTests: XCTestCase {
                                     loop: false, quarterTurns: 0, mirror: false, fill: false)
         let samples = OSAllocatedUnfairLock(initialState: [UInt64]())
         let stages = OSAllocatedUnfairLock(initialState: [(source: UInt64, render: UInt64)]())
+        let before = try PlaybackResourceSample.read()
         let start = DispatchTime.now().uptimeNanoseconds
         do {
             try await Playback.deliver(config: config, control: PlaybackControl(),
@@ -82,6 +83,7 @@ final class PlaybackBenchmarkTests: XCTestCase {
             throw BenchmarkEnd.incomplete
         } catch BenchmarkEnd.complete {
         }
+        let after = try PlaybackResourceSample.read()
         let arrivals = samples.withLock { $0 }
         guard arrivals.count == Self.sampleCount else { throw BenchmarkEnd.incomplete }
         let first = try XCTUnwrap(arrivals.first)
@@ -95,9 +97,12 @@ final class PlaybackBenchmarkTests: XCTestCase {
         let timings = stages.withLock { $0 }
         guard timings.count == arrivals.count else { throw BenchmarkEnd.incomplete }
         let stageP95 = (95 * timings.count + 99) / 100 - 1
-        return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f jitter_p95_ms=%.2f source_p95_ms=%.2f render_p95_ms=%.2f",
+        return String(format: "ios rgba=%dx%d target_fps=%d frames=%d delivered_fps=%.2f startup_ms=%.2f " +
+                      "jitter_p95_ms=%.2f source_p95_ms=%.2f render_p95_ms=%.2f process_cpu_ms=%.2f " +
+                      "peak_rss_bytes_before=%lld peak_rss_bytes_after=%lld",
                       width, height, fps, arrivals.count, deliveredFPS, Double(first - start) / 1e6, jitter[p95],
                       Double(timings.map { $0.source }.sorted()[stageP95]) / 1e6,
-                      Double(timings.map { $0.render }.sorted()[stageP95]) / 1e6)
+                      Double(timings.map { $0.render }.sorted()[stageP95]) / 1e6,
+                      after.cpuMilliseconds - before.cpuMilliseconds, before.peakResidentBytes, after.peakResidentBytes)
     }
 }

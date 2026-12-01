@@ -5,22 +5,24 @@ import UIKit
 import XCTest
 @testable import ACIT
 
-final class PlaybackSoakTests: XCTestCase {
-    private enum ProbeError: Error { case finished, invalidFrame, prematureEnd, resourceSample }
+struct PlaybackResourceSample {
+    private enum ReadError: Error { case getrusage(Int32) }
 
-    private struct Sample {
-        let cpuMilliseconds: Double
-        let peakResidentBytes: Int64
+    let cpuMilliseconds: Double
+    let peakResidentBytes: Int64
 
-        static func read() throws -> Sample {
-            var usage = rusage()
-            guard getrusage(RUSAGE_SELF, &usage) == 0 else { throw ProbeError.resourceSample }
-            let seconds = Double(usage.ru_utime.tv_sec) + Double(usage.ru_stime.tv_sec)
-            let micros = Double(usage.ru_utime.tv_usec) + Double(usage.ru_stime.tv_usec)
-            return Sample(cpuMilliseconds: seconds * 1_000 + micros / 1_000,
-                          peakResidentBytes: Int64(usage.ru_maxrss))
-        }
+    static func read() throws -> PlaybackResourceSample {
+        var usage = rusage()
+        guard getrusage(RUSAGE_SELF, &usage) == 0 else { throw ReadError.getrusage(errno) }
+        let seconds = Double(usage.ru_utime.tv_sec) + Double(usage.ru_stime.tv_sec)
+        let micros = Double(usage.ru_utime.tv_usec) + Double(usage.ru_stime.tv_usec)
+        return PlaybackResourceSample(cpuMilliseconds: seconds * 1_000 + micros / 1_000,
+                                      peakResidentBytes: Int64(usage.ru_maxrss))
     }
+}
+
+final class PlaybackSoakTests: XCTestCase {
+    private enum ProbeError: Error { case finished, invalidFrame, prematureEnd }
 
     private struct Measurement {
         var count: UInt64 = 0
@@ -49,9 +51,9 @@ final class PlaybackSoakTests: XCTestCase {
         }
         #endif
         let conditionsBefore = conditions(device)
-        let before = try Sample.read()
+        let before = try PlaybackResourceSample.read()
         let (main, startup) = try await measure(durationNs: seconds * 1_000_000_000)
-        let after = try Sample.read()
+        let after = try PlaybackResourceSample.read()
         let conditionsAfter = conditions(device)
         var restartTimes: [Double] = []
         for _ in 0..<3 {
@@ -113,7 +115,7 @@ final class PlaybackSoakTests: XCTestCase {
                     state.last = time
                     if time >= state.checkpoint {
                         state.checkpointCount += 1
-                        let sample = try Sample.read()
+                        let sample = try PlaybackResourceSample.read()
                         let thermal = ProcessInfo.processInfo.thermalState.rawValue
                         let cpu = String(format: "%.1f", sample.cpuMilliseconds)
                         print("SOAK checkpoint: frames=\(state.count) cpu_ms=\(cpu) " +

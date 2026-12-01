@@ -14,6 +14,16 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+internal data class PlaybackResourceSample(val cpuMs: Long, val pssKiB: Int) {
+    companion object {
+        fun read(): PlaybackResourceSample {
+            val memory = Debug.MemoryInfo()
+            Debug.getMemoryInfo(memory)
+            return PlaybackResourceSample(Process.getElapsedCpuTime(), memory.totalPss)
+        }
+    }
+}
+
 internal object PlaybackSoak {
     private const val FPS = 30
     private const val WIDTH = 1280
@@ -25,9 +35,9 @@ internal object PlaybackSoak {
         val battery = context.getSystemService(BatteryManager::class.java)
         val power = context.getSystemService(PowerManager::class.java)
         val conditionsBefore = conditions(battery, power)
-        val before = sample()
+        val before = PlaybackResourceSample.read()
         val continuous = measure(context, durationNs = seconds * 1_000_000_000L)
-        val after = sample()
+        val after = PlaybackResourceSample.read()
         val conditionsAfter = conditions(battery, power)
         val restartTimes = List(3) { measure(context, durationNs = 0L).startupMs }
         return String.format(Locale.ROOT,
@@ -50,14 +60,6 @@ internal object PlaybackSoak {
             .takeIf { it >= 0L }
         return "thermal_status=${power.currentThermalStatus} battery_percent=${capacity ?: "unavailable"} " +
             "battery_charge_uah=${charge ?: "unavailable"} charging=${battery.isCharging}"
-    }
-
-    private data class Sample(val cpuMs: Long, val pssKiB: Int)
-
-    private fun sample(): Sample {
-        val memory = Debug.MemoryInfo()
-        Debug.getMemoryInfo(memory)
-        return Sample(Process.getElapsedCpuTime(), memory.totalPss)
     }
 
     private data class Measurement(
@@ -94,7 +96,7 @@ internal object PlaybackSoak {
                     last = now
                     if (now >= checkpoint) {
                         checkpointCount++
-                        val state = sample()
+                        val state = PlaybackResourceSample.read()
                         peakPss = maxOf(peakPss, state.pssKiB)
                         Log.i("ACITSoak", "frames=$count pss_kib=${state.pssKiB} cpu_ms=${state.cpuMs} " +
                             "thermal_status=${power.currentThermalStatus}")

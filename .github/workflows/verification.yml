@@ -287,6 +287,8 @@ jobs:
           test "$(grep -c '^AVC_BENCHMARK: android' evidence/instrumentation.txt)" -eq 3
           grep -Eq '^AVC_BENCHMARK: android rgba=1280x720 target_fps=30 frames=60 ' evidence/instrumentation.txt
           grep -Eq '^AVC_BENCHMARK: android rgba=1920x1080 target_fps=30 frames=60 ' evidence/instrumentation.txt
+          test "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 ' evidence/instrumentation.txt)" -eq \
+            "$(grep -Ec '^(AVC_)?BENCHMARK: android .* frames=60 .* process_cpu_ms=[0-9]+ pss_kib_before=[0-9]+ pss_kib_after=[0-9]+$' evidence/instrumentation.txt)"
           test "$(grep -c '^TRANSFER: android' evidence/instrumentation.txt)" -eq 2
           grep -Eq "^SOAK: android seconds=$ACIT_CI_SOAK_SECONDS .* checkpoints=[1-9][0-9]* " evidence/instrumentation.txt
           grep -Eq '^SOAK: android .* max_callback_gap_ms=[0-9]+\.[0-9]+ ' evidence/instrumentation.txt
@@ -403,6 +405,7 @@ jobs:
           grep -Eq '^SOAK: ios .* max_callback_gap_ms=[0-9]+\.[0-9]+ ' evidence/xcodebuild.log
           test "$(grep -c '^AVC_BENCHMARK: ios' evidence/xcodebuild.log)" -eq 3
           grep -Eq '^AVC_YUV_DECODE: ios rgba=1920x1080 target_fps=30 frames=60 ' evidence/xcodebuild.log
+          test "$(grep -Ec '^(BENCHMARK|AVC_BENCHMARK|AVC_YUV_DECODE): ios .* process_cpu_ms=[0-9]+\.[0-9]+ peak_rss_bytes_before=[0-9]+ peak_rss_bytes_after=[0-9]+$' evidence/xcodebuild.log)" -eq 7
       - name: Build unsigned iOS device app and XCTest bundle
         run: |
           mkdir -p device-evidence

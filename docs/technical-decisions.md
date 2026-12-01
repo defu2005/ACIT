@@ -706,3 +706,10 @@
 - **Quyết định.** Chỉ ghi bản tổng kết khi báo cáo có đủ ba thời gian restart và có checkpoint với lượt chạy từ 60 giây.
 - **Lý do.** Thời lượng và mã thoát không xác nhận các phần số đo này đã được ghi. Hai trường đã có sẵn trong báo cáo instrumentation.
 - **Bằng chứng.** [Công cụ thu bằng chứng](../tools/run_android_soak.py), [kiểm thử bộ đọc](../tests/android_soak_evidence_test.py).
+
+## 2026-12-01 — Đo tài nguyên theo cấu hình playback
+
+- **Phạm vi.** Benchmark synthetic và AVC trên Android và iOS, gồm cấu hình giải mã YUV trên iOS Simulator.
+- **Quyết định.** Dùng lại bộ đo tài nguyên từ soak. Ghi chênh lệch CPU process và số đo bộ nhớ trước khi phát và sau khi dọn phiên. Android ghi PSS, còn iOS ghi RSS cao nhất của process.
+- **Lý do.** Mỗi cấu hình có thể đối chiếu FPS, thời gian xử lý và tài nguyên từ cùng lượt thử. Lấy mẫu ở hai đầu giúp tránh đưa phép đọc bộ nhớ vào callback từng khung.
+- **Bằng chứng.** [Benchmark Android](../android/app/src/androidTest/java/org/acit/PlaybackBenchmark.kt), [benchmark iOS](../ios/ACITTests/PlaybackBenchmarkTests.swift), [workflow](../.github/workflows/verification.yml).
