@@ -80,9 +80,12 @@ jobs:
           test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
           adb shell getprop > "$evidence/device-properties.txt"
           test "$(adb shell getprop ro.build.type | tr -d '\r')" = userdebug
-          adb shell ls -l /system/bin/virtual_camera /system/etc/init/virtual_camera.hal.rc |
-            tee "$evidence/guest-provider-files.txt"
+          adb shell ls -l /system/etc/init/virtual_camera.hal.rc > "$evidence/guest-provider-files.txt"
+          adb shell ls -l /system/bin/virtual_camera >> "$evidence/guest-provider-files.txt" 2>&1 || true
+          adb shell getenforce | tee "$evidence/guest-selinux.txt"
+          adb shell getprop init.svc.virtual_camera > "$evidence/virtual-camera-init-state.txt"
           adb shell dumpsys -t 15 media.camera > "$evidence/camera-service.txt"
+          adb shell cmd virtual_camera help > "$evidence/virtual-camera-help.txt" 2>&1 || true
           provider=android.hardware.camera.provider.ICameraProvider/virtual/0
           adb shell service check "$provider" | tr -d '\r' | tee "$evidence/provider.txt"
           grep -Fx "Service $provider: found" "$evidence/provider.txt"
