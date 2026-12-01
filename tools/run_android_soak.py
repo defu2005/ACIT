@@ -89,7 +89,8 @@ def completed_soak(output, seconds):
     codes = list(re.finditer(r"^INSTRUMENTATION_CODE: (-?[0-9]+)$", output, re.MULTILINE))
     reports = list(re.finditer(
         rf"^SOAK: android seconds={seconds} frames=(?P<frames>[0-9]+) elapsed_ms=(?P<elapsed>[0-9]+\.[0-9]+) "
-        r"startup_ms=[0-9]+\.[0-9]+ max_callback_gap_ms=[0-9]+\.[0-9]+ checkpoints=(?P<checkpoints>[0-9]+) "
+        r"startup_ms=[0-9]+\.[0-9]+ max_callback_gap_ms=(?P<max_gap>[0-9]+\.[0-9]+) "
+        r"checkpoints=(?P<checkpoints>[0-9]+) "
         r"restart_startup_ms=[0-9]+\.[0-9]+(?:,[0-9]+\.[0-9]+){2}(?: [^\r\n]*)?$",
         output, re.MULTILINE,
     ))
@@ -98,9 +99,21 @@ def completed_soak(output, seconds):
     report = reports[0]
     if report.end() >= codes[0].start():
         return None
-    if int(report["frames"]) < 3 or Decimal(report["elapsed"]) < seconds * 1000:
+    frames = int(report["frames"])
+    elapsed_ms = Decimal(report["elapsed"])
+    checkpoint_count = int(report["checkpoints"])
+    max_gap_ms = Decimal(report["max_gap"])
+    if frames < 3 or elapsed_ms < seconds * 1000:
         return None
-    if seconds >= 60 and int(report["checkpoints"]) == 0:
+    if checkpoint_count > frames or (seconds >= 60 and checkpoint_count == 0):
+        return None
+    # Both durations are rounded to a tenth of a millisecond by instrumentation.
+    rounding_ms = Decimal("0.1")
+    gap_bound = max_gap_ms + rounding_ms
+    if elapsed_ms > (frames - 1) * gap_bound + rounding_ms:
+        return None
+    # Instrumentation emits a checkpoint on the first callback after each 60-second deadline.
+    if elapsed_ms > (checkpoint_count + 1) * (60_000 + gap_bound) + rounding_ms:
         return None
     return report.group(0)
 

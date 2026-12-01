@@ -41,6 +41,16 @@ class AndroidSoakEvidenceTest(unittest.TestCase):
         short = no_checkpoint.replace("seconds=65", "seconds=8").replace("elapsed_ms=65000.0", "elapsed_ms=8000.0")
         self.assertEqual(completed_soak(short, 8), short.splitlines()[0])
 
+    def test_rejects_impossible_frame_and_checkpoint_counts(self):
+        log = self.report + "\nINSTRUMENTATION_CODE: -1\n"
+        self.assertIsNone(completed_soak(log.replace("frames=1951", "frames=3"), 65))
+        self.assertIsNone(completed_soak(log.replace("checkpoints=1", "checkpoints=1952"), 65))
+        day = log.replace("seconds=65", "seconds=86400").replace("elapsed_ms=65000.0", "elapsed_ms=86400000.0")
+        day = day.replace("frames=1951", "frames=2580001")
+        self.assertIsNone(completed_soak(day, 86_400))
+        complete = day.replace("checkpoints=1", "checkpoints=1439")
+        self.assertEqual(completed_soak(complete, 86_400), complete.splitlines()[0])
+
 
 class InstalledApkEvidenceTest(unittest.TestCase):
     def test_captures_each_apk_and_does_not_confuse_failures_with_checksums(self):

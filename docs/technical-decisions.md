@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Đối chiếu tính liên tục của báo cáo soak Android
+
+- **Phạm vi.** Trình xác minh báo cáo cuối của soak Android.
+- **Quyết định.** Đối chiếu thời gian chạy với số khoảng giữa các khung, khoảng cách callback lớn nhất và chu kỳ checkpoint 60 giây. Tính đến sai số làm tròn của kết quả instrumentation.
+- **Lý do.** Một báo cáo 24 giờ có ngày giờ hợp lệ và một checkpoint vẫn chưa đủ nếu số checkpoint hoặc số khung mâu thuẫn với nhịp callback được báo.
+- **Bằng chứng.** [Trình xác minh](../tools/run_android_soak.py) · [Kiểm thử báo cáo](../tests/android_soak_evidence_test.py).
+
 ## 2026-12-01 — Nạp thư viện SwiftShader từ host package Cuttlefish
 
 - **Phạm vi.** Bước chuẩn bị Vulkan cho lab Gfxstream trên AOSP 16968706. Quyết định này thay thế cách tải QEMU riêng trong mục thử Gfxstream theo manifest.
