@@ -224,6 +224,9 @@ jobs:
           scenario=
           cleanup() {
             if [[ -z "$emulator_pid" ]]; then return; fi
+            if [[ "$scenario" == page-size-16k-* ]]; then
+              timeout 10 adb shell cat /proc/meminfo > "evidence/meminfo-$scenario-final.txt" 2>&1 || true
+            fi
             timeout 15 adb logcat -d > "evidence/logcat-$scenario.txt" 2>&1 || true
             timeout 15 adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true
             timeout 15 tail --pid="$emulator_pid" -f /dev/null || kill -KILL "$emulator_pid" 2>/dev/null || true
@@ -378,17 +381,19 @@ jobs:
           verify_playback evidence/instrumentation-api29.txt
           cleanup
           page_size_image='system-images;android-35;google_apis_ps16k;x86_64'
+          page_size_ram_mb=6144
           sdkmanager "$page_size_image"
           avdmanager create avd --force --name acit-16k --path "$ANDROID_AVD_HOME/acit-16k.avd" \
             --package "$page_size_image" <<< no
-          boot page-size-16k-first none none acit-16k 4096
+          cat /proc/meminfo > evidence/meminfo-16k-host-before.txt
+          boot page-size-16k-first none none acit-16k "$page_size_ram_mb"
           if ! install_playback_test 2>&1 | tee evidence/install-16k-first.txt; then
             if ! grep -Eq "Failure calling service package: Broken pipe|Can't find service: package" evidence/install-16k-first.txt; then
               exit 1
             fi
             echo '::notice::Restarting the 16 KB guest once after its package service died during installation.'
             cleanup
-            boot page-size-16k-retry none none acit-16k 4096
+            boot page-size-16k-retry none none acit-16k "$page_size_ram_mb"
             install_playback_test 2>&1 | tee evidence/install-16k-retry.txt
           fi
           adb shell getconf PAGE_SIZE | tr -d '\r' | tee evidence/page-size-16k.txt

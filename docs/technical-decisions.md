@@ -738,6 +738,14 @@
 - **Phương án khác.** Tạo lại use case sẽ kiểm tra khởi tạo theo hướng mới. Ca quay màn hình cần kiểm tra preview riêng.
 - **Kiểm chứng.** [Probe CameraX](../android/camera-test/src/androidTest/java/org/acit/cameratest/CameraXFixture.kt) · [Cổng CI](../.github/workflows/verification.yml) · [API CameraX](https://developer.android.com/reference/androidx/camera/core/ImageAnalysis#setTargetRotation(int)). Kết quả runtime đang chờ.
 
+## 2026-12-01 — Tăng RAM của AVD 16 KB sau khi low-memory killer dừng đầu nhận
+
+- **Phạm vi.** AVD CI 16 KB. Mục này thay thế cấu hình 4 GB ghi ở trên.
+- **Quyết định.** Cấp 6144 MB cho cả lần khởi động đầu và lần khôi phục khi cài APK. Lưu bộ nhớ host trước khi boot và bộ nhớ guest trước instrumentation và khi kết thúc.
+- **Lý do.** Với 4096 MB, job `142366966112` ghi rõ Android low-memory killer đã dừng `org.acit:frame_consumer` khi cả các tiến trình hệ thống đang bị dừng. Runner Ubuntu x64 chuẩn của repository công khai có 16 GB RAM.
+- **Phương án khác.** Chạy lại IPC sau khi mất kết nối sẽ không phân biệt được sự cố thiếu RAM. Giữ các cổng xác nhận kích thước trang, IPC và pixel.
+- **Kiểm chứng.** [Logcat và kết quả instrumentation](https://github.com/defu2005/ACIT/actions/runs/46566588642/artifacts/15450211163) · [Cấu hình CI](../.github/workflows/verification.yml) · [Cấu hình runner GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Runtime với 6144 MB đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
