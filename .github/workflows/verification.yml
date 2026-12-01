@@ -220,6 +220,10 @@ jobs:
             for abi in arm64-v8a x86_64; do
               grep -Fxq "lib/$abi/$library" "$libraries"
             done
+            if [[ "$apk" != "$camera" ]] && grep -Eq '/libyuv\.so$' "$libraries"; then
+              echo "::error::Playback APK contains an unused shared libyuv library."
+              exit 1
+            fi
             while IFS= read -r entry; do
               if [[ "$apk" == "$camera" && "${entry##*/}" != "$library" ]]; then continue; fi
               elf_log="evidence/$(basename "$apk")-${entry//\//-}-elf.txt"

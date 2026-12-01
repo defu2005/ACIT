@@ -860,6 +860,14 @@
 - **Kiểm chứng.** QEMU Virgl dừng ở `egl: no drm render node available`. Runner có `card1` và thiếu render node. [Log Virgl](https://github.com/defu2005/ACIT/actions/runs/46594409467/artifacts/15460918059) · [Log SwiftShader](https://github.com/defu2005/ACIT/actions/runs/46593423701/artifacts/15461120649).
 - **Bổ sung.** Trả mặc định về SwiftShader và kiểm tra render node trước khi chạy Virgl. Thu capture camera vendor trước khi tạo fixture để có bằng chứng đường camera Cuttlefish ngay cả khi tạo Virtual Camera thất bại. Điều kiện nghiệm thu fixture vẫn yêu cầu đúng ID và nội dung YUV/JPEG. [Workflow](../.github/workflows/cuttlefish-lab.yml).
 
+## 2026-12-01 — Chỉ đóng gói target JNI cần thiết trong APK playback
+
+- **Phạm vi.** APK debug và release playback cho arm64-v8a và x86_64.
+- **Quyết định.** Chỉ định target `acit_android` trong external native build. CI từ chối APK chứa `libyuv.so` riêng và tiếp tục kiểm tra đủ ABI cùng notice libyuv.
+- **Lý do.** APK release tại `a05ecb4` mang cả hai thư viện cho mỗi ABI. Bảng ELF `DT_NEEDED` của JNI x86_64 xác nhận không phụ thuộc `libyuv.so`. CMake đã liên kết target libyuv tĩnh.
+- **Phương án khác.** Lọc thư viện khỏi ZIP ở bước đóng gói sẽ giữ một target build thừa. Chọn target thay đổi phạm vi build ngay tại Gradle.
+- **Kiểm chứng.** [APK trước thay đổi](https://github.com/defu2005/ACIT/actions/runs/46566844668/artifacts/15449623539) · [Gradle](../android/app/build.gradle.kts) · [Cổng CI](../.github/workflows/verification.yml). Kết quả APK mới đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
