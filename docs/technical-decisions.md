@@ -794,6 +794,14 @@
 - **Phương án khác.** Chuyển NV12 sang BGRA sẽ bỏ mất khả năng kiểm tra layout plane gốc.
 - **Kiểm chứng.** [XCTest](../ios/ACITTests/HardwareCameraTests.swift) · [Định dạng Core Video](https://developer.apple.com/documentation/corevideo/kcvpixelformattype_420ypcbcr8biplanarvideorange). Xcode CI và runtime thiết bị thật đang chờ.
 
+## 2026-12-01 — Kiểm tra điều kiện chạy Cuttlefish trên Linux CI
+
+- **Phạm vi.** Runner Ubuntu x64 và khả năng dùng image Cuttlefish đã build sẵn.
+- **Quyết định.** Thu bằng chứng trong job Linux release bằng lệnh đọc cấu hình, thử mở thiết bị kernel và đọc phiên bản API KVM. Lưu log chung với artifact của commit.
+- **Lý do.** Có cờ ảo hóa CPU hoặc một thiết bị KVM chưa đủ để biết tài khoản runner có mở được thiết bị và các đường phụ trợ. Dữ liệu này giúp chọn host cho lần thử boot.
+- **Phương án khác.** Tải image và cài host package ngay từ đầu sẽ tốn dung lượng trước khi biết quyền truy cập thiết bị kernel.
+- **Kiểm chứng.** Trên WSL, cùng probe ghi nhận module vhost-vsock có mặt, TUN mở được và tài khoản hiện tại bị từ chối truy cập KVM và vhost-vsock. Kết quả runner đang chờ. [Workflow](../.github/workflows/verification.yml) · [Điều kiện Cuttlefish](https://source.android.com/docs/devices/cuttlefish/get-started).
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
