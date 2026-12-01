@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-01 — Nạp thư viện SwiftShader từ host package Cuttlefish
+
+- **Phạm vi.** Bước chuẩn bị Vulkan cho lab Gfxstream trên AOSP 16968706. Quyết định này thay thế cách tải QEMU riêng trong mục thử Gfxstream theo manifest.
+- **Quyết định.** Dùng QEMU đi kèm host package sau khi so khớp ba checksum đã xác minh. Cung cấp thư viện C++ của host package dưới cả hai tên `libc++.so` và `libc++.so.1` trong thư mục riêng. Kiểm tra đường dẫn QEMU thực sự dùng và kiểm tra thiết bị Vulkan bằng cùng tài khoản chạy VM.
+- **Lý do.** Hai thư viện C++ cùng SONAME, nhưng bản đi kèm QEMU thiếu symbol `std::__1::__hash_memory` mà SwiftShader cần. Dùng cùng một thư viện từ host package cho cả hai tên giúp QEMU khởi tạo Vulkan trong phép thử cục bộ. Ba binary QEMU, Rutabaga và Gfxstream trong gói khớp byte với bản Gitiles đã kiểm tra.
+- **Bằng chứng.** [Artifact lab](https://github.com/defu2005/ACIT/actions/runs/46602268800/artifacts/15465031969) · [Workflow](../.github/workflows/cuttlefish-lab.yml).
+
 ## 2026-12-01 — Dùng thời lượng track video cho EOF trên iOS
 
 - **Phạm vi.** Phát và lặp video cục bộ bằng AVAssetReader.

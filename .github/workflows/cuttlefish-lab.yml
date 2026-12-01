@@ -85,7 +85,8 @@ jobs:
           curl --fail --silent --show-error --location --retry 2 --max-time 120 --output "$package" "$url"
           echo "1104dca43de1cdbe59060338757c31a03970e8db36316f2d5eeff80385dd23f8  $package" | sha256sum -c
           sudo apt-get update
-          sudo apt-get install -y "$package" qemu-system-x86 qemu-system-gui libegl-mesa0 libgl1-mesa-dri libwayland-server0 \
+          sudo apt-get install -y "$package" qemu-system-x86 qemu-system-gui libegl-mesa0 libgl1-mesa-dri \
+            libwayland-server0 vulkan-tools \
             2>&1 | tee evidence/host-install.txt
           qemu-system-x86_64 --version | tee evidence/qemu-version.txt
           ls -l /dev/dri > evidence/host-dri.txt 2>&1 || true
@@ -97,22 +98,17 @@ jobs:
           set -euo pipefail
           revision=360473222a8700b6a935054b0c882cfbc2ba5701
           grep -E "path=\"device/google/cuttlefish_vmm\".*revision=\"$revision\"" evidence/manifest_16968706.xml
-          dir="$RUNNER_TEMP/acit-aosp-qemu"
-          mkdir -p "$dir"
-          curl --fail --silent --show-error --location --retry 2 --max-time 180 \
-            --output "$dir/qemu.tar.gz" \
-            "https://android.googlesource.com/device/google/cuttlefish_vmm/+archive/$revision/qemu/x86_64-linux-gnu.tar.gz"
-          tar -xf "$dir/qemu.tar.gz" -C "$dir"
+          dir="$RUNNER_TEMP/acit-cuttlefish/bin/x86_64-linux-gnu/qemu"
           (
-            cd "$dir/bin"
+            cd "$dir"
             sha256sum -c <<'EOF'
           3f8e5212de70ea81b51463e7a9f4c0e35678e4d03f5bb1f0afa49d261dcee10a  qemu-system-x86_64
           7d7deee5e7934b9601116066353d2c862f3cd7fcfca702026833f13d029d9c4b  librutabaga_gfx_ffi.so.0
           5fda091b693486408d76ac0baccbc2f7dd2dc67b5902cb5ad265e32387f9f9e1  libgfxstream_backend.so.0
           EOF
           ) | tee evidence/aosp-qemu-sha256-check.txt
-          "$dir/bin/qemu-system-x86_64" --version | tee evidence/aosp-qemu-version.txt
-          "$dir/bin/qemu-system-x86_64" -device virtio-gpu-rutabaga,help | tee evidence/aosp-qemu-gpu-options.txt
+          "$dir/qemu-system-x86_64" --version | tee evidence/aosp-qemu-version.txt
+          "$dir/qemu-system-x86_64" -device virtio-gpu-rutabaga,help | tee evidence/aosp-qemu-gpu-options.txt
           grep -Fq 'gfxstream-vulkan=<bool>' evidence/aosp-qemu-gpu-options.txt
           grep -Fq 'x-gfxstream-composer=<bool>' evidence/aosp-qemu-gpu-options.txt
       - name: Boot userdebug and check the framework provider
@@ -137,10 +133,24 @@ jobs:
             exit 1
           fi
           qemu_binary_dir=/usr/bin
+          launch_env=()
           if [[ "$GPU_MODE" == gfxstream_guest_angle_host_swiftshader ]]; then
-            qemu_binary_dir="$RUNNER_TEMP/acit-aosp-qemu/bin"
+            qemu_binary_dir="$PWD/bin/x86_64-linux-gnu/qemu"
+            icd="$PWD/usr/share/vulkan/icd.d/vk_swiftshader_icd.json"
+            swiftshader_deps="$RUNNER_TEMP/acit-swiftshader-deps"
+            mkdir -p "$swiftshader_deps"
+            ln -s "$PWD/lib64/libc++.so" "$swiftshader_deps/libc++.so"
+            ln -s "$PWD/lib64/libc++.so" "$swiftshader_deps/libc++.so.1"
+            launch_env=(env "LD_LIBRARY_PATH=$swiftshader_deps")
+            run_cuttlefish "${launch_env[@]}" ldd "$qemu_binary_dir/qemu-system-x86_64" |
+              tee "$evidence/aosp-qemu-linked-libraries.txt"
+            grep -Fq "libc++.so.1 => $swiftshader_deps/libc++.so.1" "$evidence/aosp-qemu-linked-libraries.txt"
+            run_cuttlefish "${launch_env[@]}" timeout 30 env \
+              "VK_DRIVER_FILES=$icd" "VK_ICD_FILENAMES=$icd" VK_LOADER_DEBUG=error,warn,driver \
+              vulkaninfo --summary 2>&1 | tee "$evidence/swiftshader-vulkaninfo.txt"
+            grep -Eq 'deviceName[[:space:]]*=[[:space:]]*SwiftShader Device' "$evidence/swiftshader-vulkaninfo.txt"
           fi
-          run_cuttlefish timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode="$GPU_MODE" \
+          run_cuttlefish "${launch_env[@]}" timeout 420 ./bin/launch_cvd --daemon --start_webrtc=false --gpu_mode="$GPU_MODE" \
             --vm_manager=qemu_cli --qemu_binary_dir="$qemu_binary_dir" --console=true \
             --enable_wifi=false --report_anonymous_usage_stats=n \
             2>&1 | tee "$evidence/launch-cvd.txt"
