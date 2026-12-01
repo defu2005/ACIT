@@ -23,6 +23,7 @@ private struct ControlView: View {
     @State private var control: PlaybackControl?
     @State private var preview: Preview?
     @State private var paused = false
+    @State private var pauseRevision: UInt64 = 0
     @State private var generation = 0
     @State private var status = "Idle"
 
@@ -119,6 +120,7 @@ private struct ControlView: View {
         let token = generation
         let control = PlaybackControl()
         self.control = control
+        pauseRevision = 0
         let config = PlaybackConfig(source: input,
                                     width: width, height: width * 9 / 16, fps: fps, loop: mode == .frames && loop,
                                     quarterTurns: quarterTurns, mirror: mirror, fill: crop)
@@ -149,11 +151,13 @@ private struct ControlView: View {
     }
 
     private func togglePause() {
+        guard let activeControl = control else { return }
         paused.toggle()
         let requested = paused
+        pauseRevision += 1
+        let revision = pauseRevision
         status = requested ? "Paused" : "Resuming"
-        let activeControl = control
-        Task { await activeControl?.setPaused(requested) }
+        Task { await activeControl.setPaused(requested, revision: revision) }
     }
 
     private func stop(_ message: String) {

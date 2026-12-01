@@ -76,7 +76,13 @@ struct Preview: @unchecked Sendable {
 
 actor PlaybackControl {
     private(set) var paused = false
-    func setPaused(_ paused: Bool) { self.paused = paused }
+    private var pauseRevision: UInt64 = 0
+
+    func setPaused(_ paused: Bool, revision: UInt64) {
+        guard revision > pauseRevision else { return }
+        pauseRevision = revision
+        self.paused = paused
+    }
 }
 
 // The view and its pointers are valid only for the duration of the callback.

@@ -385,14 +385,20 @@ final class PlaybackTests: XCTestCase {
         }
 
         guard try await waitForDelivery(3) else { return XCTFail("Playback never started.") }
-        await control.setPaused(true)
+        await control.setPaused(true, revision: 2)
+        await control.setPaused(false, revision: 1)
+        let stillPaused = await control.paused
+        XCTAssertTrue(stillPaused)
         // An in-flight frame may complete before the producer observes the new state.
         try await clock.sleep(for: .milliseconds(150))
         let pausedCount = delivered.withLock { $0 }
         try await clock.sleep(for: .milliseconds(180))
         XCTAssertEqual(delivered.withLock { $0 }, pausedCount)
 
-        await control.setPaused(false)
+        await control.setPaused(false, revision: 4)
+        await control.setPaused(true, revision: 3)
+        let pausedAfterResume = await control.paused
+        XCTAssertFalse(pausedAfterResume)
         let resumed = try await waitForDelivery(pausedCount + 3)
         XCTAssertTrue(resumed, "Playback did not resume.")
         session.producer.cancel()

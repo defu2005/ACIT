@@ -770,6 +770,14 @@
 - **Phương án khác.** Tạo phiên mới sẽ đặt lại sequence. Đổi quy tắc trạng thái trong C ABI sẽ ảnh hưởng các caller native khác.
 - **Kiểm chứng.** Instrumentation lặp ba lệnh điều khiển, kiểm tra đầu nhận im lặng khi pause và tiếp tục với đúng sequence và timestamp. [Playback](../android/app/src/main/java/org/acit/Playback.kt) · [Probe](../android/app/src/androidTest/java/org/acit/PlaybackFixture.kt). Runtime đang chờ.
 
+## 2026-12-01 — Giữ thứ tự lệnh Pause và Resume trong phiên iOS
+
+- **Phạm vi.** Lệnh điều khiển từ SwiftUI đến actor PlaybackControl.
+- **Quyết định.** Đánh số lệnh trong giao diện theo từng phiên. Actor chỉ áp dụng lệnh mới hơn số đã xử lý.
+- **Lý do.** Hai Task gửi lệnh có thể vào actor khác thứ tự người dùng bấm. Lệnh cũ đến muộn có thể khiến trạng thái thực khác nhãn nút.
+- **Phương án khác.** Hủy Task cũ vẫn cần xác định lệnh nào được áp dụng nếu Task đã đến actor. Số thứ tự cũng kiểm tra được khi cố tình gửi đảo thứ tự.
+- **Kiểm chứng.** XCTest gửi lệnh cũ sau cả Pause và Resume rồi xác nhận trạng thái, số thứ tự và timestamp vẫn đúng. [Điều khiển phiên](../ios/ACIT/Playback.swift) · [Giao diện](../ios/ACIT/ACITApp.swift) · [XCTest](../ios/ACITTests/PlaybackTests.swift). Runtime đang chờ.
+
 ## 2026-12-01 — Dùng chung phép xác thực báo cáo soak Android
 
 - **Phạm vi.** Log Android instrumentation từ GitHub Actions và thiết bị thật.
