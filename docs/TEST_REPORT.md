@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142330612992](https://github.com/defu2005/ACIT/actions/runs/46555862097/job/142330612992) at `5251fb0` passed Simulator XCTest and the unsigned arm64 device build. The 65-second soak delivered 1951 frames, recorded a 68.1 ms maximum callback gap and one checkpoint, and restarted in 6.6, 7.4 and 6.4 ms. The device-only idle timer change was built for arm64. It still needs a signed physical-device run.
+
 [Android job 142326974875](https://github.com/defu2005/ACIT/actions/runs/46554778393/job/142326974875) at `0ef4cc5` verified Camera1 NV21 at the shared native consumer for both facings on API 35. The rear 320×240 and front 176×144 preview probes each delivered native sequence 3 after JPEG capture and preview restart. The reported callback arrival intervals from the first frame were 537710250 ns and 2478881734 ns respectively. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46554778393/artifacts/15444146367)
 
 [Android job 142325755547](https://github.com/defu2005/ACIT/actions/runs/46554417785/job/142325755547) at `4e34910` passed API 29, API 35 and the API 35 guest with 16384-byte pages. All three restored the selected image URI across Activity recreation and rendered the expected green center pixel. All three verified the Messenger sender UIDs in both directions across separate APKs. On API 35, Camera2, CameraX and NDK each verified native sequence 2, camera-relative presentation time, dimensions and center YUV on the front and rear cameras. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46554417785/artifacts/15442333175)
