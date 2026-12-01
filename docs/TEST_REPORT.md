@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+[iOS job 142366148029](https://github.com/defu2005/ACIT/actions/runs/46566344834/job/142366148029) at `e4b4233` passed the split-color AVC rotation test after adapting the display transform to Core Image coordinates. The native RGBA consumer saw red above blue in both fits, with black at the landscape corner. The opaque AVC parity test and unsigned arm64 device build also passed. [Simulator artifact](https://github.com/defu2005/ACIT/actions/runs/46566344834/artifacts/15448303275)
+
 [Android job 142347549455](https://github.com/defu2005/ACIT/actions/runs/46560825032/job/142347549455) at `9c50c3e` passed the split-color AVC rotation probe on API 29, API 35 and the 16 KB guest. The sequential decoder delivered red above blue in portrait, a black landscape side border, and blue at the landscape corner after applying the opposite user rotation. The iOS job from the same run failed the direction check. [Android artifact](https://github.com/defu2005/ACIT/actions/runs/46560825032/artifacts/15448061431)
 
 [Run 46560506197](https://github.com/defu2005/ACIT/actions/runs/46560506197) at `230419b` passed all four jobs. Android API 29, API 35 and the 16 KB guest verified a rotated AVC track through the sequential decoder, including landscape letterboxing and a combined user rotation. The solid-red fixture verifies geometry. The later split-color fixture checks rotation direction.
