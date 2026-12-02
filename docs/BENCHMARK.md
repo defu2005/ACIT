@@ -8,7 +8,7 @@ Linux x86_64, GCC 14.2.0 Release, FFmpeg 7.1.5 Debian package, 300 FFmpeg synthe
 | 1920×1080 | 30 FPS | 1.821 s | 164.72 FPS | 0 |
 | 1920×1080 | 60 FPS | 1.762 s | 170.26 FPS | 0 |
 
-Reproduce with `python3 tools/benchmark.py build/host --size WIDTHxHEIGHT --fps RATE --frames 300`. This unpaced test measures host pipeline throughput. Mobile display latency, GPU/CPU utilization, memory, real-time drops, battery/thermal behavior and the 24-hour soak have no evidence.
+Reproduce with `python3 tools/benchmark.py build/host --size WIDTHxHEIGHT --fps RATE --frames 300`. This unpaced test measures host pipeline throughput. The mobile sections below report the measurements available for each device and simulator.
 
 ## Mobile playback diagnostics
 
@@ -104,6 +104,8 @@ The same job passed the native-size AVC pixel check on API 29, API 35 and the AP
 The benchmark now also reports `source_p95_ms` for per-frame source acquisition and `render_p95_ms` for preparing the output bitmap. Android source timing includes MediaCodec and libyuv. The iOS direct synthetic path generates pixels in the render interval. The intervals exclude stream opening, pacing waits and consumer work. The transfer microbenchmark remains the measurement for Android JNI callback delivery.
 
 ### Android Redmi K40G
+
+The interrupted 720p/30 synthetic soak at `147b174` retained 159 minute checkpoints. Between the first and last recorded checkpoints, 283,930 frames arrived over 9,483.939 seconds, or 29.94 FPS. The process consumed 997,792 ms of CPU time in that window, averaging 10.52% of one core. PSS rose from 26,932 to 54,463 KiB. Over the last hour the 60 samples ranged from 53,934 to 54,463 KiB. All sampled thermal status values were 0. These observations cover the recorded interval. Long-term memory stability and 24-hour completion remain open. [Checkpoint log](evidence/redmi-k40g-147b174-partial-soak.txt) · [Test environment](TEST_REPORT.md#physical-android-device)
 
 The Redmi K40G ran the debug APK and instrumentation at `8cc5cab` on Android 14 (API 34, arm64-v8a) over USB. Each row examined 60 AVC frames with `c2.mtk.avc.decoder` and the existing per-frame pixel, sequence and pacing checks. The cadence deficit was zero in all three probes. [Test environment](TEST_REPORT.md#physical-android-device)
 
