@@ -3,10 +3,28 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.1.20"
 }
 
+val cameraNoticeDirectory = layout.buildDirectory.dir("generated/camera-runtime-notices")
+val cameraRuntimeNotices = tasks.register<Sync>("prepareCameraRuntimeNotices") {
+    into(cameraNoticeDirectory)
+    from(rootProject.file("docs/licenses")) {
+        into("licenses")
+        include("Apache-2.0.txt", "LLVM-libcxx.txt")
+    }
+    from(project(":android:app").file("src/main/assets/licenses/kotlin")) {
+        into("licenses/kotlin")
+        include("COPYRIGHT.txt", "LICENSE.txt", "boost_LICENSE.txt", "threetenbp_license.txt")
+    }
+    from(project(":android:app").file("src/main/assets/licenses/libyuv")) {
+        into("licenses/libyuv")
+        include("LICENSE", "PATENTS")
+    }
+}
+
 android {
     namespace = "org.acit.cameratest"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
+    sourceSets["main"].assets.srcDir(cameraNoticeDirectory)
     sourceSets["debug"].java.srcDir("../test-support/src/debug/java")
     sourceSets["androidTest"].java.srcDir("../test-support/src/main/java")
 
@@ -34,6 +52,21 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(cameraRuntimeNotices) }
+
+tasks.register("verifyCameraLicenseInventory") {
+    description = "Check the packaged component inventory against the debug runtime artifacts."
+    doLast {
+        val recorded = file("src/main/assets/licenses/runtime-components.txt").readLines()
+        val resolved = configurations.getByName("debugRuntimeClasspath")
+            .resolvedConfiguration.resolvedArtifacts.map { it.moduleVersion.id.toString() }.toSortedSet()
+        check(recorded == resolved.toList()) {
+            "Update the runtime notice inventory. Missing: ${resolved - recorded.toSet()}. " +
+                "Obsolete: ${recorded.toSet() - resolved}."
         }
     }
 }

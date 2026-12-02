@@ -1,6 +1,8 @@
 # Test report
 
-The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB responses, including provider and baseline registration, userdebug enforcement and app-visible camera ID remapping. The remapping checks reject connection events for the wrong HAL camera and events that predate the test. An AOSP/Cuttlefish runtime result requires an authorized lab image. [Lab procedure](CAMERA_HAL_INJECTION.md)
+The host CTest case `camera_lab_evidence` exercises twelve cases with simulated ADB responses, including provider and baseline registration, userdebug enforcement and app-visible camera ID remapping. The remapping checks reject connection events for the wrong HAL camera and events that predate the test. An AOSP/Cuttlefish runtime result requires an authorized lab image. [Lab procedure](CAMERA_HAL_INJECTION.md)
+
+On 2026-12-02, an offline WSL build of the camera-test notice change assembled both the debug application and instrumentation APK. Gradle verified 48 runtime artifact coordinates. The APK verifier checked 12 notice files byte for byte against the checkout used for the build. The debug application APK had SHA-256 `65915257a09ba0d660e53f1e43d41b9f2d97110332b390898972df301f2a9f60`. Reproduce with `./gradlew :android:camera-test:verifyCameraLicenseInventory :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest` and `python3 tools/check_camera_apk_notices.py android/camera-test/build/outputs/apk/debug/camera-test-debug.apk`. Signing keys and build environments can change the resulting APK digest.
 
 ## Hosted verification
 

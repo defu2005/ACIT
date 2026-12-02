@@ -141,7 +141,8 @@ jobs:
           build_android() {
             ./gradlew --no-daemon :android:app:assembleDebug :android:app:assembleDebugAndroidTest :android:app:lintDebug \
               :android:app:assembleRelease \
-              :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest
+              :android:camera-test:assembleDebug :android:camera-test:assembleDebugAndroidTest \
+              :android:camera-test:verifyCameraLicenseInventory
           }
           if ! build_android 2>&1 | tee evidence/gradle.log; then
             if ! grep -Eq 'Received status code 429|429 Too Many Requests' evidence/gradle.log; then exit 1; fi
@@ -233,7 +234,9 @@ jobs:
               awk '/^[[:space:]]*LOAD / { n++; split($NF, a, /\*\*/); if (a[2]+0 < 14) exit 1 }
                    END { if (!n) exit 1 }' "$elf_log"
             done < "$libraries"
-            if [[ "$apk" != "$camera" ]]; then
+            if [[ "$apk" == "$camera" ]]; then
+              python3 tools/check_camera_apk_notices.py "$camera"
+            else
               for notice in LICENSE AUTHORS PATENTS; do
                 unzip -p "$apk" "assets/licenses/libyuv/$notice" |
                   cmp - "android/app/src/main/assets/licenses/libyuv/$notice"

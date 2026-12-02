@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-02 — Đóng gói notice cho APK camera-test
+
+- **Phạm vi.** Phụ thuộc runtime của APK kiểm thử độc lập và bằng chứng đóng gói R01.
+- **Quyết định.** So sánh inventory đã duyệt với các artifact Gradle thực sự resolve. Đóng gói notice từ AAR CameraX, upstream Coroutines và các license đã có trong repo. Kiểm tra 12 mục trong APK theo đường dẫn và nội dung.
+- **Lý do.** APK cũ có version marker nhưng thiếu tệp notice. Kotlin và libc++ có văn bản đã được đối chiếu ở dự án. Dùng lại các tệp này giúp tránh duy trì hai bản. Inventory dùng artifact runtime để loại các dependency chỉ dùng khi chạy instrumentation.
+- **Bằng chứng.** [Gradle](../android/camera-test/build.gradle.kts) · [Bộ kiểm tra APK](../tools/check_camera_apk_notices.py) · [Nguồn notice](THIRD_PARTY_LICENSES.md).
+
 ## 2026-12-02 — Đo camera ảo trước camera vendor trên Gfxstream
 
 - **Phạm vi.** Lab H04 khi dùng Gfxstream với host SwiftShader.

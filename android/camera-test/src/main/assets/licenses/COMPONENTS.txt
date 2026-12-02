@@ -1,0 +1,18 @@
+ACIT standalone camera test application
+
+runtime-components.txt lists the resolved debug runtime artifacts, including
+dependencies supplied through other libraries. The AndroidX, Google, JSpecify
+and JetBrains artifacts in that list declare Apache License 2.0 in their Maven
+metadata (directly or through their parent POMs). See Apache-2.0.txt.
+
+androidx/LICENSE.txt is the license text from the CameraX 1.5.3 camera-core
+AAR. CameraX also links libyuv into libimage_processing_util_jni.so. Its
+additional BSD terms and patent grant are in libyuv/LICENSE and libyuv/PATENTS.
+
+The Kotlin JVM standard library includes code derived from GWT (copyright
+2007-2008 Google Inc.) and Guava (copyright 2011 The Guava Authors), licensed
+under Apache License 2.0. Kotlin's copyright and license texts, ThreeTenBP
+terms and Boost special math terms are included in kotlin/.
+
+coroutines/NOTICE.txt is the upstream kotlinx.coroutines 1.8.1 notice.
+LLVM-libcxx.txt contains the license of the NDK libc++ runtime.
