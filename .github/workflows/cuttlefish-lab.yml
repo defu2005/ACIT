@@ -231,7 +231,12 @@ jobs:
             grep -Fq "PASS: camera2 consumer camera=$id " "$log"
             grep -Eq 'native_sequence=([2-9]|[1-9][0-9]+) native_presentation_ns=[1-9][0-9]* ' "$log"
           }
-          capture 0 "$evidence/baseline-camera-capture-before.txt" false
+          # On host SwiftShader the vendor JPEG probe can disconnect the guest.
+          # Exercise the dedicated provider first on that backend. All modes still
+          # require vendor capture after fixture teardown.
+          if [[ "$GPU_MODE" != gfxstream_guest_angle_host_swiftshader ]]; then
+            capture 0 "$evidence/baseline-camera-capture-before.txt" false
+          fi
           if ! adb shell cmd virtual_camera enable_test_camera --camera_id=9007 --lens_facing=external --input_fps=30 2>&1 |
             tr -d '\r' | tee "$evidence/test-camera-enable.txt"; then
             adb shell logcat -d -b all > "$evidence/test-camera-registration-logcat.txt" 2>&1 || true

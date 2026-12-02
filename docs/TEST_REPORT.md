@@ -4,6 +4,8 @@ The host CTest case `camera_lab_evidence` exercises ten cases with simulated ADB
 
 ## Hosted verification
 
+At `6a38157`, Cuttlefish booted with the host-package Gfxstream backend and SwiftShader. ADB connected, SELinux reported Enforcing, the virtual provider answered Binder and both probe APKs installed. During the vendor camera probe Gfxstream rejected a 262433×1 color buffer against an 8192×8192 driver limit. ADB went offline and the workflow exited before fixture registration. [Job log](https://github.com/defu2005/ACIT/actions/runs/46678394388/job/142752580617) · [Artifact](https://github.com/defu2005/ACIT/actions/runs/46678394388/artifacts/15505382660)
+
 At `f57a841`, the Cuttlefish job built both independent Camera2 APKs and verified the pinned host and guest packages. The dynamic loader selected the test Gfxstream library from the host package, but `ldd -r` reported that `liblog.so` could not be found. The preflight stopped before launching QEMU. [Job log](https://github.com/defu2005/ACIT/actions/runs/46676656279/job/142746278918) · [Lab artifact](https://github.com/defu2005/ACIT/actions/runs/46676656279/artifacts/15502099568)
 
 A local WSL check used `liblog.so` from the same checksum-verified host package. `ldd -r` resolved all dependencies and reported the expected locations for `liblog.so`, `libc++.so` and the Gfxstream backend. QEMU with guest CPUs paused then selected SwiftShader, created the Vulkan compositor and initialized Gfxstream. Guest boot and camera capture require the hosted lab.

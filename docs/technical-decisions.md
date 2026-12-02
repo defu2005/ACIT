@@ -1,5 +1,12 @@
 # Nhật ký quyết định kỹ thuật
 
+## 2026-12-02 — Đo camera ảo trước camera vendor trên Gfxstream
+
+- **Phạm vi.** Lab H04 khi dùng Gfxstream với host SwiftShader.
+- **Quyết định.** Sau khi xác nhận ID vendor trong CameraService, chạy đăng ký, capture và tháo camera ảo trước phép capture vendor. Các cấu hình GPU khác tiếp tục chạy vendor cả trước và sau.
+- **Lý do.** Lượt `6a38157` đã boot và tìm thấy provider. Khi thử camera vendor, renderer từ chối kích thước buffer và ADB mất kết nối trước khi lab gọi đăng ký fixture. Đổi thứ tự giúp xác định chính bước nào của camera ảo chạy được. Capture vendor sau teardown vẫn là điều kiện để toàn job đạt.
+- **Bằng chứng.** [Log](https://github.com/defu2005/ACIT/actions/runs/46678394388/job/142752580617) · [Workflow](../.github/workflows/cuttlefish-lab.yml).
+
 ## 2026-12-01 — Chia phạm vi sửa cho các phiên Codex Cloud
 
 - **Phạm vi.** Điều phối các phiên làm song song trên ACIT và nghiệm thu trên nhánh tích hợp.
